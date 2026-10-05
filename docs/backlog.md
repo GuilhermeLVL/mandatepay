@@ -1,0 +1,36 @@
+# Backlog
+
+Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `../Docs/`.
+
+## Done (05/Oct)
+- [x] Scaffold: uv backend, Vite frontend, git, CLAUDE.md, MIT license
+- [x] Schemas, deterministic policy engine (12 rules), Ed25519 signing, hash-chained audit log
+- [x] LangGraph workflow with `interrupt()`/resume and SQLite checkpointer
+- [x] Mock gateway and PayPal Payouts gateway (tested against a mocked transport only)
+- [x] HTTP API + SSE audit stream
+- [x] UI: task launcher, run timeline, approval slip with spend diff, mandates, audit log
+- [x] Scripted scenarios: auto approve, needs approval, unknown merchant, prompt injection
+
+## Blocked on the user
+- [ ] Confirm hackathon rules/deadline in a browser at https://paypalaihackathon.devpost.com/
+      (Devpost blocks automated access; everything we know comes from `../Docs/regras-hackathons.md`)
+- [ ] Register on Devpost
+- [ ] Create PayPal Sandbox REST app, put credentials in `backend/.env`
+- [ ] `gh auth login` before publishing the repo
+
+## Next
+- [ ] Real sandbox payout: `uv run pytest -m sandbox` with credentials set. If Payouts is not
+      enabled for the sandbox app, fall back to Orders v2 (create + capture)
+- [ ] Verify the local-LLM planner end to end (failed on 05/Oct only because the machine had
+      too little free memory to load any Ollama model) and record whether it falls for the injection
+- [ ] Poll payout batch status (PENDING to SUCCESS) and show it on the receipt
+- [ ] Count pending approvals against the budget so two parallel runs cannot both pass
+- [ ] `docker-compose.yml` + Dockerfiles, one-command start
+- [ ] Playwright e2e of the demo script, screenshots for the README
+- [ ] `docs/devpost-draft.md`, demo video (script in `../Docs/templates-e-referencias.md` §4)
+- [ ] Security sweep (Semgrep/Trivy) before making the repo public
+
+## Stretch
+- [ ] Approval from Telegram / single-use signed approval link
+- [ ] Langfuse traces
+- [ ] Mandate usage bars (spent today / total) on the Mandates page

@@ -1,0 +1,175 @@
+import asyncio
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from sse_starlette.sse import EventSourceResponse
+
+from app.catalog import MERCHANTS, OFFERS, SCENARIOS
+from app.config import Settings
+from app.graph.build import Deps
+from app.payments.gateway import PaymentGateway
+from app.payments.mock import MockGateway
+from app.payments.paypal import PayPalGateway
+from app.planner import LLMPlanner, ScriptedPlanner
+from app.policy.signing import Signer
+from app.schemas import (
+    ApprovalRequest,
+    AuditEvent,
+    Mandate,
+    MandateCreate,
+    RunCreate,
+    RunStatus,
+)
+from app.service import RunConflict, Runtime
+from app.store import Store
+
+
+def make_gateway(settings: Settings) -> PaymentGateway:
+    if settings.payment_gateway == "paypal":
+        return PayPalGateway(
+            settings.paypal_client_id,
+            settings.paypal_client_secret,
+            settings.paypal_base_url,
+            settings.paypal_sandbox_receiver,
+        )
+    return MockGateway()
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        settings.data_dir.mkdir(parents=True, exist_ok=True)
+        store = Store(settings.db_path)
+        gateway = make_gateway(settings)
+        deps = Deps(
+            store=store,
+            signer=Signer.load_or_create(settings.signing_key_path),
+            gateway=gateway,
+            scripted_planner=ScriptedPlanner(),
+            llm_planner=LLMPlanner(settings.ollama_model, settings.ollama_base_url),
+        )
+        async with AsyncSqliteSaver.from_conn_string(str(settings.checkpoint_path)) as saver:
+            runtime = Runtime(deps, saver)
+            if settings.seed_demo:
+                runtime.seed_demo()
+            app.state.runtime = runtime
+            yield
+            await runtime.wait_idle()
+        if isinstance(gateway, PayPalGateway):
+            await gateway.aclose()
+        store.close()
+
+    app = FastAPI(title="MandatePay AI", version="0.1.0", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    def rt(request: Request) -> Runtime:
+        return request.app.state.runtime
+
+    @app.get("/health")
+    def health(request: Request) -> dict:
+        return {"status": "ok", "gateway": rt(request).deps.gateway.name}
+
+    @app.get("/catalog")
+    def catalog() -> dict:
+        return {
+            "merchants": list(MERCHANTS.values()),
+            "offers": list(OFFERS.values()),
+            "scenarios": [
+                {"id": key, "label": s["label"], "task": s["task"]} for key, s in SCENARIOS.items()
+            ],
+        }
+
+    @app.get("/mandates")
+    def list_mandates(request: Request) -> list[Mandate]:
+        return rt(request).store.list_mandates()
+
+    @app.post("/mandates", status_code=201)
+    def create_mandate(data: MandateCreate, request: Request) -> Mandate:
+        unknown = set(data.allowed_merchants) - MERCHANTS.keys()
+        if unknown:
+            raise HTTPException(422, f"Unknown merchants: {sorted(unknown)}")
+        return rt(request).create_mandate(data)
+
+    @app.post("/mandates/{mandate_id}/revoke")
+    def revoke_mandate(mandate_id: str, request: Request) -> Mandate:
+        mandate = rt(request).revoke_mandate(mandate_id)
+        if mandate is None:
+            raise HTTPException(404, "Mandate not found")
+        return mandate
+
+    @app.post("/agent/runs", status_code=202)
+    async def start_run(data: RunCreate, request: Request) -> dict:
+        runtime = rt(request)
+        if runtime.store.get_mandate(data.mandate_id) is None:
+            raise HTTPException(404, "Mandate not found")
+        if data.scenario is not None and data.scenario not in SCENARIOS:
+            raise HTTPException(422, f"Unknown scenario '{data.scenario}'")
+        return runtime.start_run(data)
+
+    @app.get("/runs")
+    def list_runs(request: Request) -> list[dict]:
+        return rt(request).store.list_runs()
+
+    @app.get("/runs/{run_id}")
+    def get_run(run_id: str, request: Request) -> dict:
+        run = rt(request).store.get_run(run_id)
+        if run is None:
+            raise HTTPException(404, "Run not found")
+        return run
+
+    @app.get("/approvals")
+    def list_approvals(request: Request) -> list[dict]:
+        return rt(request).store.list_runs(RunStatus.AWAITING_APPROVAL)
+
+    @app.post("/approvals/{run_id}", status_code=202)
+    async def resolve_approval(run_id: str, answer: ApprovalRequest, request: Request) -> dict:
+        runtime = rt(request)
+        if runtime.store.get_run(run_id) is None:
+            raise HTTPException(404, "Run not found")
+        try:
+            runtime.resolve(run_id, answer)
+        except RunConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return {"run_id": run_id, "approved": answer.approved}
+
+    @app.get("/audit")
+    def audit(request: Request, after: int = 0, run_id: str | None = None) -> list[AuditEvent]:
+        return rt(request).store.events(after=after, run_id=run_id)
+
+    @app.get("/audit/verify")
+    def audit_verify(request: Request) -> dict:
+        runtime = rt(request)
+        ok, broken_at = runtime.store.verify_chain()
+        return {
+            "valid": ok,
+            "broken_at_seq": broken_at,
+            "public_key": runtime.deps.signer.public_key_b64,
+        }
+
+    @app.get("/audit/stream")
+    async def audit_stream(request: Request, after: int = 0) -> EventSourceResponse:
+        store = rt(request).store
+
+        async def stream():
+            cursor = after
+            while not await request.is_disconnected():
+                for event in store.events(after=cursor):
+                    cursor = event.seq
+                    yield {"id": str(event.seq), "data": event.model_dump_json()}
+                await asyncio.sleep(0.3)
+
+        return EventSourceResponse(stream())
+
+    return app
+
+
+app = create_app()

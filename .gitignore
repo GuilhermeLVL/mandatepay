@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Local state and secrets
+.env
+backend/data/
+*.pem
+*.log
+.playwright-mcp/
+.DS_Store

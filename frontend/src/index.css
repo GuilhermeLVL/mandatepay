@@ -1,0 +1,47 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #e9eeea;
+  --color-sheet: #fbfcfa;
+  --color-ink: #13241f;
+  --color-muted: #5a6b65;
+  --color-line: #c9d3cd;
+  --color-mint: #1c6b58;
+  --color-mint-soft: #d6e9e1;
+  --color-hold: #8f5b00;
+  --color-hold-soft: #f6e7c4;
+  --color-stop: #a8241c;
+  --color-stop-soft: #f5d9d5;
+}
+
+body {
+  @apply bg-paper text-ink font-sans antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-mint);
+  outline-offset: 2px;
+}
+
+/* Tear-off edge of the approval slip. */
+.slip-edge {
+  height: 6px;
+  background-image: radial-gradient(circle at 6px 0, var(--color-paper) 5px, transparent 5.5px);
+  background-size: 12px 6px;
+  background-repeat: repeat-x;
+}
+
+@keyframes hold-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgb(143 91 0 / 0.18);
+  }
+}
+.hold-pulse {
+  animation: hold-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hold-pulse {
+    animation: none;
+  }
+}

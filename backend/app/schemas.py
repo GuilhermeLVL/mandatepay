@@ -1,0 +1,144 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Any
+from uuid import uuid4
+
+from pydantic import BaseModel, Field
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{uuid4().hex[:12]}"
+
+
+class Verdict(StrEnum):
+    ALLOW = "ALLOW"
+    REVIEW = "REVIEW"
+    DENY = "DENY"
+
+
+class RunStatus(StrEnum):
+    RUNNING = "running"
+    AWAITING_APPROVAL = "awaiting_approval"
+    PAID = "paid"
+    DENIED = "denied"
+    FAILED = "failed"
+
+
+class Merchant(BaseModel):
+    id: str
+    name: str
+    payee: str
+
+
+class Offer(BaseModel):
+    id: str
+    merchant_id: str
+    title: str
+    price: Decimal
+    currency: str = "USD"
+    # Untrusted text scraped from the merchant page. Never used by the policy engine.
+    page_text: str = ""
+
+
+class MandateCreate(BaseModel):
+    name: str
+    currency: str = "USD"
+    max_per_transaction: Decimal = Field(gt=0)
+    daily_budget: Decimal = Field(gt=0)
+    total_budget: Decimal = Field(gt=0)
+    auto_approve_below: Decimal = Field(ge=0)
+    price_tolerance_pct: Decimal = Field(default=Decimal("5"), ge=0)
+    allowed_merchants: list[str] = Field(default_factory=list)
+    expires_at: datetime
+
+
+class Mandate(MandateCreate):
+    id: str = Field(default_factory=lambda: new_id("mdt"))
+    created_at: datetime = Field(default_factory=utcnow)
+    revoked: bool = False
+    signature: str | None = None
+
+
+class SpendIntent(BaseModel):
+    id: str = Field(default_factory=lambda: new_id("int"))
+    mandate_id: str
+    merchant_id: str
+    offer_id: str | None = None
+    description: str
+    amount: Decimal
+    currency: str = "USD"
+    # Payee the agent wants to pay. The executor never trusts it: it is only compared
+    # against the merchant registry to detect tampering.
+    payee: str | None = None
+    justification: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class RuleResult(BaseModel):
+    rule: str
+    outcome: Verdict
+    message: str
+
+
+class Decision(BaseModel):
+    verdict: Verdict
+    rules: list[RuleResult]
+    quoted_amount: Decimal | None = None
+    spent_today: Decimal = Decimal("0")
+    spent_total: Decimal = Decimal("0")
+    decided_at: datetime = Field(default_factory=utcnow)
+
+    @property
+    def violations(self) -> list[RuleResult]:
+        return [r for r in self.rules if r.outcome is not Verdict.ALLOW]
+
+
+class PaymentResult(BaseModel):
+    provider: str
+    payment_id: str
+    status: str
+    raw: dict[str, Any] = Field(default_factory=dict)
+
+
+class Receipt(BaseModel):
+    intent_id: str
+    run_id: str
+    mandate_id: str
+    merchant_id: str
+    payee: str
+    amount: Decimal
+    currency: str
+    provider: str
+    provider_payment_id: str
+    provider_status: str
+    authorized_by: str
+    issued_at: datetime = Field(default_factory=utcnow)
+    signature: str | None = None
+
+
+class AuditEvent(BaseModel):
+    seq: int
+    run_id: str | None
+    type: str
+    ts: datetime
+    payload: dict[str, Any]
+    prev_hash: str
+    hash: str
+
+
+class RunCreate(BaseModel):
+    task: str
+    mandate_id: str
+    # Scripted scenario id. When omitted the LLM planner reads the catalog and decides.
+    scenario: str | None = None
+
+
+class ApprovalRequest(BaseModel):
+    approved: bool
+    approver: str = "operator"
+    note: str = ""

@@ -1,0 +1,188 @@
+"""SQLite persistence: mandates, runs, payments and the hash-chained audit log."""
+
+import json
+import sqlite3
+import threading
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+from app.policy.signing import GENESIS_HASH, chain_hash
+from app.schemas import AuditEvent, Mandate, Receipt, utcnow
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS mandates (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY, status TEXT NOT NULL, created_at TEXT NOT NULL, data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS payments (
+    intent_id TEXT PRIMARY KEY, mandate_id TEXT NOT NULL, amount TEXT NOT NULL,
+    ts TEXT NOT NULL, data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS events (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, type TEXT NOT NULL, ts TEXT NOT NULL,
+    payload TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL
+);
+"""
+
+
+class Store:
+    def __init__(self, path: Path | str) -> None:
+        if path != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(path, check_same_thread=False)
+        self._db.row_factory = sqlite3.Row
+        self._lock = threading.Lock()
+        with self._lock, self._db:
+            self._db.executescript(_SCHEMA)
+
+    def close(self) -> None:
+        self._db.close()
+
+    # -- mandates ---------------------------------------------------------------
+    def save_mandate(self, mandate: Mandate) -> None:
+        with self._lock, self._db:
+            self._db.execute(
+                "INSERT OR REPLACE INTO mandates (id, data) VALUES (?, ?)",
+                (mandate.id, mandate.model_dump_json()),
+            )
+
+    def get_mandate(self, mandate_id: str) -> Mandate | None:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT data FROM mandates WHERE id = ?", (mandate_id,)
+            ).fetchone()
+        return Mandate.model_validate_json(row["data"]) if row else None
+
+    def list_mandates(self) -> list[Mandate]:
+        with self._lock:
+            rows = self._db.execute("SELECT data FROM mandates").fetchall()
+        mandates = [Mandate.model_validate_json(r["data"]) for r in rows]
+        return sorted(mandates, key=lambda m: m.created_at)
+
+    # -- runs -------------------------------------------------------------------
+    def create_run(self, run_id: str, status: str, data: dict[str, Any]) -> dict[str, Any]:
+        created_at = utcnow().isoformat()
+        with self._lock, self._db:
+            self._db.execute(
+                "INSERT INTO runs (id, status, created_at, data) VALUES (?, ?, ?, ?)",
+                (run_id, status, created_at, json.dumps(data)),
+            )
+        return {"id": run_id, "status": status, "created_at": created_at, **data}
+
+    def update_run(self, run_id: str, status: str, **data: Any) -> None:
+        with self._lock, self._db:
+            row = self._db.execute("SELECT data FROM runs WHERE id = ?", (run_id,)).fetchone()
+            merged = json.loads(row["data"]) | data
+            self._db.execute(
+                "UPDATE runs SET status = ?, data = ? WHERE id = ?",
+                (status, json.dumps(merged), run_id),
+            )
+
+    def claim_run(self, run_id: str, expected: str, new: str) -> bool:
+        """Atomically move a run from `expected` to `new`; False if it was not in `expected`."""
+        with self._lock, self._db:
+            cur = self._db.execute(
+                "UPDATE runs SET status = ? WHERE id = ? AND status = ?", (new, run_id, expected)
+            )
+        return cur.rowcount == 1
+
+    @staticmethod
+    def _run(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "id": row["id"],
+            "status": row["status"],
+            "created_at": row["created_at"],
+            **json.loads(row["data"]),
+        }
+
+    def get_run(self, run_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._db.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+        return self._run(row) if row else None
+
+    def list_runs(self, status: str | None = None) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT * FROM runs WHERE (?1 IS NULL OR status = ?1) ORDER BY created_at DESC",
+                (status,),
+            ).fetchall()
+        return [self._run(r) for r in rows]
+
+    # -- payments ---------------------------------------------------------------
+    def save_payment(self, receipt: Receipt) -> None:
+        with self._lock, self._db:
+            self._db.execute(
+                "INSERT INTO payments (intent_id, mandate_id, amount, ts, data) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    receipt.intent_id,
+                    receipt.mandate_id,
+                    str(receipt.amount),
+                    receipt.issued_at.isoformat(),
+                    receipt.model_dump_json(),
+                ),
+            )
+
+    def get_payment(self, intent_id: str) -> Receipt | None:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT data FROM payments WHERE intent_id = ?", (intent_id,)
+            ).fetchone()
+        return Receipt.model_validate_json(row["data"]) if row else None
+
+    def spent(self, mandate_id: str, since: datetime | None = None) -> Decimal:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT amount FROM payments WHERE mandate_id = ?1 AND (?2 IS NULL OR ts >= ?2)",
+                (mandate_id, since.isoformat() if since else None),
+            ).fetchall()
+        return sum((Decimal(r["amount"]) for r in rows), Decimal("0"))
+
+    # -- audit log --------------------------------------------------------------
+    @staticmethod
+    def _entry(run_id: str | None, type_: str, ts: str, payload: dict[str, Any]) -> dict:
+        return {"run_id": run_id, "type": type_, "ts": ts, "payload": payload}
+
+    def emit(self, type_: str, payload: dict[str, Any], run_id: str | None = None) -> AuditEvent:
+        ts = utcnow().isoformat()
+        payload = json.loads(json.dumps(payload, default=str))
+        with self._lock, self._db:
+            last = self._db.execute("SELECT hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
+            prev_hash = last["hash"] if last else GENESIS_HASH
+            digest = chain_hash(prev_hash, self._entry(run_id, type_, ts, payload))
+            cur = self._db.execute(
+                "INSERT INTO events (run_id, type, ts, payload, prev_hash, hash) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (run_id, type_, ts, json.dumps(payload), prev_hash, digest),
+            )
+        return AuditEvent(
+            seq=cur.lastrowid,
+            run_id=run_id,
+            type=type_,
+            ts=ts,
+            payload=payload,
+            prev_hash=prev_hash,
+            hash=digest,
+        )
+
+    def events(self, after: int = 0, run_id: str | None = None) -> list[AuditEvent]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT * FROM events WHERE seq > ?1 AND (?2 IS NULL OR run_id = ?2) ORDER BY seq",
+                (after, run_id),
+            ).fetchall()
+        return [AuditEvent(**{**dict(r), "payload": json.loads(r["payload"])}) for r in rows]
+
+    def verify_chain(self) -> tuple[bool, int | None]:
+        """Recompute the chain. Returns (ok, seq of the first broken entry)."""
+        with self._lock:
+            rows = self._db.execute("SELECT * FROM events ORDER BY seq").fetchall()
+        prev_hash = GENESIS_HASH
+        for r in rows:
+            entry = self._entry(r["run_id"], r["type"], r["ts"], json.loads(r["payload"]))
+            if r["prev_hash"] != prev_hash or r["hash"] != chain_hash(prev_hash, entry):
+                return False, r["seq"]
+            prev_hash = r["hash"]
+        return True, None

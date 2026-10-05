@@ -1,0 +1,112 @@
+"""Runtime that drives graph runs and keeps the run table in sync with the checkpoints."""
+
+import asyncio
+import logging
+from datetime import timedelta
+from decimal import Decimal
+from typing import Any
+
+from langgraph.types import Command
+
+from app.graph.build import Deps, build_graph
+from app.schemas import (
+    ApprovalRequest,
+    Mandate,
+    MandateCreate,
+    RunCreate,
+    RunStatus,
+    new_id,
+    utcnow,
+)
+
+log = logging.getLogger(__name__)
+
+_RESUMING = "resuming"
+
+
+class RunConflict(Exception):
+    pass
+
+
+class Runtime:
+    def __init__(self, deps: Deps, checkpointer) -> None:
+        self.deps = deps
+        self.store = deps.store
+        self.graph = build_graph(deps, checkpointer)
+        self._tasks: set[asyncio.Task] = set()
+
+    # -- mandates ---------------------------------------------------------------
+    def create_mandate(self, data: MandateCreate) -> Mandate:
+        mandate = Mandate(**data.model_dump())
+        mandate.signature = self.deps.signer.sign(mandate)
+        self.store.save_mandate(mandate)
+        self.store.emit("mandate_created", mandate.model_dump(mode="json"))
+        return mandate
+
+    def revoke_mandate(self, mandate_id: str) -> Mandate | None:
+        mandate = self.store.get_mandate(mandate_id)
+        if mandate is None:
+            return None
+        mandate.revoked = True
+        mandate.signature = self.deps.signer.sign(mandate)
+        self.store.save_mandate(mandate)
+        self.store.emit("mandate_revoked", {"mandate_id": mandate_id})
+        return mandate
+
+    def seed_demo(self) -> None:
+        if self.store.list_mandates():
+            return
+        self.create_mandate(
+            MandateCreate(
+                name="Infrastructure agent budget",
+                max_per_transaction=Decimal("300"),
+                daily_budget=Decimal("400"),
+                total_budget=Decimal("1000"),
+                auto_approve_below=Decimal("20"),
+                allowed_merchants=["datafeed", "cloudhost"],
+                expires_at=utcnow() + timedelta(days=30),
+            )
+        )
+
+    # -- runs -------------------------------------------------------------------
+    def _spawn(self, coro) -> None:
+        task = asyncio.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    def start_run(self, data: RunCreate) -> dict[str, Any]:
+        run_id = new_id("run")
+        run = self.store.create_run(run_id, RunStatus.RUNNING, data.model_dump())
+        self.store.emit("run_started", data.model_dump(), run_id)
+        self._spawn(self.drive(run_id, {"run_id": run_id, **data.model_dump()}))
+        return run
+
+    def resolve(self, run_id: str, answer: ApprovalRequest) -> None:
+        if not self.store.claim_run(run_id, RunStatus.AWAITING_APPROVAL, _RESUMING):
+            raise RunConflict(f"Run '{run_id}' is not awaiting approval")
+        self._spawn(self.drive(run_id, Command(resume=answer.model_dump())))
+
+    async def drive(self, run_id: str, graph_input: Any) -> None:
+        """Run the graph until it finishes or pauses on a human approval."""
+        config = {"configurable": {"thread_id": run_id}}
+        try:
+            await self.graph.ainvoke(graph_input, config)
+            snapshot = await self.graph.aget_state(config)
+        except Exception as exc:
+            log.exception("run %s crashed", run_id)
+            self.store.update_run(run_id, RunStatus.FAILED, reason=str(exc))
+            self.store.emit("run_failed", {"error": str(exc)}, run_id)
+            return
+
+        state = {k: v for k, v in snapshot.values.items() if k not in ("run_id", "status")}
+        if snapshot.next:
+            self.store.update_run(run_id, RunStatus.AWAITING_APPROVAL, **state)
+            self.store.emit("approval_requested", {"intent_id": state["intent"]["id"]}, run_id)
+            return
+        status = snapshot.values.get("status", RunStatus.FAILED)
+        self.store.update_run(run_id, status, **state)
+        self.store.emit("run_finished", {"status": status, "reason": state.get("reason")}, run_id)
+
+    async def wait_idle(self) -> None:
+        while self._tasks:
+            await asyncio.gather(*self._tasks, return_exceptions=True)

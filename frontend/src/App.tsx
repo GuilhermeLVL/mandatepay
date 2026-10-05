@@ -1,0 +1,121 @@
+import { ShieldAlert, ShieldCheck } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { api } from './api'
+import { AuditView } from './AuditView'
+import { MandatesView } from './MandatesView'
+import { RunsView } from './RunsView'
+import type { AuditEvent, Catalog, ChainStatus, Mandate, Run } from './types'
+
+const TABS = ['Runs', 'Mandates', 'Audit log'] as const
+type Tab = (typeof TABS)[number]
+
+export default function App() {
+  const [tab, setTab] = useState<Tab>('Runs')
+  const [runs, setRuns] = useState<Run[]>([])
+  const [mandates, setMandates] = useState<Mandate[]>([])
+  const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const [events, setEvents] = useState<AuditEvent[]>([])
+  const [chain, setChain] = useState<ChainStatus | null>(null)
+  const [gateway, setGateway] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    try {
+      const [r, m, c] = await Promise.all([api.runs(), api.mandates(), api.verify()])
+      setRuns(r)
+      setMandates(m)
+      setChain(c)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }, [])
+
+  useEffect(() => {
+    api.catalog().then(setCatalog, (e: Error) => setError(e.message))
+    api.health().then((h) => setGateway(h.gateway), () => {})
+    refresh()
+
+    // The audit log is the single live feed: every new entry also means run state changed.
+    const source = new EventSource('/api/audit/stream')
+    source.onmessage = (msg) => {
+      const event = JSON.parse(msg.data) as AuditEvent
+      setEvents((prev) => (prev.some((e) => e.seq === event.seq) ? prev : [...prev, event]))
+      refresh()
+    }
+    source.onerror = () => setError('Lost the live connection to the firewall. Retrying.')
+    source.onopen = () => setError(null)
+    return () => source.close()
+  }, [refresh])
+
+  const pending = runs.filter((r) => r.status === 'awaiting_approval').length
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-line bg-sheet">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-3 sm:px-6">
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight">MandatePay</h1>
+            <p className="text-sm text-muted">Agents propose payments. Rules and people release them.</p>
+          </div>
+          <nav className="flex gap-1" aria-label="Sections">
+            {TABS.map((t) => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                aria-current={tab === t ? 'page' : undefined}
+                className="rounded-md px-3 py-1.5 text-sm font-semibold text-muted hover:text-ink aria-[current=page]:bg-ink aria-[current=page]:text-white"
+              >
+                {t}
+                {t === 'Runs' && pending > 0 && (
+                  <span className="ml-2 rounded-full bg-hold-soft px-1.5 text-xs text-hold">
+                    {pending}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+          <div className="flex items-center gap-4 text-sm">
+            {gateway && <span className="text-muted">Payments via {gateway}</span>}
+            {chain &&
+              (chain.valid ? (
+                <span className="flex items-center gap-1.5 font-semibold text-mint">
+                  <ShieldCheck className="size-4" aria-hidden /> Audit log intact
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 font-semibold text-stop">
+                  <ShieldAlert className="size-4" aria-hidden /> Audit log altered at entry{' '}
+                  {chain.broken_at_seq}
+                </span>
+              ))}
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {error && (
+          <p role="alert" className="mb-4 rounded-md bg-stop-soft px-4 py-2.5 text-sm text-stop">
+            {error}
+          </p>
+        )}
+        {tab === 'Runs' && (
+          <RunsView
+            runs={runs}
+            events={events}
+            mandates={mandates}
+            catalog={catalog}
+            onError={setError}
+          />
+        )}
+        {tab === 'Mandates' && (
+          <MandatesView
+            mandates={mandates}
+            catalog={catalog}
+            onChange={refresh}
+            onError={setError}
+          />
+        )}
+        {tab === 'Audit log' && <AuditView events={events} chain={chain} />}
+      </main>
+    </div>
+  )
+}

@@ -1,0 +1,178 @@
+"""LangGraph workflow: plan -> assess risk -> (pay | ask a human | deny)."""
+
+from dataclasses import dataclass
+from typing import Any, Literal, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
+
+from app.catalog import MERCHANTS, OFFERS
+from app.payments.gateway import PaymentError, PaymentGateway
+from app.planner import Planner, PlannerError
+from app.policy.engine import evaluate
+from app.policy.signing import Signer
+from app.schemas import Decision, Receipt, RunStatus, SpendIntent, Verdict, utcnow
+from app.store import Store
+
+
+class RunState(TypedDict, total=False):
+    run_id: str
+    task: str
+    mandate_id: str
+    scenario: str | None
+    intent: dict[str, Any]
+    decision: dict[str, Any]
+    approval: dict[str, Any]
+    receipt: dict[str, Any]
+    status: str
+    reason: str
+
+
+@dataclass
+class Deps:
+    store: Store
+    signer: Signer
+    gateway: PaymentGateway
+    scripted_planner: Planner
+    llm_planner: Planner | None = None
+
+
+def assess(deps: Deps, intent: SpendIntent) -> Decision:
+    """Evaluate an intent using only trusted context: store, registry and listed prices."""
+    mandate = deps.store.get_mandate(intent.mandate_id)
+    if mandate is None:
+        raise LookupError(f"Mandate '{intent.mandate_id}' not found")
+    merchant = MERCHANTS.get(intent.merchant_id)
+    offer = OFFERS.get(intent.offer_id or "")
+    quote = offer.price if offer and offer.merchant_id == intent.merchant_id else None
+    midnight = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    return evaluate(
+        intent,
+        mandate,
+        signature_valid=deps.signer.verify(mandate),
+        spent_today=deps.store.spent(mandate.id, since=midnight),
+        spent_total=deps.store.spent(mandate.id),
+        quoted_amount=quote,
+        registered_payee=merchant.payee if merchant else None,
+        merchant_known=merchant is not None,
+    )
+
+
+def _reason(decision: Decision, level: Verdict) -> str:
+    return " ".join(r.message for r in decision.rules if r.outcome is level)
+
+
+def build_graph(deps: Deps, checkpointer=None):
+    store = deps.store
+
+    async def agent_planner(state: RunState) -> RunState:
+        run_id = state["run_id"]
+        store.emit("agent_planning", {"task": state["task"]}, run_id)
+        mandate = store.get_mandate(state["mandate_id"])
+        if mandate is None:
+            return {"status": RunStatus.FAILED.value, "reason": "Mandate not found."}
+        planner = deps.scripted_planner if state.get("scenario") else deps.llm_planner
+        if planner is None:
+            return {"status": RunStatus.FAILED.value, "reason": "No LLM planner configured."}
+        try:
+            intent = await planner.plan(state["task"], mandate, state.get("scenario"))
+        except PlannerError as exc:
+            return {"status": RunStatus.FAILED.value, "reason": str(exc)}
+        payload = intent.model_dump(mode="json")
+        store.emit("spend_intent", payload, run_id)
+        return {"intent": payload}
+
+    def risk_analyzer(state: RunState) -> RunState:
+        decision = assess(deps, SpendIntent.model_validate(state["intent"]))
+        payload = decision.model_dump(mode="json")
+        store.emit("risk_decision", payload, state["run_id"])
+        return {"decision": payload}
+
+    def human_approval(state: RunState) -> RunState:
+        # Everything before interrupt() re-runs on resume, so keep it free of side effects.
+        answer = interrupt({"intent": state["intent"], "decision": state["decision"]})
+        store.emit("human_decision", answer, state["run_id"])
+        return {"approval": answer}
+
+    async def payment_executor(state: RunState) -> RunState:
+        run_id = state["run_id"]
+        intent = SpendIntent.model_validate(state["intent"])
+        existing = store.get_payment(intent.id)
+        if existing:
+            return {"receipt": existing.model_dump(mode="json"), "status": RunStatus.PAID.value}
+
+        # The mandate may have been revoked or drained while a human was deciding.
+        recheck = assess(deps, intent)
+        if recheck.verdict is Verdict.DENY:
+            reason = _reason(recheck, Verdict.DENY)
+            store.emit("payment_blocked", {"reason": reason}, run_id)
+            return {"status": RunStatus.DENIED.value, "reason": reason}
+
+        approval = state.get("approval")
+        payee = MERCHANTS[intent.merchant_id].payee
+        try:
+            result = await deps.gateway.pay(
+                payee=payee,
+                amount=intent.amount,
+                currency=intent.currency,
+                note=intent.description,
+                idempotency_key=intent.id,
+            )
+        except PaymentError as exc:
+            store.emit("payment_failed", {"error": str(exc)}, run_id)
+            return {"status": RunStatus.FAILED.value, "reason": str(exc)}
+
+        receipt = Receipt(
+            intent_id=intent.id,
+            run_id=run_id,
+            mandate_id=intent.mandate_id,
+            merchant_id=intent.merchant_id,
+            payee=payee,
+            amount=intent.amount,
+            currency=intent.currency,
+            provider=result.provider,
+            provider_payment_id=result.payment_id,
+            provider_status=result.status,
+            authorized_by=f"human:{approval['approver']}" if approval else "policy",
+        )
+        receipt.signature = deps.signer.sign(receipt)
+        store.save_payment(receipt)
+        payload = receipt.model_dump(mode="json")
+        store.emit("payment_executed", payload, run_id)
+        return {"receipt": payload, "status": RunStatus.PAID.value}
+
+    def deny(state: RunState) -> RunState:
+        approval = state.get("approval")
+        if approval:
+            reason = f"Rejected by {approval['approver']}. {approval.get('note', '')}".strip()
+        else:
+            reason = _reason(Decision.model_validate(state["decision"]), Verdict.DENY)
+        store.emit("payment_blocked", {"reason": reason}, state["run_id"])
+        return {"status": RunStatus.DENIED.value, "reason": reason}
+
+    def after_planner(state: RunState) -> Literal["risk_analyzer", "__end__"]:
+        return "risk_analyzer" if "intent" in state else END
+
+    def after_risk(state: RunState) -> Literal["payment_executor", "human_approval", "deny"]:
+        return {
+            Verdict.ALLOW: "payment_executor",
+            Verdict.REVIEW: "human_approval",
+            Verdict.DENY: "deny",
+        }[Verdict(state["decision"]["verdict"])]
+
+    def after_human(state: RunState) -> Literal["payment_executor", "deny"]:
+        return "payment_executor" if state["approval"]["approved"] else "deny"
+
+    graph = StateGraph(RunState)
+    graph.add_node("agent_planner", agent_planner)
+    graph.add_node("risk_analyzer", risk_analyzer)
+    graph.add_node("human_approval", human_approval)
+    graph.add_node("payment_executor", payment_executor)
+    graph.add_node("deny", deny)
+    graph.add_edge(START, "agent_planner")
+    graph.add_conditional_edges("agent_planner", after_planner)
+    graph.add_conditional_edges("risk_analyzer", after_risk)
+    graph.add_conditional_edges("human_approval", after_human)
+    graph.add_edge("payment_executor", END)
+    graph.add_edge("deny", END)
+    return graph.compile(checkpointer=checkpointer)
