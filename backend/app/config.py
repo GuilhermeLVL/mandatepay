@@ -7,6 +7,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    @classmethod
+    def settings_customise_sources(
+        cls, settings_cls, init_settings, env_settings, dotenv_settings, **_
+    ):
+        # The project's .env wins over machine-wide variables: names like GEMINI_API_KEY are
+        # common enough that a stale global value would otherwise silently shadow it.
+        return init_settings, dotenv_settings, env_settings
+
     data_dir: Path = Path("data")
     cors_origins: list[str] = ["http://localhost:5500", "http://127.0.0.1:5500"]
     seed_demo: bool = True
@@ -19,6 +27,10 @@ class Settings(BaseSettings):
     # (fictional) payee emails in the demo catalog.
     paypal_sandbox_receiver: str = ""
 
+    # Planner for free-form tasks. Scripted scenarios never call an LLM.
+    llm_provider: Literal["ollama", "gemini"] = "ollama"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-flash-latest"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:7b"
 

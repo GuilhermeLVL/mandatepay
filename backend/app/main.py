@@ -12,7 +12,7 @@ from app.graph.build import Deps
 from app.payments.gateway import PaymentGateway
 from app.payments.mock import MockGateway
 from app.payments.paypal import PayPalGateway
-from app.planner import LLMPlanner, ScriptedPlanner
+from app.planner import GeminiPlanner, LLMPlanner, OllamaPlanner, ScriptedPlanner
 from app.policy.signing import Signer
 from app.schemas import (
     ApprovalRequest,
@@ -37,6 +37,12 @@ def make_gateway(settings: Settings) -> PaymentGateway:
     return MockGateway()
 
 
+def make_llm_planner(settings: Settings) -> LLMPlanner:
+    if settings.llm_provider == "gemini":
+        return GeminiPlanner(settings.gemini_api_key, settings.gemini_model)
+    return OllamaPlanner(settings.ollama_model, settings.ollama_base_url)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
 
@@ -50,7 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             signer=Signer.load_or_create(settings.signing_key_path),
             gateway=gateway,
             scripted_planner=ScriptedPlanner(),
-            llm_planner=LLMPlanner(settings.ollama_model, settings.ollama_base_url),
+            llm_planner=make_llm_planner(settings),
         )
         async with AsyncSqliteSaver.from_conn_string(str(settings.checkpoint_path)) as saver:
             runtime = Runtime(deps, saver)

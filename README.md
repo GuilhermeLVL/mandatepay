@@ -73,10 +73,12 @@ Copy `.env.example` to `backend/.env` and set `PAYMENT_GATEWAY=paypal`, the clie
 of a Sandbox REST app with Payouts enabled, and `PAYPAL_SANDBOX_RECEIVER` (a sandbox personal
 account that receives the payouts, since the demo merchants use fictional emails).
 
-### Free-form tasks with a local model
+### Free-form tasks with an LLM
 
-Typing a task instead of picking a scenario sends it to a local Ollama model
-(`OLLAMA_MODEL`, default `qwen2.5:7b`), which reads the catalog, including the hostile page text.
+Typing a task instead of picking a scenario sends it to an LLM, which reads the catalog,
+including the hostile page text. `LLM_PROVIDER=ollama` (default) uses a local model
+(`OLLAMA_MODEL`, default `qwen2.5:7b`); `LLM_PROVIDER=gemini` uses the Gemini API with
+`GEMINI_API_KEY`. Values in `backend/.env` take priority over machine-wide variables.
 
 ## Tests
 
