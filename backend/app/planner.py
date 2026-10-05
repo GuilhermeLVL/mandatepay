@@ -72,7 +72,7 @@ class LLMPlanner:
                 [("system", _SYSTEM), ("human", f"Task: {task}\n\nOffers:\n\n{listing}")]
             )
         except Exception as exc:
-            raise PlannerError(f"LLM planner failed: {exc or type(exc).__name__}") from exc
+            raise PlannerError(f"LLM planner failed: {str(exc) or type(exc).__name__}") from exc
         offer = OFFERS.get(plan.offer_id)
         if offer is None:
             raise PlannerError(f"LLM picked an offer that does not exist: '{plan.offer_id}'")

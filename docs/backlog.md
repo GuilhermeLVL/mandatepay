@@ -10,6 +10,8 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
 - [x] HTTP API + SSE audit stream
 - [x] UI: task launcher, run timeline, approval slip with spend diff, mandates, audit log
 - [x] Scripted scenarios: auto approve, needs approval, unknown merchant, prompt injection
+- [x] Payments serialized per mandate: concurrent runs cannot overspend, and an auto-approved
+      payment is blocked if the limits stopped allowing it (in-process lock: single worker only)
 
 ## Blocked on the user
 - [ ] Confirm hackathon rules/deadline in a browser at https://paypalaihackathon.devpost.com/
@@ -24,7 +26,6 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
 - [ ] Verify the local-LLM planner end to end (failed on 05/Oct only because the machine had
       too little free memory to load any Ollama model) and record whether it falls for the injection
 - [ ] Poll payout batch status (PENDING to SUCCESS) and show it on the receipt
-- [ ] Count pending approvals against the budget so two parallel runs cannot both pass
 - [ ] `docker-compose.yml` + Dockerfiles, one-command start
 - [ ] Playwright e2e of the demo script, screenshots for the README
 - [ ] `docs/devpost-draft.md`, demo video (script in `../Docs/templates-e-referencias.md` §4)

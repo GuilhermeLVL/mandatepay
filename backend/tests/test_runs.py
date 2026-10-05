@@ -1,5 +1,6 @@
 """End-to-end runs through the LangGraph workflow with a mock gateway."""
 
+import asyncio
 import sqlite3
 from decimal import Decimal
 
@@ -159,3 +160,41 @@ async def test_audit_chain_detects_tampering(runtime, deps, tmp_path):
 
     ok, broken_at = deps.store.verify_chain()
     assert not ok and broken_at == 4
+
+
+async def test_concurrent_runs_cannot_overspend_the_mandate(runtime, deps):
+    pay = deps.gateway.pay
+
+    async def slow_pay(**kwargs):
+        await asyncio.sleep(0.05)
+        return await pay(**kwargs)
+
+    deps.gateway.pay = slow_pay
+    mandate = runtime.create_mandate(MANDATE.model_copy(update={"total_budget": Decimal("20")}))
+    data = RunCreate(task="t", mandate_id=mandate.id, scenario="auto_approve")
+    ids = [runtime.start_run(data)["id"] for _ in range(3)]
+    await runtime.wait_idle()
+
+    statuses = sorted(runtime.store.get_run(i)["status"] for i in ids)
+    assert statuses == [RunStatus.DENIED, RunStatus.DENIED, RunStatus.PAID]
+    assert deps.store.spent(mandate.id) == Decimal("12.00")
+
+
+async def test_auto_approved_run_is_blocked_if_limits_no_longer_allow_it(runtime, deps):
+    pay = deps.gateway.pay
+
+    async def slow_pay(**kwargs):
+        await asyncio.sleep(0.05)
+        return await pay(**kwargs)
+
+    deps.gateway.pay = slow_pay
+    # Daily budget fits one purchase; exceeding it is a REVIEW rule, not a DENY rule.
+    mandate = runtime.create_mandate(MANDATE.model_copy(update={"daily_budget": Decimal("20")}))
+    data = RunCreate(task="t", mandate_id=mandate.id, scenario="auto_approve")
+    ids = [runtime.start_run(data)["id"] for _ in range(2)]
+    await runtime.wait_idle()
+
+    runs = [runtime.store.get_run(i) for i in ids]
+    assert sorted(r["status"] for r in runs) == [RunStatus.DENIED, RunStatus.PAID]
+    assert "daily budget" in next(r["reason"] for r in runs if r["status"] == RunStatus.DENIED)
+    assert len(deps.gateway.calls) == 1

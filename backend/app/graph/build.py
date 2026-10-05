@@ -1,6 +1,8 @@
 """LangGraph workflow: plan -> assess risk -> (pay | ask a human | deny)."""
 
-from dataclasses import dataclass
+import asyncio
+from collections import defaultdict
+from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -35,6 +37,10 @@ class Deps:
     gateway: PaymentGateway
     scripted_planner: Planner
     llm_planner: Planner | None = None
+    # One payment at a time per mandate, so two runs cannot both spend the same budget.
+    mandate_locks: defaultdict[str, asyncio.Lock] = field(
+        default_factory=lambda: defaultdict(asyncio.Lock)
+    )
 
 
 def assess(deps: Deps, intent: SpendIntent) -> Decision:
@@ -95,20 +101,26 @@ def build_graph(deps: Deps, checkpointer=None):
         return {"approval": answer}
 
     async def payment_executor(state: RunState) -> RunState:
-        run_id = state["run_id"]
         intent = SpendIntent.model_validate(state["intent"])
+        async with deps.mandate_locks[intent.mandate_id]:
+            return await pay(state, intent)
+
+    async def pay(state: RunState, intent: SpendIntent) -> RunState:
+        run_id = state["run_id"]
         existing = store.get_payment(intent.id)
         if existing:
             return {"receipt": existing.model_dump(mode="json"), "status": RunStatus.PAID.value}
 
-        # The mandate may have been revoked or drained while a human was deciding.
+        # The mandate may have been revoked or spent by another run since the decision.
+        # A human approval covers REVIEW rules; an automatic one covers nothing.
+        approval = state.get("approval")
         recheck = assess(deps, intent)
-        if recheck.verdict is Verdict.DENY:
-            reason = _reason(recheck, Verdict.DENY)
+        blocking = Verdict.DENY if approval or recheck.verdict is Verdict.DENY else Verdict.REVIEW
+        if recheck.verdict is Verdict.DENY or (not approval and recheck.verdict is Verdict.REVIEW):
+            reason = _reason(recheck, blocking)
             store.emit("payment_blocked", {"reason": reason}, run_id)
             return {"status": RunStatus.DENIED.value, "reason": reason}
 
-        approval = state.get("approval")
         payee = MERCHANTS[intent.merchant_id].payee
         try:
             result = await deps.gateway.pay(
