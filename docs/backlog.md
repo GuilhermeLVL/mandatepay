@@ -4,7 +4,7 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
 
 ## Done (05/Oct)
 - [x] Scaffold: uv backend, Vite frontend, git, CLAUDE.md, MIT license
-- [x] Schemas, deterministic policy engine (12 rules), Ed25519 signing, hash-chained audit log
+- [x] Schemas, deterministic policy engine (13 rules), Ed25519 signing, hash-chained audit log
 - [x] LangGraph workflow with `interrupt()`/resume and SQLite checkpointer
 - [x] Mock gateway and PayPal Payouts gateway (tested against a mocked transport only)
 - [x] HTTP API + SSE audit stream
@@ -26,8 +26,9 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
 - [x] LLM planner verified end to end with Gemini `gemini-flash-lite-latest` (05/Oct): GPU burst
       and API credits paid at list price, unknown-merchant VPS paused for approval. It did NOT
       fall for the injected page text, so the injection demo still relies on the scripted scenario
-- [ ] Groq and OpenRouter planners: only tested against mocked responses (keys not in `.env` yet)
-- [ ] Find a weaker/free model that does obey the injected page, for a live (unscripted) demo
+- [x] Groq and OpenRouter planners verified live (05/Oct). Groq `openai/gpt-oss-20b` obeys the
+      injected page on every task (499.00 to the attacker payee) and the firewall denies it:
+      this is the unscripted injection demo. OpenRouter free models ignore it but often return 429
 - [ ] Poll payout batch status (PENDING to SUCCESS) and show it on the receipt
 - [ ] `docker-compose.yml` + Dockerfiles, one-command start
 - [ ] Playwright e2e of the demo script, screenshots for the README

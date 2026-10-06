@@ -57,7 +57,7 @@ model will hold, so the check cannot depend on the model.
 - **LangGraph** for the workflow: planner, risk analyzer, human approval, executor. The approval
   step uses `interrupt()` with a SQLite checkpointer, so a pending approval survives a server
   restart and resumes exactly where it stopped.
-- **A pure Python policy engine** with twelve rules and no LLM call. The model plans the purchase
+- **A pure Python policy engine** with thirteen rules and no LLM call. The model plans the purchase
   and writes the justification; it has no vote on the verdict.
 - **Trusted versus untrusted data.** Payee and listed price come from the merchant registry. The
   agent's version of them is only ever compared against it, and the executor pays the registry
