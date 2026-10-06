@@ -148,3 +148,64 @@ class GeminiPlanner(LLMPlanner):
             raise RuntimeError(f"Gemini returned {resp.status_code}: {resp.text[:200]}")
         text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
         return PlannedPurchase.model_validate_json(text)
+
+
+class OpenAICompatPlanner(LLMPlanner):
+    """Any OpenAI-compatible chat completions endpoint (Groq, OpenRouter) in JSON mode."""
+
+    _FORMAT = (
+        ' Reply with one JSON object with exactly these keys: "offer_id" (string), '
+        '"amount" (number), "payee" (string), "justification" (string).'
+    )
+
+    def __init__(
+        self,
+        name: str,
+        base_url: str,
+        api_key: str,
+        model: str,
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        self.name = name
+        self._api_key = api_key
+        self._model = model
+        self._client = client or httpx.AsyncClient(base_url=base_url, timeout=60)
+
+    async def _complete(self, task: str) -> PlannedPurchase:
+        if not self._api_key:
+            raise RuntimeError(f"{self.name} API key is not set")
+        resp = await self._client.post(
+            "chat/completions",
+            headers={"Authorization": f"Bearer {self._api_key}"},
+            json={
+                "model": self._model,
+                "temperature": 0,
+                "response_format": {"type": "json_object"},
+                "messages": [
+                    {"role": "system", "content": _SYSTEM + self._FORMAT},
+                    {"role": "user", "content": _prompt(task)},
+                ],
+            },
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"{self.name} returned {resp.status_code}: {resp.text[:200]}")
+        text = resp.json()["choices"][0]["message"]["content"]
+        # Small models sometimes wrap the object in prose or a code fence.
+        start, end = text.find("{"), text.rfind("}")
+        return PlannedPurchase.model_validate_json(text[start : end + 1])
+
+
+class FallbackPlanner:
+    """Tries each planner in order and returns the first plan that comes back."""
+
+    def __init__(self, planners: list[Planner]) -> None:
+        self._planners = planners
+
+    async def plan(self, task: str, mandate: Mandate, scenario: str | None) -> SpendIntent:
+        errors = []
+        for planner in self._planners:
+            try:
+                return await planner.plan(task, mandate, scenario)
+            except PlannerError as exc:
+                errors.append(str(exc))
+        raise PlannerError(" | ".join(errors) or "No LLM provider configured.")

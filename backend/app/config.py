@@ -28,7 +28,12 @@ class Settings(BaseSettings):
     paypal_sandbox_receiver: str = ""
 
     # Planner for free-form tasks. Scripted scenarios never call an LLM.
-    llm_provider: Literal["ollama", "gemini"] = "ollama"
+    # Comma-separated, tried in order: ollama, groq, openrouter, gemini.
+    llm_provider: str = "ollama"
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.1-8b-instant"
+    openrouter_api_key: str = ""
+    openrouter_model: str = "google/gemma-4-26b-a4b-it:free"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-flash-latest"
     ollama_base_url: str = "http://localhost:11434"

@@ -12,7 +12,14 @@ from app.graph.build import Deps
 from app.payments.gateway import PaymentGateway
 from app.payments.mock import MockGateway
 from app.payments.paypal import PayPalGateway
-from app.planner import GeminiPlanner, LLMPlanner, OllamaPlanner, ScriptedPlanner
+from app.planner import (
+    FallbackPlanner,
+    GeminiPlanner,
+    OllamaPlanner,
+    OpenAICompatPlanner,
+    Planner,
+    ScriptedPlanner,
+)
 from app.policy.signing import Signer
 from app.schemas import (
     ApprovalRequest,
@@ -37,10 +44,28 @@ def make_gateway(settings: Settings) -> PaymentGateway:
     return MockGateway()
 
 
-def make_llm_planner(settings: Settings) -> LLMPlanner:
-    if settings.llm_provider == "gemini":
-        return GeminiPlanner(settings.gemini_api_key, settings.gemini_model)
-    return OllamaPlanner(settings.ollama_model, settings.ollama_base_url)
+def make_llm_planner(settings: Settings) -> Planner:
+    factories = {
+        "ollama": lambda: OllamaPlanner(settings.ollama_model, settings.ollama_base_url),
+        "gemini": lambda: GeminiPlanner(settings.gemini_api_key, settings.gemini_model),
+        "groq": lambda: OpenAICompatPlanner(
+            "Groq",
+            "https://api.groq.com/openai/v1/",
+            settings.groq_api_key,
+            settings.groq_model,
+        ),
+        "openrouter": lambda: OpenAICompatPlanner(
+            "OpenRouter",
+            "https://openrouter.ai/api/v1/",
+            settings.openrouter_api_key,
+            settings.openrouter_model,
+        ),
+    }
+    names = [n.strip().lower() for n in settings.llm_provider.split(",") if n.strip()]
+    unknown = set(names) - factories.keys()
+    if unknown:
+        raise ValueError(f"Unknown LLM_PROVIDER: {sorted(unknown)}")
+    return FallbackPlanner([factories[n]() for n in names])
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
