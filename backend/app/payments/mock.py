@@ -28,3 +28,6 @@ class MockGateway:
         )
         self._by_key[idempotency_key] = result
         return result
+
+    async def status(self, payment_id: str) -> str:
+        return "SUCCESS"

@@ -206,3 +206,33 @@ async def test_split_purchases_are_paused_for_a_human(runtime, deps):
 
     assert statuses == [RunStatus.PAID] * 3 + [RunStatus.AWAITING_APPROVAL]
     assert len(deps.gateway.calls) == 3
+
+
+async def test_pending_payment_is_followed_until_the_provider_settles_it(runtime, deps):
+    statuses = iter(["PENDING", "PROCESSING", "SUCCESS"])
+    pay = deps.gateway.pay
+
+    async def pending_pay(**kwargs):
+        result = await pay(**kwargs)
+        return result.model_copy(update={"status": "PENDING"})
+
+    async def status(payment_id):
+        return next(statuses)
+
+    deps.gateway.pay = pending_pay
+    deps.gateway.status = status
+    runtime.settle_interval = 0
+
+    result = await run(runtime, "auto_approve")
+
+    assert result["status"] == RunStatus.PAID
+    assert result["receipt"]["provider_status"] == "SUCCESS"
+    stored = deps.store.get_payment(result["intent"]["id"])
+    assert stored.provider_status == "SUCCESS" and deps.signer.verify(stored)
+    updates = [
+        e.payload["status"]
+        for e in deps.store.events(run_id=result["id"])
+        if e.type == "payment_status"
+    ]
+    assert updates == ["PROCESSING", "SUCCESS"]
+    assert deps.store.verify_chain() == (True, None)

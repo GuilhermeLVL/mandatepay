@@ -125,6 +125,13 @@ class Store:
                 ),
             )
 
+    def update_payment(self, receipt: Receipt) -> None:
+        with self._lock, self._db:
+            self._db.execute(
+                "UPDATE payments SET data = ? WHERE intent_id = ?",
+                (receipt.model_dump_json(), receipt.intent_id),
+            )
+
     def get_payment(self, intent_id: str) -> Receipt | None:
         with self._lock:
             row = self._db.execute(

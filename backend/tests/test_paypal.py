@@ -100,3 +100,19 @@ async def test_real_sandbox_payout():
     finally:
         await gw.aclose()
     assert result.payment_id
+
+
+async def test_status_reads_the_item_before_the_batch():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/oauth2/token":
+            return httpx.Response(200, json={"access_token": "tok"})
+        assert request.url.path == "/v1/payments/payouts/B1"
+        return httpx.Response(
+            200,
+            json={
+                "batch_header": {"batch_status": "PROCESSING"},
+                "items": [{"transaction_status": "SUCCESS"}],
+            },
+        )
+
+    assert await gateway(handler).status("B1") == "SUCCESS"

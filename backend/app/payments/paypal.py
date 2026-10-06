@@ -82,3 +82,15 @@ class PayPalGateway:
             status=header["batch_status"],
             raw={"batch_header": header, "receiver": receiver},
         )
+
+    async def status(self, payment_id: str) -> str:
+        token = await self._access_token()
+        resp = await self._client.get(
+            f"/v1/payments/payouts/{payment_id}", headers={"Authorization": f"Bearer {token}"}
+        )
+        if resp.status_code != 200:
+            raise PaymentError(f"PayPal status failed ({resp.status_code}): {resp.text[:300]}")
+        body = resp.json()
+        # One item per batch here, and the item settles before the batch header does.
+        items = body.get("items") or []
+        return items[0]["transaction_status"] if items else body["batch_header"]["batch_status"]

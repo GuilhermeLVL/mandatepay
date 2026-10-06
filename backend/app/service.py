@@ -9,6 +9,7 @@ from typing import Any
 from langgraph.types import Command
 
 from app.graph.build import Deps, build_graph
+from app.payments.gateway import SETTLED, PaymentError
 from app.schemas import (
     ApprovalRequest,
     Mandate,
@@ -29,6 +30,9 @@ class RunConflict(Exception):
 
 
 class Runtime:
+    settle_interval = 3.0
+    settle_attempts = 20
+
     def __init__(self, deps: Deps, checkpointer) -> None:
         self.deps = deps
         self.store = deps.store
@@ -106,6 +110,33 @@ class Runtime:
         status = snapshot.values.get("status", RunStatus.FAILED)
         self.store.update_run(run_id, status, **state)
         self.store.emit("run_finished", {"status": status, "reason": state.get("reason")}, run_id)
+        receipt = state.get("receipt")
+        if receipt and receipt["provider_status"] not in SETTLED:
+            self._spawn(self.settle(run_id, receipt["intent_id"]))
+
+    async def settle(self, run_id: str, intent_id: str) -> None:
+        """Follow a payment the provider accepted but has not finished processing."""
+        receipt = self.store.get_payment(intent_id)
+        for _ in range(self.settle_attempts):
+            await asyncio.sleep(self.settle_interval)
+            try:
+                status = await self.deps.gateway.status(receipt.provider_payment_id)
+            except PaymentError as exc:
+                log.warning("could not read payment status for %s: %s", run_id, exc)
+                continue
+            if status == receipt.provider_status:
+                continue
+            receipt.provider_status = status
+            receipt.signature = self.deps.signer.sign(receipt)
+            self.store.update_payment(receipt)
+            self.store.update_run(run_id, RunStatus.PAID, receipt=receipt.model_dump(mode="json"))
+            self.store.emit(
+                "payment_status",
+                {"provider": receipt.provider, "status": status, "signature": receipt.signature},
+                run_id,
+            )
+            if status in SETTLED:
+                return
 
     async def wait_idle(self) -> None:
         while self._tasks:

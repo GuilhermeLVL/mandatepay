@@ -135,6 +135,11 @@ export function describeEvent(e: AuditEvent): { title: string; detail?: string; 
         detail: `Payment ${p.provider_payment_id} (${p.provider_status})`,
         tone: 'ok',
       }
+    case 'payment_status':
+      return {
+        title: `${p.provider} now reports the payment as ${p.status}`,
+        tone: p.status === 'SUCCESS' ? 'ok' : p.status === 'PROCESSING' ? 'neutral' : 'hold',
+      }
     case 'payment_blocked':
       return { title: 'No money moved', detail: p.reason, tone: 'stop' }
     case 'payment_failed':
