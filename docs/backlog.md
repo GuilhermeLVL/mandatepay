@@ -22,14 +22,19 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
       Payouts API, batch followed to SUCCESS. Needs a US sandbox business account (USD
       balance) and a US personal account as receiver; BR accounts only hold BRL
 - [x] Receipt records the account PayPal actually paid (`delivered_to`) when it differs
-- [ ] PayPal Agent Toolkit (`paypal-agent-toolkit` 1.11.0, inspected 06/Oct, not installed):
-      - its only guard is an on/off list of tools; no limits, approval or audit
-      - it is merchant-side (orders, invoices, subscriptions, disputes); it has no payout tool
-      - it pins `langchain==0.3.23`, `openai-agents==0.0.2`, `crewai-tools==0.13.2`, which
-        conflict with this backend (langchain-core 1.x); only `shared/` is usable, with our
-        own adapter
-      - open decision: add a second use case that guards money-moving toolkit calls
-        (accept dispute claim, record refund, pay order) with the same engine
+- [x] MandatePay Guard for the PayPal Agent Toolkit (`backend/mandatepay_guard/`, see
+      `docs/guard.md`): risk classes, policy, approval bound to facts, idempotency, audit.
+      Hardened after two adversarial review rounds (06/Oct)
+- [x] Merchant-side agent in the console: toolkit calls through the guard, pausable approvals
+      that survive a restart, scripted scenarios and free-form messages planned by a hosted
+      model. Live on 06/Oct: Groq followed an injected customer message and asked to refund
+      185.00 and email an invoice to a stranger; the refund froze for approval. Orders hit the
+      real Sandbox; disputes and invoices are simulated data
+- [ ] Guard: third review round; verify response shapes for disputes/invoices/series against
+      real PayPal; confirm `PayPal-Request-Id` on invoicing and dispute endpoints
+- [ ] Console: edit the guard policy (it is fixed in `app/toolkit/demo.py`); reset the
+      simulated dispute between runs; `break-ui` pass on the new screens
+- [ ] Injection eval across providers (how often the model obeys, how often the guard stops it)
 - [ ] Reposition against Google AP2 (same "mandate" concept, PayPal is a partner); consider
       exporting mandates in an AP2-compatible shape
 - [x] Approver sign-in (`APPROVERS=name:code`); off by default, so the demo stays open

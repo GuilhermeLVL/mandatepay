@@ -63,6 +63,15 @@ For calls to survive a restart, pass `scope=<stable run id>` and
   order id, the amount for `pay_order` read back from PayPal, and PayPal's refusal to capture an
   order the payer has not approved reported as a failure.
 
+## In the console
+
+`backend/app/toolkit/` runs a merchant-side agent as a LangGraph workflow:
+`agent -> guard_check -> (human_approval) -> execute -> ... -> finish`. `guard.check` sits
+before the pause and `guard.execute` after it, the run id is the guard's scope and its state is
+in SQLite, so a pending approval survives a restart without repeating earlier calls. Start one
+from "New task", "Merchant support agent". Order tools use the real Sandbox when PayPal
+credentials are set; disputes and invoices are simulated and labelled as such.
+
 ## Known limits
 
 - Only orders were exercised against the Sandbox. Disputes, invoices, series and subscriptions

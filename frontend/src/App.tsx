@@ -5,7 +5,7 @@ import { AuditView } from './AuditView'
 import { Landing } from './Landing'
 import { MandatesView } from './MandatesView'
 import { RunsView } from './RunsView'
-import type { AuditEvent, Catalog, ChainStatus, Mandate, Run } from './types'
+import type { AuditEvent, Catalog, ChainStatus, Mandate, Run, ToolkitInfo } from './types'
 
 const TABS = ['Runs', 'Mandates', 'Audit log'] as const
 type Tab = (typeof TABS)[number]
@@ -17,6 +17,7 @@ export default function App() {
   const [runs, setRuns] = useState<Run[]>([])
   const [mandates, setMandates] = useState<Mandate[]>([])
   const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const [toolkit, setToolkit] = useState<ToolkitInfo | null>(null)
   const [events, setEvents] = useState<AuditEvent[]>([])
   const [chain, setChain] = useState<ChainStatus | null>(null)
   const [gateway, setGateway] = useState('')
@@ -44,6 +45,7 @@ export default function App() {
     api.catalog().then(setCatalog, (e: Error) => setError(e.message))
     api.health().then((h) => setGateway(h.gateway), () => {})
     api.me().then(setMe, () => {})
+    api.toolkit().then(setToolkit, () => {})
     refresh()
 
     // The audit log is the single live feed: every new entry also means run state changed.
@@ -130,6 +132,7 @@ export default function App() {
               events={events}
               mandates={mandates}
               catalog={catalog}
+              toolkit={toolkit}
               onError={setError}
             />
           ) : (

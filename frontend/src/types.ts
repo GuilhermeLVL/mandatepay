@@ -1,5 +1,12 @@
 export type Verdict = 'ALLOW' | 'REVIEW' | 'DENY'
-export type RunStatus = 'running' | 'resuming' | 'awaiting_approval' | 'paid' | 'denied' | 'failed'
+export type RunStatus =
+  | 'running'
+  | 'resuming'
+  | 'awaiting_approval'
+  | 'paid'
+  | 'completed'
+  | 'denied'
+  | 'failed'
 
 export interface Mandate {
   id: string
@@ -70,6 +77,47 @@ export interface Run {
   approval?: { approved: boolean; approver: string; note: string }
   receipt?: Receipt
   reason?: string
+  // Merchant-side agent runs, whose PayPal tool calls go through the guard.
+  kind?: 'toolkit'
+  calls?: { tool: string; params: Record<string, unknown>; why: string }[]
+  index?: number
+  current?: ToolCall | null
+  results?: ToolResult[]
+}
+
+export interface ToolCall {
+  id: string
+  tool: string
+  params: Record<string, unknown>
+  risk: string
+  facts: {
+    amount: string | null
+    currency: string | null
+    recipients: string[]
+    verified: boolean
+    detail: Record<string, unknown>
+  }
+  facts_id: string
+  decision: { verdict: Verdict; reasons: string[] }
+}
+
+export interface ToolResult {
+  tool: string
+  why: string
+  outcome: 'executed' | 'denied' | 'rejected' | 'failed' | 'unknown' | 'in_progress'
+  reasons: string[]
+}
+
+export interface ToolkitInfo {
+  source: string
+  risk: Record<string, string>
+  policy: {
+    max_amount: string | null
+    auto_refund_below: string
+    currency: string
+    allowed_recipient_domains: string[] | null
+  }
+  scenarios: { id: string; label: string; task: string }[]
 }
 
 export interface AuditEvent {

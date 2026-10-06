@@ -1,4 +1,12 @@
-import type { AuditEvent, Catalog, ChainStatus, Mandate, Run, Verdict } from './types'
+import type {
+  AuditEvent,
+  Catalog,
+  ChainStatus,
+  Mandate,
+  Run,
+  ToolkitInfo,
+  Verdict,
+} from './types'
 
 const CODE_KEY = 'mandatepay.approver-code'
 
@@ -66,6 +74,9 @@ export type MandateInput = Pick<
 export const api = {
   health: () => request<{ status: string; gateway: string }>('/health'),
   me: () => request<Me>('/me'),
+  toolkit: () => request<ToolkitInfo>('/toolkit'),
+  startToolkitRun: (data: { task: string; scenario: string | null }) =>
+    post<Run>('/toolkit/runs', data),
   simulate: (id: string, changes: Partial<Mandate>) =>
     post<Simulation>(`/mandates/${id}/simulate`, changes),
   catalog: () => request<Catalog>('/catalog'),

@@ -20,6 +20,7 @@ export const STATUS: Record<RunStatus, { label: string; tone: Tone }> = {
   resuming: { label: 'Resuming', tone: 'neutral' },
   awaiting_approval: { label: 'Waiting for you', tone: 'hold' },
   paid: { label: 'Paid', tone: 'ok' },
+  completed: { label: 'Done', tone: 'ok' },
   denied: { label: 'Blocked', tone: 'stop' },
   failed: { label: 'Failed', tone: 'stop' },
 }
@@ -146,6 +147,38 @@ export function describeEvent(e: AuditEvent): { title: string; detail?: string; 
       return { title: 'Payment provider refused the payment', detail: p.error, tone: 'stop' }
     case 'run_failed':
       return { title: 'Run crashed', detail: p.error, tone: 'stop' }
+    case 'agent_plan': {
+      const calls = (p.calls as { tool: string }[]).map((c) => toolLabel(c.tool).toLowerCase())
+      return { title: `Agent wants to: ${calls.join(', then ')}`, tone: 'neutral' }
+    }
+    case 'tool_call_read':
+      return { title: `Looked up: ${toolLabel(p.tool).toLowerCase()}`, tone: 'neutral' }
+    case 'tool_call_decided': {
+      const verdict = p.decision?.verdict
+      const title = `${toolLabel(p.tool)}: ${
+        verdict === 'ALLOW' ? 'inside policy' : verdict === 'REVIEW' ? 'needs a person' : 'denied'
+      }`
+      const tone = verdict === 'ALLOW' ? 'ok' : verdict === 'REVIEW' ? 'hold' : 'stop'
+      return { title, detail: (p.decision?.reasons ?? []).join(' '), tone }
+    }
+    case 'tool_call_reviewed':
+      return p.approved
+        ? { title: `Approved by ${p.approver}`, tone: 'ok' }
+        : { title: `Rejected by ${p.approver}`, tone: 'stop' }
+    case 'tool_call_executed':
+      return { title: `Done at PayPal: ${toolLabel(p.tool).toLowerCase()}`, tone: 'ok' }
+    case 'tool_call_blocked':
+      return {
+        title: `Not performed: ${toolLabel(p.tool).toLowerCase()}`,
+        detail: (p.reasons ?? []).join(' '),
+        tone: 'stop',
+      }
+    case 'tool_call_replayed':
+      return { title: 'Repeated call answered from the first result', tone: 'neutral' }
+    case 'tool_call_failed':
+      return { title: 'PayPal refused the call', detail: p.error, tone: 'stop' }
+    case 'tool_call_unknown':
+      return { title: 'No answer from PayPal, outcome unknown', detail: p.error, tone: 'hold' }
     case 'run_finished':
       return { title: 'Run closed', tone: 'neutral' }
     default:
@@ -232,4 +265,35 @@ export function pipelineProgress(stations: Station[]): number {
     if (s.state !== 'idle') last = i
   })
   return last / (stations.length - 1)
+}
+
+const TOOL_LABEL: Record<string, string> = {
+  list_disputes: 'List open disputes',
+  get_dispute: 'Read a dispute',
+  accept_dispute_claim: 'Accept a dispute claim and refund the customer',
+  get_invoice: 'Read an invoice',
+  list_invoices: 'List invoices',
+  create_invoice: 'Create a draft invoice',
+  send_invoice: 'Send an invoice by email',
+  update_invoicing: 'Change an existing invoice',
+  create_order: 'Create a payment order',
+  pay_order: 'Capture a payment',
+  get_order_details: 'Read an order',
+  cancel_subscription: 'Cancel a subscription',
+}
+
+/** What a PayPal tool does, in words an approver recognises. */
+export function toolLabel(tool: string): string {
+  const fallback = tool.replaceAll('_', ' ')
+  return TOOL_LABEL[tool] ?? fallback.charAt(0).toUpperCase() + fallback.slice(1)
+}
+
+export const RISK_LABEL: Record<string, string> = {
+  read: 'only reads',
+  draft: 'creates a draft nobody else sees',
+  ledger: 'changes what a customer owes',
+  customer_facing: 'reaches a customer',
+  money_in: 'captures a payment',
+  money_out: 'gives money back',
+  destructive: 'cancels or deletes',
 }
