@@ -13,6 +13,19 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
 - [x] Payments serialized per mandate: concurrent runs cannot overspend, and an auto-approved
       payment is blocked if the limits stopped allowing it (in-process lock: single worker only)
 
+- [x] Split-purchase rule (purchases per merchant per hour), agent text shown as unverified in
+      the approval screen, `docs/architecture.md` with the graph generated from code (06/Oct)
+
+## From the 06/Oct audit, not done yet
+- [ ] ELIGIBILITY: the official rules exclude Brazil residents. Ask janet@devpost.com
+- [ ] Real PayPal payment in the sandbox, ideally with the PayPal Agent Toolkit as the agent's
+      tool layer and the firewall in front (required: PayPal must be central to the project)
+- [ ] Reposition against Google AP2 (same "mandate" concept, PayPal is a partner); consider
+      exporting mandates in an AP2-compatible shape
+- [ ] Approver login (the API has no authentication)
+- [ ] What-if simulator: replay past intents against a changed mandate
+- [ ] Hosted demo (Render), AG Grid for the audit log (sponsor prizes)
+
 ## Blocked on the user
 - [ ] Confirm hackathon rules/deadline in a browser at https://paypalaihackathon.devpost.com/
       (Devpost blocks automated access; everything we know comes from `../Docs/regras-hackathons.md`)
