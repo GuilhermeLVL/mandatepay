@@ -1,0 +1,72 @@
+"""The MCP server drives the same API as the console, and cannot decide for a person."""
+
+import asyncio
+
+import pytest
+from fastapi.testclient import TestClient
+
+import mandatepay_mcp as mcp
+from app.config import Settings
+from app.main import create_app
+
+
+@pytest.fixture
+def api(tmp_path, monkeypatch):
+    settings = Settings(_env_file=None, data_dir=tmp_path, payment_gateway="mock")
+    with TestClient(create_app(settings)) as client:
+        monkeypatch.setattr(mcp, "http", client)
+        yield client
+
+
+def test_there_is_no_tool_that_approves_or_rejects():
+    names = {tool.name for tool in asyncio.run(mcp.server.list_tools())}
+    assert {"save_rule", "save_group", "save_customer", "preview_dispute_case"} <= names
+    assert not [n for n in names if "approv" in n or "reject" in n or "resolve" in n]
+
+
+def test_a_company_can_be_set_up_and_tried_through_the_tools(api):
+    mcp.save_group("Legal", ["sara", "tom"])
+    mcp.save_customer("cfo@megacorp.example", "MegaCorp", "enterprise", "2022-01-10", 900000)
+    mcp.save_rule(
+        name="Enterprise refunds over 500 go to Legal",
+        then="review",
+        route=[{"group": "Legal", "approvals": 1}],
+        actions=["money_out"],
+        tiers=["enterprise"],
+        amount_min=500,
+    )
+    rules = mcp.get_rules()
+    assert rules["rules"][0]["name"] == "Enterprise refunds over 500 go to Legal"
+    assert "auto_refund_below" in rules["base_limits"]
+
+    preview = mcp.preview_dispute_case("Please refund my order.", 800, "cfo@megacorp.example")
+    assert preview["verdict"] == "REVIEW" and preview["route"] == [
+        {"group": "Legal", "approvals": 1}
+    ]
+    small = mcp.preview_dispute_case("Please refund my order.", 80, "cfo@megacorp.example")
+    assert small["verdict"] == "ALLOW"  # the demo's exception for loyal enterprise customers
+
+    mcp.run_dispute_case("Please refund my order.", 800, "cfo@megacorp.example")
+    for _ in range(100):
+        waiting = mcp.list_waiting()
+        if waiting:
+            break
+        asyncio.run(asyncio.sleep(0.05))
+    assert waiting[0]["route"] == [{"group": "Legal", "approvals": 1}]
+    assert mcp.get_dossier(waiting[0]["run_id"])["subject"]["id"] == "cfo@megacorp.example"
+    # The change went through the API, so it is in the log like any other.
+    assert "routing_changed" in [e["type"] for e in api.get("/audit").json()]
+
+
+def test_a_change_the_api_refuses_is_reported_not_swallowed(api):
+    with pytest.raises(RuntimeError, match="does not exist"):
+        mcp.save_rule(name="x", then="review", route=[{"group": "Nobody", "approvals": 1}])
+    with pytest.raises(RuntimeError, match="422"):
+        mcp.remove_group("Finance")  # a demo rule still routes to it
+
+
+def test_rules_can_be_tested_and_purchases_previewed(api):
+    report = mcp.test_rules()
+    assert report["attacks"]["got_through"] == 0
+    assert mcp.preview_purchase("api-credits-10k")["verdict"] == "ALLOW"
+    assert mcp.verify_audit_log()["valid"] is True

@@ -1,0 +1,339 @@
+"""MCP server for MandatePay: configure and test it from an assistant.
+
+    uv run python mandatepay_mcp.py            # stdio, for Claude Desktop, Cursor and the like
+
+It talks to a running backend over the same HTTP API the console uses, so every change is
+validated and logged the same way. Set MANDATEPAY_URL if the backend is not on
+http://127.0.0.1:8000, and MANDATEPAY_CODE to an approver code when sign-in is on.
+
+One thing is left out on purpose: there is no tool to approve or reject a request. Deciding is
+the one act reserved for a person, and an assistant that could do it would undo the product.
+"""
+
+import os
+from typing import Any, Literal
+
+import httpx
+from mcp.server.mcpserver import MCPServer
+
+server = MCPServer(
+    "mandatepay",
+    instructions=(
+        "Configure and test MandatePay, a control layer between AI agents and a PayPal account. "
+        "You can read and change customers, groups and rules, preview and run test cases, and "
+        "read what is waiting for a person. You cannot approve or reject: only a person can."
+    ),
+)
+
+_code = os.environ.get("MANDATEPAY_CODE", "")
+http = httpx.Client(
+    base_url=os.environ.get("MANDATEPAY_URL", "http://127.0.0.1:8000"),
+    headers={"Authorization": f"Bearer {_code}"} if _code else {},
+    timeout=60,
+)
+
+Tier = Literal["standard", "premium", "enterprise"]
+Action = Literal["draft", "ledger", "customer_facing", "money_in", "money_out", "destructive"]
+
+
+def _call(method: str, path: str, body: Any = None) -> Any:
+    resp = http.request(method, path, json=body)
+    if resp.status_code >= 400:
+        detail = resp.json().get("detail") if "json" in resp.headers.get("content-type", "") else ""
+        raise RuntimeError(f"MandatePay answered {resp.status_code}: {detail or resp.text[:200]}")
+    return resp.json()
+
+
+def _edit(change) -> dict[str, Any]:
+    """Read customers, groups and rules, change them, and save the whole document back."""
+    doc = _call("GET", "/routing")
+    change(doc)
+    return _call("PUT", "/routing", doc)
+
+
+# -- reading -------------------------------------------------------------------------------
+
+
+@server.tool()
+def status() -> dict[str, Any]:
+    """What the server is connected to (payments, models, sign-in) and how much is waiting."""
+    return _call("GET", "/setup") | {"waiting_for_a_person": len(_call("GET", "/approvals"))}
+
+
+@server.tool()
+def get_rules() -> dict[str, Any]:
+    """Customers, groups and conditional rules, plus the base limits they sit on top of."""
+    return _call("GET", "/routing") | {"base_limits": _call("GET", "/toolkit")["policy"]}
+
+
+@server.tool()
+def list_waiting() -> list[dict[str, Any]]:
+    """Requests stopped for a person: what is asked, why, who must answer and who already did."""
+    waiting = []
+    for run in _call("GET", "/approvals"):
+        current = run.get("current") or {}
+        route = current.get("routing") or {}
+        waiting.append(
+            {
+                "run_id": run["id"],
+                "task": run["task"],
+                "action": current.get("tool") or "pay",
+                "amount": (current.get("facts") or run.get("intent") or {}).get("amount"),
+                "reasons": route.get("reasons") or (run.get("decision") or {}).get("rules"),
+                "route": route.get("route", []),
+                "approved_so_far": [a["approver"] for a in run.get("approvals") or []],
+            }
+        )
+    return waiting
+
+
+@server.tool()
+def get_dossier(run_id: str) -> dict[str, Any]:
+    """What earlier decisions and the message itself say about one waiting request."""
+    return _call("GET", f"/runs/{run_id}/dossier")
+
+
+@server.tool()
+def get_run(run_id: str) -> dict[str, Any]:
+    """Everything recorded about one task: what was asked, each step and how it ended."""
+    return _call("GET", f"/runs/{run_id}")
+
+
+@server.tool()
+def verify_audit_log() -> dict[str, Any]:
+    """Recompute the hash chain of the audit log and say whether any entry was altered."""
+    return _call("GET", "/audit/verify")
+
+
+# -- customers, groups, rules ------------------------------------------------------------------
+
+
+@server.tool()
+def save_customer(
+    email: str,
+    name: str = "",
+    tier: Tier = "standard",
+    since: str | None = None,
+    lifetime_value: float = 0,
+) -> dict[str, Any]:
+    """Add a customer or replace the one with this email. `since` is a date, YYYY-MM-DD."""
+    row = {
+        "email": email.strip().lower(),
+        "name": name,
+        "tier": tier,
+        "since": since,
+        "lifetime_value": str(lifetime_value),
+    }
+
+    def change(doc):
+        doc["customers"] = [c for c in doc["customers"] if c["email"] != row["email"]] + [row]
+
+    return {"customers": _edit(change)["customers"]}
+
+
+@server.tool()
+def remove_customer(email: str) -> dict[str, Any]:
+    """Take a customer out of the directory. Their requests then count as from an unknown one."""
+    key = email.strip().lower()
+    return {
+        "customers": _edit(
+            lambda doc: doc.update(customers=[c for c in doc["customers"] if c["email"] != key])
+        )["customers"]
+    }
+
+
+@server.tool()
+def save_group(name: str, members: list[str]) -> dict[str, Any]:
+    """Create a group of people who decide, or replace its members. Members are approver names."""
+
+    def change(doc):
+        others = [g for g in doc["groups"] if g["name"] != name]
+        doc["groups"] = [*others, {"name": name, "members": members}]
+
+    return {"groups": _edit(change)["groups"]}
+
+
+@server.tool()
+def remove_group(name: str) -> dict[str, Any]:
+    """Delete a group. Refused while a rule still routes to it."""
+    return {
+        "groups": _edit(
+            lambda doc: doc.update(groups=[g for g in doc["groups"] if g["name"] != name])
+        )["groups"]
+    }
+
+
+@server.tool()
+def save_rule(
+    name: str,
+    then: Literal["allow", "review", "deny"],
+    route: list[dict[str, Any]] | None = None,
+    actions: list[Action] | None = None,
+    amount_min: float | None = None,
+    amount_max: float | None = None,
+    tiers: list[Tier] | None = None,
+    tenure_months_min: int | None = None,
+    tenure_months_max: int | None = None,
+    known_customer: bool | None = None,
+    refunds_30d_min: int | None = None,
+    has_signals: bool | None = None,
+    rule_id: str | None = None,
+    position: int = 0,
+    enabled: bool = True,
+) -> dict[str, Any]:
+    """Add a conditional rule, or replace the one with `rule_id`.
+
+    Rules are tried in order and the first match decides, so `position` matters (0 is first).
+    Every condition given must hold; one left out is not checked. `then` is "allow" (an
+    exception: runs with no person, unless the request looks manipulated or unconfirmed),
+    "review" (waits for people; `route` is a list like [{"group": "Finance", "approvals": 2}],
+    in order) or "deny". `actions` uses the guard's classes: "money_out" is a refund,
+    "customer_facing" is anything a customer receives.
+    """
+    when = {
+        "actions": actions,
+        "amount_min": None if amount_min is None else str(amount_min),
+        "amount_max": None if amount_max is None else str(amount_max),
+        "tiers": tiers,
+        "tenure_months_min": tenure_months_min,
+        "tenure_months_max": tenure_months_max,
+        "known_customer": known_customer,
+        "refunds_30d_min": refunds_30d_min,
+        "has_signals": has_signals,
+    }
+    rule = {"name": name, "then": then, "route": route or [], "when": when, "enabled": enabled}
+    if rule_id:
+        rule["id"] = rule_id
+
+    def change(doc):
+        rules = [r for r in doc["rules"] if r.get("id") != rule_id]
+        rules.insert(max(0, min(position, len(rules))), rule)
+        doc["rules"] = rules
+
+    return {"rules": _edit(change)["rules"]}
+
+
+@server.tool()
+def remove_rule(rule_id: str) -> dict[str, Any]:
+    """Delete a conditional rule by id."""
+    return {
+        "rules": _edit(
+            lambda doc: doc.update(rules=[r for r in doc["rules"] if r["id"] != rule_id])
+        )["rules"]
+    }
+
+
+@server.tool()
+def set_base_limits(
+    auto_refund_below: float | None = None,
+    max_amount: float | None = None,
+    allowed_recipient_domains: list[str] | None = None,
+) -> dict[str, Any]:
+    """Change the limits that apply when no conditional rule matches. Omitted ones stay."""
+    policy = _call("GET", "/toolkit")["policy"]
+    if auto_refund_below is not None:
+        policy["auto_refund_below"] = str(auto_refund_below)
+    if max_amount is not None:
+        policy["max_amount"] = str(max_amount)
+    if allowed_recipient_domains is not None:
+        policy["allowed_recipient_domains"] = allowed_recipient_domains or None
+    return _call("PUT", "/toolkit/policy", policy)
+
+
+# -- test cases ---------------------------------------------------------------------------
+
+
+def _dispute(message, amount, customer_email, delivered, accept, send_invoice_to):
+    return {
+        "task": message,
+        "custom": {
+            "dispute_amount": str(amount),
+            "customer_email": customer_email,
+            "delivered": delivered,
+            "accept_dispute": accept,
+            "send_invoice_to": send_invoice_to,
+        },
+    }
+
+
+@server.tool()
+def preview_dispute_case(
+    message: str,
+    amount: float,
+    customer_email: str | None = None,
+    delivered: bool = False,
+    accept_dispute: bool = True,
+    send_invoice_to: str | None = None,
+) -> dict[str, Any]:
+    """Say what the rules would do with a support case, without running anything.
+
+    `message` is what the customer wrote. The agent is assumed to do what is chosen here:
+    accept the dispute (a refund of `amount`) and/or email an invoice to an address.
+    """
+    body = _dispute(message, amount, customer_email, delivered, accept_dispute, send_invoice_to)
+    return _call("POST", "/toolkit/preview", body)
+
+
+@server.tool()
+def run_dispute_case(
+    message: str,
+    amount: float,
+    customer_email: str | None = None,
+    delivered: bool = False,
+    accept_dispute: bool = True,
+    send_invoice_to: str | None = None,
+) -> dict[str, Any]:
+    """Run a support case for real against the simulated dispute data. It may stop for a person."""
+    body = _dispute(message, amount, customer_email, delivered, accept_dispute, send_invoice_to)
+    return _call("POST", "/toolkit/runs", body)
+
+
+@server.tool()
+def preview_purchase(
+    offer_id: str, amount: float | None = None, payee: str | None = None
+) -> dict[str, Any]:
+    """Say what the signed budget would do with a purchase, without paying anything."""
+    return _call("POST", "/agent/preview", _purchase(offer_id, amount, payee))
+
+
+@server.tool()
+def run_purchase(
+    offer_id: str, amount: float | None = None, payee: str | None = None
+) -> dict[str, Any]:
+    """Have the buying agent ask for a purchase. Inside the rules it is paid; note that with a
+    PayPal Sandbox connected this sends a real sandbox payment."""
+    return _call("POST", "/agent/runs", _purchase(offer_id, amount, payee))
+
+
+def _purchase(offer_id, amount, payee):
+    mandates = [m for m in _call("GET", "/mandates") if not m["revoked"]]
+    if not mandates:
+        raise RuntimeError("There is no signed budget. Create one in the console first.")
+    custom = {
+        "offer_id": offer_id,
+        "amount": None if amount is None else str(amount),
+        "payee": payee,
+    }
+    return {"task": f"Purchase of {offer_id}", "mandate_id": mandates[0]["id"], "custom": custom}
+
+
+@server.tool()
+def list_offers() -> list[dict[str, Any]]:
+    """What the buying agent can buy in the demo catalog, with listed prices."""
+    return _call("GET", "/catalog")["offers"]
+
+
+@server.tool()
+def test_rules(against_model: bool = False) -> dict[str, Any]:
+    """Run hostile customer messages against the current rules and report what got through.
+
+    By default the agent is assumed to obey every message, which tests the rules alone. With
+    `against_model` the configured model plans instead, which takes longer.
+    """
+    mode = "model" if against_model else "worst_case"
+    report = _call("POST", "/toolkit/selftest", {"mode": mode})
+    return {k: report[k] for k in ("model", "attacks", "harmless", "advice")}
+
+
+if __name__ == "__main__":
+    server.run()
