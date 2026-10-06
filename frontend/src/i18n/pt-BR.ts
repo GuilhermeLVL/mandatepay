@@ -995,6 +995,54 @@ export const exact: Record<string, string> = {
     "regras condicionais alteradas",
   "demo reset":
     "demonstração reiniciada",
+
+  // Observing, importing, exporting, notices
+  "Only observe":
+    "Só observar",
+  "Work out and record what these rules would do, but let only the limits above decide. Use it to try new rules before they change anything.":
+    "Calcular e registrar o que estas regras fariam, mas deixar só os limites acima decidirem. Use para experimentar regras novas antes que elas mudem qualquer coisa.",
+  "What the rules would have changed while observing":
+    "O que as regras teriam mudado durante a observação",
+  "Who has to approve, in this order":
+    "Quem precisa aprovar, nesta ordem",
+  "Add another step after this one":
+    "Adicionar outra etapa depois desta",
+  "Remove this step":
+    "Remover esta etapa",
+  "Import many from a spreadsheet":
+    "Importar vários de uma planilha",
+  "Paste CSV with this header. A customer whose email is already here is replaced. Save any other change first: importing reloads this page's list.":
+    "Cole o CSV com este cabeçalho. Um cliente cujo e-mail já está aqui é substituído. Salve antes qualquer outra alteração: importar recarrega a lista desta página.",
+  "CSV with customers":
+    "CSV com clientes",
+  "Import":
+    "Importar",
+  "Imported / lines skipped:":
+    "Importados / linhas ignoradas:",
+  "Export as CSV":
+    "Exportar em CSV",
+  "Search the history":
+    "Buscar no histórico",
+  "Search by task, customer, merchant or person":
+    "Buscar por tarefa, cliente, loja ou pessoa",
+  "Notices":
+    "Avisos",
+  "Webhook set":
+    "Webhook definido",
+  "Off":
+    "Desligado",
+  "When a request stops for a person, the server can tell another system: what kind of action, the amount, who has to approve and a link to the console. The customer's message is never sent.":
+    "Quando um pedido para e espera uma pessoa, o servidor pode avisar outro sistema: o tipo de ação, o valor, quem precisa aprovar e um link para o console. A mensagem do cliente nunca é enviada.",
+  "Send a notice when something stops":
+    "Enviar um aviso quando algo parar",
+  "rule observed":
+    "regra observada",
+  "rule applied":
+    "regra aplicada",
+  "notification sent":
+    "aviso enviado",
+  "notification failed":
+    "aviso falhou",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

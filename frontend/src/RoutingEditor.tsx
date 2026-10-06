@@ -30,10 +30,26 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
   const [dirty, setDirty] = useState(false)
   const [saved, setSaved] = useState(false)
   const [draft, setDraft] = useState<RoutingRule>(EMPTY)
+  const [observed, setObserved] = useState<Awaited<ReturnType<typeof api.observed>> | null>(null)
+  const [sheet, setSheet] = useState('')
+  const [imported, setImported] = useState<string | null>(null)
 
   useEffect(() => {
     api.routing().then(setDoc, (e: Error) => onError(e.message))
+    api.observed().then(setObserved, () => {})
   }, [onError])
+
+  async function importSheet() {
+    try {
+      const result = await api.importCustomers(sheet)
+      setDoc(await api.routing())
+      setDirty(false)
+      setSheet('')
+      setImported(`${result.imported} / ${result.errors.length}`)
+    } catch (e) {
+      onError((e as Error).message)
+    }
+  }
 
   if (!doc) return <Sheet className="p-5 text-sm text-muted">Loading.</Sheet>
 
@@ -64,6 +80,10 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
   const setWhen = (patch: Partial<RoutingRule['when']>) =>
     setDraft({ ...draft, when: { ...when, ...patch } })
   const stage = draft.route[0] ?? { group: doc.groups[0]?.name ?? '', approvals: 1 }
+  // A rule that needs approval has at least one step.
+  const steps = draft.route.length ? draft.route : [stage]
+  const setStep = (index: number, patch: Partial<typeof stage>) =>
+    setDraft({ ...draft, route: steps.map((s, i) => (i === index ? { ...s, ...patch } : s)) })
   const number = (value: string) => (value === '' ? null : Number(value))
   const flag = (value: string) => (value === '' ? null : value === 'yes')
 
@@ -76,6 +96,34 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
           limits above apply. A rule never lifts a block, and "goes through alone" does not
           apply to a request that looks manipulated or could not be confirmed with PayPal.
         </p>
+        <label className="mt-4 flex items-start gap-2 rounded-xl bg-paper p-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={doc.observe_only ?? false}
+            onChange={(e) => change({ observe_only: e.target.checked })}
+          />
+          <span>
+            <span className="font-semibold text-ink">Only observe</span>
+            <span className="block text-muted">
+              Work out and record what these rules would do, but let only the limits above
+              decide. Use it to try new rules before they change anything.
+            </span>
+          </span>
+        </label>
+        {observed && observed.total > 0 && (
+          <div className="mt-3 rounded-xl border border-line p-3 text-sm">
+            <p className="font-semibold">What the rules would have changed while observing</p>
+            <ul className="mt-1 space-y-0.5">
+              {observed.by_rule.map((row) => (
+                <li key={row.rule} className="flex justify-between gap-4">
+                  <span translate="no">{row.rule}</span>
+                  <span className="font-semibold">{row.count}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <ol className="mt-4 space-y-2">
           {doc.rules.map((rule, i) => (
             <li
@@ -270,40 +318,58 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
               </select>
             </label>
             {draft.then === 'review' && (
-              <>
-                <label className="text-sm text-muted">
-                  Approved by the group
-                  <select
-                    value={stage.group}
-                    onChange={(e) => setDraft({ ...draft, route: [{ ...stage, group: e.target.value }] })}
-                    className={input}
-                    translate="no"
-                  >
-                    {doc.groups.map((g) => (
-                      <option key={g.name}>{g.name}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-sm text-muted">
-                  How many different people
-                  <input
-                    type="number"
-                    min="1"
-                    max="5"
-                    value={stage.approvals}
-                    onChange={(e) =>
-                      setDraft({ ...draft, route: [{ ...stage, approvals: Number(e.target.value) || 1 }] })
-                    }
-                    className={input}
-                  />
-                </label>
-              </>
+              <div className="space-y-2 sm:col-span-3">
+                <p className="text-sm text-muted">Who has to approve, in this order</p>
+                {steps.map((step, i) => (
+                  <div key={i} className="flex flex-wrap items-end gap-2">
+                    <label className="text-sm text-muted">
+                      Approved by the group
+                      <select
+                        value={step.group}
+                        onChange={(e) => setStep(i, { group: e.target.value })}
+                        className={input}
+                        translate="no"
+                      >
+                        {doc.groups.map((g) => (
+                          <option key={g.name}>{g.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-sm text-muted">
+                      How many different people
+                      <input
+                        type="number"
+                        min="1"
+                        max="5"
+                        value={step.approvals}
+                        onChange={(e) => setStep(i, { approvals: Number(e.target.value) || 1 })}
+                        className={input}
+                      />
+                    </label>
+                    {steps.length > 1 && (
+                      <IconButton
+                        label="Remove this step"
+                        onClick={() => setDraft({ ...draft, route: steps.filter((_, j) => j !== i) })}
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </IconButton>
+                    )}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setDraft({ ...draft, route: [...steps, { ...stage }] })}
+                  className="text-xs font-semibold text-brand hover:text-brand-deep"
+                >
+                  Add another step after this one
+                </button>
+              </div>
             )}
             <div className="sm:col-span-3">
               <Button
                 disabled={!draft.name.trim()}
                 onClick={() => {
-                  const route = draft.then === 'review' && stage.group ? [stage] : []
+                  const route = draft.then === 'review' && stage.group ? steps : []
                   change({ rules: [{ ...draft, name: draft.name.trim(), route }, ...doc.rules] })
                   setDraft(EMPTY)
                 }}
@@ -444,6 +510,33 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
           >
             <Plus className="size-4" aria-hidden /> Add a customer
           </Button>
+          <details className="mt-4 rounded-xl bg-paper p-3">
+            <summary className="cursor-pointer text-sm font-semibold text-brand-deep">
+              Import many from a spreadsheet
+            </summary>
+            <p className="mt-2 text-xs text-muted">
+              Paste CSV with this header. A customer whose email is already here is replaced.
+              Save any other change first: importing reloads this page's list.
+            </p>
+            <pre className="mt-2 overflow-x-auto rounded-lg bg-ink p-2 text-xs text-white">
+              {'email,name,tier,since,lifetime_value'}
+            </pre>
+            <textarea
+              aria-label="CSV with customers"
+              rows={4}
+              value={sheet}
+              onChange={(e) => setSheet(e.target.value)}
+              className={input}
+            />
+            <div className="mt-2 flex items-center gap-3">
+              <Button className="py-1.5" disabled={!sheet.trim()} onClick={importSheet}>
+                Import
+              </Button>
+              {imported && (
+                <span className="text-xs text-muted">Imported / lines skipped: {imported}</span>
+              )}
+            </div>
+          </details>
         </Sheet>
       </div>
 

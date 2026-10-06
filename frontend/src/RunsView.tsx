@@ -1,4 +1,12 @@
-import { CircleCheck, Headset, Lightbulb, Plus, ScrollText, ShoppingCart } from 'lucide-react'
+import {
+  CircleCheck,
+  Download,
+  Headset,
+  Lightbulb,
+  Plus,
+  ScrollText,
+  ShoppingCart,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { clock, money, runTitle, STATUS } from './lib'
@@ -111,12 +119,21 @@ export function RunsView({
   }, [approvals, waitingKey, rulesKey])
 
   const score = (r: Run) => insights?.pending[r.id]?.score ?? 0
+  // Requests with no deadline sort after every dated one.
+  const due = (r: Run) => insights?.pending[r.id]?.answer_due ?? '9999'
+  const [query, setQuery] = useState('')
+  const wanted = query.trim().toLowerCase()
+  const matches = (r: Run) =>
+    !wanted ||
+    [r.task, r.id, r.counterparty, r.decided_by, r.intent?.merchant_id, r.approval?.approver]
+      .filter(Boolean)
+      .some((text) => String(text).toLowerCase().includes(wanted))
   const visible = approvals
     ? runs
         .filter((r) => r.status === 'awaiting_approval')
-        // What stands out most goes first, so attention is spent where it matters.
-        .sort((a, b) => score(b) - score(a))
-    : runs.filter(FILTERS[filter])
+        // PayPal's deadline first, then what stands out most: attention where it matters.
+        .sort((a, b) => due(a).localeCompare(due(b)) || score(b) - score(a))
+    : runs.filter(FILTERS[filter]).filter(matches)
   const suggestion = approvals ? insights?.suggestions[0] : undefined
 
   async function applySuggestion() {
@@ -182,12 +199,31 @@ export function RunsView({
             </div>
           )}
           {!approvals && (
-            <button
-              onClick={onOpenAudit}
-              className="mx-5 mb-3 flex shrink-0 items-center gap-1.5 text-left text-xs font-semibold text-brand hover:text-brand-deep"
-            >
-              <ScrollText className="size-3.5" aria-hidden /> Open the tamper-evident audit log
-            </button>
+            <div className="mx-4 mb-3 shrink-0 space-y-2">
+              <input
+                type="search"
+                aria-label="Search the history"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by task, customer, merchant or person"
+                className="w-full rounded-full border border-line bg-sheet px-3 py-1.5 text-sm"
+              />
+              <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs font-semibold">
+                <button
+                  onClick={onOpenAudit}
+                  className="flex items-center gap-1.5 text-brand hover:text-brand-deep"
+                >
+                  <ScrollText className="size-3.5" aria-hidden /> Open the tamper-evident audit log
+                </button>
+                <a
+                  href="/api/export/runs.csv"
+                  download
+                  className="flex items-center gap-1.5 text-brand hover:text-brand-deep"
+                >
+                  <Download className="size-3.5" aria-hidden /> Export as CSV
+                </a>
+              </div>
+            </div>
           )}
           {suggestion && (
             <div className="enter mx-4 mb-3 shrink-0 rounded-xl bg-brand-soft p-3 text-sm">

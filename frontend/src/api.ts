@@ -110,6 +110,13 @@ export const api = {
   routing: () => request<RoutingDoc>('/routing'),
   saveRouting: (doc: RoutingDoc) =>
     request<RoutingDoc>('/routing', { method: 'PUT', body: JSON.stringify(doc) }),
+  importCustomers: (csv: string) =>
+    post<{ imported: number; errors: { line: number; error: string }[] }>(
+      '/routing/customers/import',
+      { csv },
+    ),
+  observed: () =>
+    request<{ total: number; by_rule: { rule: string; count: number }[] }>('/routing/observed'),
   previewDispute: (task: string, custom: CustomCase) =>
     post<Preview>('/toolkit/preview', { task, custom }),
   previewPurchase: (mandate_id: string, custom: CustomCase) =>

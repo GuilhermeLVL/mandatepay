@@ -1,4 +1,4 @@
-import { Banknote, Bot, PlugZap, UsersRound } from 'lucide-react'
+import { Banknote, BellRing, Bot, PlugZap, UsersRound } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
 import type { Tone } from './lib'
@@ -23,6 +23,11 @@ LLM_PROVIDER=custom
 CUSTOM_BASE_URL=http://localhost:1234/v1
 CUSTOM_MODEL=the model name the server expects
 CUSTOM_API_KEY=only if the server asks for one`
+
+const NOTIFY_ENV = `# A URL that accepts a JSON POST: a chat tool's incoming webhook, or your own service.
+NOTIFY_WEBHOOK_URL=https://hooks.example.com/your-webhook
+# Where people open the console, for the link in the notice.
+CONSOLE_URL=http://127.0.0.1:5500/#console`
 
 const PEOPLE_ENV = `# name:code pairs. Each person signs in with their code.
 APPROVERS=ana:a-code-only-ana-knows,rui:another-code
@@ -181,6 +186,21 @@ export function SetupView({
         <p className="mt-2 text-muted">
           With sign-in on, the option to start the demonstration over is removed.
         </p>
+      </Card>
+
+      <Card
+        icon={<BellRing className="size-5" aria-hidden />}
+        title="Notices"
+        state={
+          setup.notifications.webhook
+            ? { label: 'Webhook set', tone: 'ok' }
+            : { label: 'Off', tone: 'neutral' }
+        }
+        summary="When a request stops for a person, the server can tell another system: what kind of action, the amount, who has to approve and a link to the console. The customer's message is never sent."
+        guide="Send a notice when something stops"
+      >
+        <p>Add these lines to backend/.env and restart the backend.</p>
+        <pre className="mt-3 overflow-x-auto rounded-lg bg-ink p-3 text-xs text-white">{NOTIFY_ENV}</pre>
       </Card>
 
       <p className="flex items-start gap-2 text-sm text-muted">

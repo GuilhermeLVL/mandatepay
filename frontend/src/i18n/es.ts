@@ -995,6 +995,54 @@ export const exact: Record<string, string> = {
     "reglas condicionales cambiadas",
   "demo reset":
     "demostración reiniciada",
+
+  // Observing, importing, exporting, notices
+  "Only observe":
+    "Solo observar",
+  "Work out and record what these rules would do, but let only the limits above decide. Use it to try new rules before they change anything.":
+    "Calcular y registrar lo que harían estas reglas, pero dejar que solo decidan los límites de arriba. Úsalo para probar reglas nuevas antes de que cambien nada.",
+  "What the rules would have changed while observing":
+    "Lo que las reglas habrían cambiado durante la observación",
+  "Who has to approve, in this order":
+    "Quién tiene que aprobar, en este orden",
+  "Add another step after this one":
+    "Añadir otro paso después de este",
+  "Remove this step":
+    "Quitar este paso",
+  "Import many from a spreadsheet":
+    "Importar varios desde una hoja de cálculo",
+  "Paste CSV with this header. A customer whose email is already here is replaced. Save any other change first: importing reloads this page's list.":
+    "Pega el CSV con esta cabecera. Un cliente cuyo correo ya está aquí se reemplaza. Guarda antes cualquier otro cambio: importar recarga la lista de esta página.",
+  "CSV with customers":
+    "CSV con clientes",
+  "Import":
+    "Importar",
+  "Imported / lines skipped:":
+    "Importados / líneas omitidas:",
+  "Export as CSV":
+    "Exportar en CSV",
+  "Search the history":
+    "Buscar en el historial",
+  "Search by task, customer, merchant or person":
+    "Buscar por tarea, cliente, comercio o persona",
+  "Notices":
+    "Avisos",
+  "Webhook set":
+    "Webhook definido",
+  "Off":
+    "Desactivado",
+  "When a request stops for a person, the server can tell another system: what kind of action, the amount, who has to approve and a link to the console. The customer's message is never sent.":
+    "Cuando una petición se detiene a la espera de una persona, el servidor puede avisar a otro sistema: el tipo de acción, el importe, quién tiene que aprobar y un enlace a la consola. El mensaje del cliente nunca se envía.",
+  "Send a notice when something stops":
+    "Enviar un aviso cuando algo se detenga",
+  "rule observed":
+    "regla observada",
+  "rule applied":
+    "regla aplicada",
+  "notification sent":
+    "aviso enviado",
+  "notification failed":
+    "aviso fallido",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

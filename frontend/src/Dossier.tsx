@@ -151,6 +151,11 @@ export function Dossier({ runId, currency = 'USD' }: { runId: string; currency?:
                   </span>
                   {r.amount && <span className="font-semibold">{money(r.amount, currency)}</span>}
                   <Pill tone={outcome.tone}>{outcome.label}</Pill>
+                  {r.note && (
+                    <span className="w-full text-xs text-muted" translate="no">
+                      "{r.note}"
+                    </span>
+                  )}
                 </li>
               )
             })}

@@ -85,6 +85,10 @@ export interface Run {
   results?: ToolResult[]
   // Answers given so far to the request that is waiting.
   approvals?: { approved: boolean; approver: string; note?: string }[]
+  // For a payment: what the conditional rules made of the budget's decision.
+  routing?: { verdict: Verdict; rule: { id: string; name: string } | null; route: RoutingStage[] }
+  decided_by?: string
+  counterparty?: string | null
 }
 
 export interface ToolCall {
@@ -172,7 +176,7 @@ export interface Insights {
   // A rule the person's own decisions point to. Nothing changes until they save it.
   suggestions: { field: string; value: string; text: string }[]
   // For each pending toolkit run: why it deserves a harder look, and how much.
-  pending: Record<string, { notes: string[]; score: number }>
+  pending: Record<string, { notes: string[]; score: number; answer_due?: string | null }>
 }
 
 export interface SelfTestCase {
@@ -199,13 +203,21 @@ export interface DossierData {
   same_action: { asked: number; approved: number; rejected: number; largest_approved: string | null }
   same_subject: { requests: number; approved: number; rejected: number; blocked: number }
   signals: string[]
-  related: { run_id: string; at: string; action: string; amount: string | null; outcome: string }[]
+  related: {
+    run_id: string
+    at: string
+    action: string
+    amount: string | null
+    outcome: string
+    note?: string
+  }[]
 }
 
 export interface SetupStatus {
   payments: { mode: 'mock' | 'paypal'; credentials: boolean; receiver: boolean }
   models: { id: string; label: string; model: string; configured: boolean; order: number | null }[]
   people: { sign_in: boolean; approvers: number; approval_ttl_hours: number }
+  notifications: { webhook: boolean }
   toolkit_source: string
   can_restart_demo: boolean
 }
@@ -261,6 +273,8 @@ export interface RoutingDoc {
     lifetime_value: string
   }[]
   rules: RoutingRule[]
+  // Rules are worked out and recorded, but only the base limits apply.
+  observe_only?: boolean
 }
 
 export interface Preview {

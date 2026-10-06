@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from 'react'
 import { Decide } from './Decide'
 import { Dossier } from './Dossier'
 import { ProofButton } from './ProofButton'
+import { useTurn } from './useTurn'
 import {
   clock,
   describeEvent,
@@ -246,6 +247,9 @@ function ApprovalSlip({
   const intent = run.intent!
   // Animate only when the request arrives while you watch, not when browsing back to it.
   const [fresh] = useState(() => isFresh(run.decision!.decided_at, 5000))
+  const route = run.routing?.route ?? []
+  const approved = (run.approvals ?? []).filter((a) => a.approved).map((a) => a.approver)
+  const { approvers } = useTurn(route, approved)
 
   return (
     <section
@@ -266,13 +270,30 @@ function ApprovalSlip({
           </p>
         </div>
         <Decide
+          key={approved.length}
           runId={run.id}
           approveLabel="Approve payment"
           rejectLabel="Reject payment"
+          approvers={approvers}
           onError={onError}
         />
       </div>
       <div className="space-y-4 px-5 py-4 text-sm">
+        {run.routing?.rule && (
+          <p className="rounded-xl border border-line p-3">
+            By the rule <span className="font-semibold">{run.routing.rule.name}</span>
+            {route.map((s) => (
+              <span key={s.group} className="ml-2 font-semibold" translate="no">
+                {s.group} ×{s.approvals}
+              </span>
+            ))}
+            {approved.length > 0 && (
+              <span className="ml-2 text-muted" translate="no">
+                ({approved.join(', ')})
+              </span>
+            )}
+          </p>
+        )}
         <Dossier runId={run.id} currency={intent.currency} />
         <DiffTable rows={rows} fresh={fresh} />
         <AgentWords text={intent.justification} />
