@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import unicodedata
 from collections.abc import Sequence
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
@@ -69,6 +70,8 @@ class Facts(BaseModel):
     recipients: list[str] = Field(default_factory=list)
     # For each recipient, where the address came from.
     origins: dict[str, Origin] = Field(default_factory=dict)
+    # The agent had read untrusted text when it asked for this.
+    read_untrusted: bool = False
     verified: bool = False
     detail: dict[str, Any] = Field(default_factory=dict)
 
@@ -91,6 +94,12 @@ def _money(value: Any) -> Decimal | None:
     return amount if amount.is_finite() else None
 
 
+def _plain(text: str) -> str:
+    """One spelling for text that would read the same: no invisible characters, folded forms."""
+    folded = unicodedata.normalize("NFKC", text)
+    return "".join(c for c in folded if unicodedata.category(c) != "Cf").casefold().strip()
+
+
 def _emails(*sources: Any) -> list[str]:
     """Every address a call could send to, at any depth of the given structures.
 
@@ -104,7 +113,7 @@ def _emails(*sources: Any) -> list[str]:
             # One field can smuggle several addresses separated by commas or spaces.
             for part in text.replace(";", ",").replace(" ", ",").split(","):
                 if "@" in part:
-                    found.add(part.strip().lower())
+                    found.add(_plain(part).removeprefix("mailto:").strip("<>\"'()[]{}.:"))
 
     def walk(value: Any) -> None:
         if isinstance(value, dict):
@@ -131,10 +140,11 @@ def _origins(
     """Trace each recipient to PayPal's record, to text the agent read, or to neither.
 
     An address counts as coming from the text if it, or just its domain, shows up there, with
-    or without spaces inside. A model that rebuilds an address from a description is not caught;
-    such an address is labelled as the agent's and the other rules still apply to it.
+    or without spaces inside. This match is a label, not the control: text can describe an
+    address in ways no matching catches, so `decide` sends every recipient that is not on the
+    record to a person whenever untrusted text was read.
     """
-    text = " ".join(untrusted).lower()
+    text = _plain(" ".join(untrusted))
     haystacks = (text, "".join(text.split()))
     origins = {}
     for address in recipients:
@@ -221,6 +231,7 @@ def claimed_facts(tool: str, params: dict[str, Any], untrusted: Sequence[str] = 
         currency=params.get("currency_code"),
         recipients=recipients,
         origins=_origins(recipients, [], untrusted),
+        read_untrusted=bool(untrusted),
     )
 
 
@@ -260,6 +271,7 @@ def verified_facts(
         currency=currency,
         recipients=recipients,
         origins=_origins(recipients, _emails(response), untrusted),
+        read_untrusted=bool(untrusted),
         verified=True,
         detail={k: v for k, v in detail.items() if v is not None},
     )
@@ -296,6 +308,13 @@ def decide(
         if policy.untrusted_recipients == "deny":
             return Decision(verdict=Verdict.DENY, reasons=[traced])
         reasons.append(traced)
+    unplaced = [e for e in facts.recipients if facts.origins.get(e) is Origin.AGENT]
+    if facts.read_untrusted and unplaced:
+        # Fail closed: not finding an address in the text does not show it did not come from it.
+        reasons.append(
+            "Recipient not on the PayPal record, in a call made after reading untrusted text: "
+            f"{', '.join(unplaced)}."
+        )
     if acts_on_existing and not facts.verified:
         # Fail closed: without PayPal's copy, neither the amount nor the recipients are known.
         reasons.append("Could not confirm with PayPal what this would act on.")

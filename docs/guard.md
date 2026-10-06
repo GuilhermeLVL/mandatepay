@@ -58,9 +58,9 @@ with guard.reading(customer_message):          # or guard.check(tool, params, un
     agent.invoke(customer_message)
 ```
 
-A recipient found only in the text, and not on the PayPal record, waits for a person even when
-the tool's risk class is allowed and no domain list is set, or is refused outright with
-`GuardPolicy(untrusted_recipients="deny")`. `call.facts.origins` carries the label
+Once untrusted text was read, any recipient that is not on the PayPal record waits for a person,
+even when the tool's risk class is allowed and no domain list is set. One the guard finds in the
+text itself can be refused outright with `GuardPolicy(untrusted_recipients="deny")`. `call.facts.origins` carries the label
 (`account`, `untrusted_text`, `agent`) and the console shows it next to each address.
 
 For calls to survive a restart, pass `scope=<stable run id>` and
@@ -68,7 +68,7 @@ For calls to survive a restart, pass `scope=<stable run id>` and
 
 ## How it was checked
 
-- `backend/tests/test_guard.py`: 51 test cases. One fails when the toolkit adds a tool this
+- `backend/tests/test_guard.py`: 58 test cases. One fails when the toolkit adds a tool this
   package has not classified.
 - Two rounds of adversarial review by a reviewer with no context beyond the code and a written
   contract. Round one reported 14 problems, round two 12 more; each one fixed has a test that
@@ -99,6 +99,7 @@ credentials are set; disputes and invoices are simulated and labelled as such.
 - Invoice totals ignore discounts (overstates only).
 - The remote MCP server and payouts (not a toolkit tool) are not covered.
 - A third review round has not been run; the origin tracing below was added after round two.
-- Origin tracing covers recipients only, and matches text literally (address or domain, with or
-  without spaces). An address a model rebuilds from a description ("billing at payments-verify
-  dot example") is labelled `agent`, and only the class and domain rules apply to it.
+- Origin tracing covers recipients only. Finding an address in the text is a literal match
+  (address or domain, ignoring case, spacing, invisible characters and look-alike forms), so an
+  address a model rebuilds from a description is labelled `agent`: it still waits for a person,
+  but `untrusted_recipients="deny"` does not refuse it.
