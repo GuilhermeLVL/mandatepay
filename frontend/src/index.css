@@ -1,18 +1,25 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
-  --color-paper: #e9eeea;
-  --color-sheet: #fbfcfa;
-  --color-ink: #13241f;
-  --color-muted: #5a6b65;
-  --color-line: #c9d3cd;
-  --color-mint: #1c6b58;
-  --color-mint-soft: #d6e9e1;
-  --color-hold: #8f5b00;
-  --color-hold-soft: #f6e7c4;
-  --color-stop: #a8241c;
-  --color-stop-soft: #f5d9d5;
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
+
+  /* Palette follows PayPal's blues and gold so the console feels native to their tooling. */
+  --color-paper: #f5f7fa;
+  --color-sheet: #ffffff;
+  --color-ink: #001435;
+  --color-muted: #545d68;
+  --color-line: #dbdfe5;
+  --color-brand: #0070e0;
+  --color-brand-deep: #003087;
+  --color-brand-soft: #e6f0fb;
+  --color-gold: #ffc439;
+  --color-gold-deep: #f2b50f;
+  --color-mint: #0a7b4f;
+  --color-mint-soft: #e3f4ea;
+  --color-hold: #8a5a00;
+  --color-hold-soft: #fff3d1;
+  --color-stop: #c5221f;
+  --color-stop-soft: #fce8e6;
 
   /* Motion tokens. Curves from Emil Kowalski's design engineering guidelines. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -24,16 +31,8 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-mint);
+  outline: 2px solid var(--color-brand);
   outline-offset: 2px;
-}
-
-/* Tear-off edge of the approval slip. */
-.slip-edge {
-  height: 6px;
-  background-image: radial-gradient(circle at 6px 0, var(--color-paper) 5px, transparent 5.5px);
-  background-size: 12px 6px;
-  background-repeat: repeat-x;
 }
 
 /* Press feedback for anything clickable. Colors ease, the press itself is fast. */

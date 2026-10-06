@@ -54,7 +54,7 @@ export function MandatesView({ mandates, catalog, onChange, onError }: Props) {
     }
   }
 
-  const input = 'mt-1 w-full rounded-md border border-line bg-white px-2 py-1.5 text-ink'
+  const input = 'mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-ink'
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">

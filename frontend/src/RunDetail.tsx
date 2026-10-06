@@ -44,7 +44,7 @@ export function RunDetail({ run, events, mandate, merchants, onError }: Props) {
         </div>
         <Pipeline stations={pipeline(run)} />
         {run.status === 'failed' && run.reason && (
-          <p className="mt-4 rounded-md bg-stop-soft p-3 text-sm text-stop">{run.reason}</p>
+          <p className="mt-4 rounded-xl bg-stop-soft p-3 text-sm text-stop">{run.reason}</p>
         )}
       </Sheet>
 
@@ -110,9 +110,9 @@ const STATION_ICON = { agent: Bot, firewall: ShieldCheck, human: UserRound, paym
 
 const STATION_STYLE: Record<StationState, string> = {
   idle: 'border-line bg-sheet text-line',
-  active: 'border-ink bg-sheet text-ink station-live',
-  done: 'border-mint bg-mint text-white',
-  hold: 'border-hold bg-hold-soft text-hold station-live',
+  active: 'border-brand bg-sheet text-brand station-live',
+  done: 'border-brand-deep bg-brand-deep text-white',
+  hold: 'border-gold-deep bg-gold text-ink station-live',
   stop: 'border-stop bg-stop text-white',
   skipped: 'border-dashed border-line bg-sheet text-muted',
 }
@@ -125,7 +125,7 @@ function Pipeline({ stations }: { stations: Station[] }) {
       {/* Track runs between the centres of the first and last station. */}
       <li aria-hidden className="absolute top-5 right-[12.5%] left-[12.5%] h-0.5 bg-line">
         <div
-          className={`track-fill h-full ${blocked ? 'bg-stop' : 'bg-mint'}`}
+          className={`track-fill h-full ${blocked ? 'bg-stop' : 'bg-brand-deep'}`}
           style={{ transform: `scaleX(${pipelineProgress(stations)})` }}
         />
       </li>
@@ -219,7 +219,7 @@ function ApprovalSlip({
   return (
     <section
       aria-label="Payment waiting for approval"
-      className={`overflow-hidden rounded-lg border-2 border-hold bg-sheet shadow-[0_12px_32px_-16px_rgb(143_91_0/0.45)] ${fresh ? 'enter-slip' : ''}`}
+      className={`overflow-hidden rounded-2xl border border-gold-deep bg-sheet shadow-[0_16px_40px_-20px_rgb(0_48_135/0.35)] ${fresh ? 'enter-slip' : ''}`}
     >
       <div className="flex flex-wrap items-end justify-between gap-4 bg-hold-soft px-5 py-4">
         <div>
@@ -239,8 +239,8 @@ function ApprovalSlip({
             <X className="size-4" aria-hidden /> {busy === 'reject' ? 'Rejecting' : 'Reject payment'}
           </Button>
           <Button
-            variant="primary"
-            className="px-5 py-2.5"
+            variant="approve"
+            className="px-6 py-2.5"
             disabled={busy !== null}
             onClick={() => decide(true)}
           >
@@ -249,7 +249,6 @@ function ApprovalSlip({
           </Button>
         </div>
       </div>
-      <div className="slip-edge bg-hold-soft" />
       <div className="px-5 py-4">
         <p className="mb-3 text-sm text-muted">Agent's reason: {intent.justification}</p>
         <DiffTable rows={rows} fresh={fresh} />
@@ -265,7 +264,7 @@ function BlockedCard({ run, rows }: { run: Run; rows: DiffRow[] }) {
   return (
     <section
       aria-label="Blocked payment"
-      className={`overflow-hidden rounded-lg border-2 border-stop bg-sheet ${fresh ? 'enter-slip' : ''}`}
+      className={`overflow-hidden rounded-2xl border border-stop/50 bg-sheet ${fresh ? 'enter-slip' : ''}`}
     >
       <div className="bg-stop-soft px-5 py-4">
         <p className="text-sm font-semibold text-stop">
@@ -295,7 +294,7 @@ function ReceiptCard({ run }: { run: Run }) {
   return (
     <section
       aria-label="Receipt"
-      className={`overflow-hidden rounded-lg border-2 border-mint bg-sheet ${isFresh(receipt.issued_at) ? 'enter-slip' : ''}`}
+      className={`overflow-hidden rounded-2xl border border-mint/50 bg-sheet ${isFresh(receipt.issued_at) ? 'enter-slip' : ''}`}
     >
       <div className="bg-mint-soft px-5 py-4">
         <p className="flex items-center gap-2 text-sm font-semibold text-mint">

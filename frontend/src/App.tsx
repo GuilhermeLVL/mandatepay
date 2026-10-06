@@ -54,7 +54,9 @@ export default function App() {
       <header className="border-b border-line bg-sheet">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-3 sm:px-6">
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight">MandatePay</h1>
+            <h1 className="text-xl font-extrabold tracking-tight text-brand-deep">
+              Mandate<span className="text-brand">Pay</span>
+            </h1>
             <p className="text-sm text-muted">Agents propose payments. Rules and people release them.</p>
           </div>
           <nav className="flex gap-1" aria-label="Sections">
@@ -63,11 +65,11 @@ export default function App() {
                 key={t}
                 onClick={() => setTab(t)}
                 aria-current={tab === t ? 'page' : undefined}
-                className="rounded-md px-3 py-1.5 text-sm font-semibold text-muted hover:text-ink aria-[current=page]:bg-ink aria-[current=page]:text-white"
+                className="rounded-full px-4 py-1.5 text-sm font-semibold text-muted hover:text-brand-deep aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-deep"
               >
                 {t}
                 {t === 'Runs' && pending > 0 && (
-                  <span className="ml-2 rounded-full bg-hold-soft px-1.5 text-xs text-hold">
+                  <span className="ml-2 rounded-full bg-gold px-1.5 text-xs text-ink">
                     {pending}
                   </span>
                 )}
@@ -93,7 +95,7 @@ export default function App() {
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {error && (
-          <p role="alert" className="enter mb-4 rounded-md bg-stop-soft px-4 py-2.5 text-sm text-stop">
+          <p role="alert" className="enter mb-4 rounded-xl bg-stop-soft px-4 py-2.5 text-sm text-stop">
             {error}
           </p>
         )}

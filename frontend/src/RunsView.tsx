@@ -47,7 +47,7 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
               <label className="mt-3 block text-sm text-muted">
                 Spending under
                 <select
-                  className="mt-1 w-full rounded-md border border-line bg-white px-2 py-1.5 text-ink"
+                  className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-ink"
                   value={mandate?.id}
                   onChange={(e) => setMandateId(e.target.value)}
                 >
@@ -64,9 +64,9 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
                   <li key={s.id}>
                     <button
                       onClick={() => start(s.task, s.id)}
-                      className="pressable flex w-full items-start gap-3 rounded-md border border-line bg-white p-3 text-left hover:border-mint"
+                      className="pressable flex w-full items-start gap-3 rounded-xl border border-line bg-white p-3 text-left hover:border-brand hover:bg-brand-soft/40"
                     >
-                      <Play className="mt-0.5 size-4 shrink-0 text-mint" aria-hidden />
+                      <Play className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
                       <span>
                         <span className="block text-sm font-semibold">{s.label}</span>
                         <span className="block text-sm text-muted">{s.task}</span>
@@ -91,7 +91,7 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
                   value={task}
                   onChange={(e) => setTask(e.target.value)}
                   placeholder="Buy a 2 hour GPU burst on CloudHost"
-                  className="mt-1 w-full rounded-md border border-line bg-white px-2 py-1.5 text-sm"
+                  className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm"
                 />
                 <Button type="submit" disabled={!task.trim()} className="mt-2 w-full">
                   Send task to agent
@@ -112,7 +112,7 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
                   <button
                     onClick={() => setSelectedId(r.id)}
                     aria-current={r.id === selected?.id}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-paper/60 aria-[current=true]:bg-mint-soft/50"
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-paper/60 aria-[current=true]:bg-brand-soft"
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{r.task}</span>
@@ -153,7 +153,7 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
 function Budget({ mandate, runs }: { mandate: Mandate; runs: Run[] }) {
   const used = budgetUsage(runs, mandate.id)
   return (
-    <div className="mt-3 space-y-2.5 rounded-md bg-paper/70 p-3">
+    <div className="mt-3 space-y-2.5 rounded-xl bg-paper p-3">
       <Meter
         label="Spent today"
         value={used.today}

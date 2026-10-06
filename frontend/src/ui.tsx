@@ -19,9 +19,10 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
 }
 
 const BUTTON = {
-  primary: 'bg-mint text-white hover:bg-ink',
-  danger: 'border border-stop text-stop hover:bg-stop-soft',
-  quiet: 'border border-line text-ink hover:bg-paper',
+  primary: 'bg-brand text-white hover:bg-brand-deep',
+  approve: 'bg-gold text-ink hover:bg-gold-deep',
+  danger: 'border border-stop/40 text-stop hover:bg-stop-soft',
+  quiet: 'border border-line text-brand-deep hover:bg-brand-soft',
 }
 
 export function Button({
@@ -32,13 +33,13 @@ export function Button({
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-semibold pressable disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold pressable disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON[variant]} ${className}`}
     />
   )
 }
 
 export function Sheet({ className = '', children }: { className?: string; children: ReactNode }) {
-  return <section className={`rounded-lg border border-line bg-sheet ${className}`}>{children}</section>
+  return <section className={`rounded-2xl border border-line bg-sheet ${className}`}>{children}</section>
 }
 
 export function short(hash: string | null, size = 10): string {
@@ -58,7 +59,7 @@ export function Meter({
   currency: string
 }) {
   const ratio = max > 0 ? Math.min(value / max, 1) : 0
-  const color = ratio >= 1 ? 'bg-stop' : ratio >= 0.8 ? 'bg-hold' : 'bg-mint'
+  const color = ratio >= 1 ? 'bg-stop' : ratio >= 0.8 ? 'bg-gold-deep' : 'bg-brand'
   return (
     <div>
       <div className="flex justify-between text-xs">
