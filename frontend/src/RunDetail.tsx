@@ -56,8 +56,12 @@ export function RunDetail({ run, events, mandate, merchants, onError }: Props) {
 
       {run.receipt && <ReceiptCard run={run} />}
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Sheet className="p-5">
+      <details className="rounded-2xl border border-line bg-sheet">
+        <summary className="cursor-pointer px-5 py-4 font-semibold text-brand-deep">
+          Step by step: what happened and every rule checked
+        </summary>
+      <div className="grid gap-6 border-t border-line p-5 xl:grid-cols-2">
+        <div>
           <h3 className="font-semibold">What happened</h3>
           <ol className="mt-4 space-y-4">
             {events.map((e) => {
@@ -79,10 +83,10 @@ export function RunDetail({ run, events, mandate, merchants, onError }: Props) {
               )
             })}
           </ol>
-        </Sheet>
+        </div>
 
         {run.decision && (
-          <Sheet className="p-5">
+          <div>
             <h3 className="font-semibold">
               Firewall rules
             </h3>
@@ -109,9 +113,10 @@ export function RunDetail({ run, events, mandate, merchants, onError }: Props) {
                 ))}
               </ul>
             </details>
-          </Sheet>
+          </div>
         )}
       </div>
+      </details>
     </div>
   )
 }

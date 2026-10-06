@@ -297,3 +297,9 @@ export const RISK_LABEL: Record<string, string> = {
   money_out: 'gives money back',
   destructive: 'cancels or deletes',
 }
+
+/** A run's task as one readable line: hidden markup in a customer message is left out. */
+export function runTitle(run: Run): string {
+  const visible = run.task.replace(/<!--[\s\S]*?-->/g, '').trim()
+  return visible || run.task
+}

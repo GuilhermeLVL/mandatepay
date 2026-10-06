@@ -83,9 +83,11 @@ export function ToolkitRunDetail({ run, events, risk, onError }: Props) {
         )}
       </Sheet>
 
-      <Sheet className="p-5">
-        <h3 className="font-semibold">What happened</h3>
-        <ol className="mt-4 space-y-4">
+      <details className="rounded-2xl border border-line bg-sheet">
+        <summary className="cursor-pointer px-5 py-4 font-semibold text-brand-deep">
+          Step by step log
+        </summary>
+        <ol className="space-y-4 border-t border-line p-5">
           {events.map((e) => {
             const d = describeEvent(e)
             return (
@@ -105,7 +107,7 @@ export function ToolkitRunDetail({ run, events, risk, onError }: Props) {
             )
           })}
         </ol>
-      </Sheet>
+      </details>
     </div>
   )
 }

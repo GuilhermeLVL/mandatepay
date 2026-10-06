@@ -1,19 +1,22 @@
-import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { api, setApproverCode, type Me } from './api'
+import { api, type Me } from './api'
 import { AuditView } from './AuditView'
+import { HomeView } from './HomeView'
 import { Landing } from './Landing'
-import { MandatesView } from './MandatesView'
+import { RulesView } from './RulesView'
 import { RunsView } from './RunsView'
+import { SignIn } from './SignIn'
+import type { AgentKind } from './TaskLauncher'
 import type { AuditEvent, Catalog, ChainStatus, Mandate, Run, ToolkitInfo } from './types'
 
-const TABS = ['Runs', 'Mandates', 'Audit log'] as const
+const TABS = ['Home', 'Approvals', 'Activity', 'Rules', 'Audit log'] as const
 type Tab = (typeof TABS)[number]
 
 export default function App() {
   // The console lives at #console so a reload stays where you were.
   const [inConsole, setInConsole] = useState(() => window.location.hash === '#console')
-  const [tab, setTab] = useState<Tab>('Runs')
+  const [tab, setTab] = useState<Tab>('Home')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [runs, setRuns] = useState<Run[]>([])
   const [mandates, setMandates] = useState<Mandate[]>([])
   const [catalog, setCatalog] = useState<Catalog | null>(null)
@@ -55,7 +58,7 @@ export default function App() {
       setEvents((prev) => (prev.some((e) => e.seq === event.seq) ? prev : [...prev, event]))
       refresh()
     }
-    source.onerror = () => setError('Lost the live connection to the firewall. Retrying.')
+    source.onerror = () => setError('Lost the live connection. Retrying.')
     source.onopen = () => setError(null)
     return () => source.close()
   }, [refresh])
@@ -68,50 +71,63 @@ export default function App() {
     setInConsole(console)
   }
 
+  function openRun(run: Run) {
+    setSelectedId(run.id)
+    setTab(run.status === 'awaiting_approval' ? 'Approvals' : 'Activity')
+  }
+
+  async function start(kind: AgentKind, task: string, scenario: string | null) {
+    const mandate = mandates.find((m) => !m.revoked)
+    try {
+      const run =
+        kind === 'buyer'
+          ? await api.startRun({ task, mandate_id: mandate!.id, scenario })
+          : await api.startToolkitRun({ task, scenario })
+      // Follow the task you just started; if it stops for approval it stays one click away.
+      setSelectedId(run.id)
+      setTab('Activity')
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
   if (!inConsole) return <Landing onEnter={() => go(true)} />
+
+  const browser = { runs, events, mandates, catalog, toolkit, selectedId } as const
 
   return (
     <div className="flex min-h-screen flex-col lg:h-screen">
       <header className="shrink-0 border-b border-line bg-sheet">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-3 sm:px-6">
-          <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-brand-deep">
-              <button onClick={() => go(false)} aria-label="MandatePay, back to the start page">
-                Mandate<span className="text-brand">Pay</span>
-              </button>
-            </h1>
-          </div>
-          <nav className="flex gap-1" aria-label="Sections">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-10 gap-y-2 px-4 sm:px-6">
+          <button
+            onClick={() => go(false)}
+            aria-label="MandatePay, back to the start page"
+            className="py-4 text-xl font-extrabold tracking-tight text-brand-deep"
+          >
+            Mandate<span className="text-brand">Pay</span>
+          </button>
+          <nav className="flex gap-6 self-stretch" aria-label="Sections">
             {TABS.map((t) => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
                 aria-current={tab === t ? 'page' : undefined}
-                className="rounded-full px-4 py-1.5 text-sm font-semibold text-muted hover:text-brand-deep aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-deep"
+                className="flex items-center gap-2 border-b-[3px] border-transparent pt-[3px] text-sm font-semibold text-muted hover:text-brand-deep aria-[current=page]:border-brand aria-[current=page]:text-brand-deep"
               >
                 {t}
-                {t === 'Runs' && pending > 0 && (
-                  <span className="ml-2 rounded-full bg-gold px-1.5 text-xs text-ink">
-                    {pending}
-                  </span>
+                {t === 'Approvals' && pending > 0 && (
+                  <span className="rounded-full bg-gold px-1.5 text-xs text-ink">{pending}</span>
                 )}
               </button>
             ))}
           </nav>
-          <div className="flex items-center gap-4 text-sm">
-            {gateway && <span className="text-muted">Payments via {gateway}</span>}
+          <div className="ml-auto flex items-center gap-4 py-3">
+            {gateway && (
+              <span className="rounded-full bg-paper px-3 py-1 text-xs font-semibold text-muted">
+                {gateway === 'paypal' ? 'PayPal Sandbox' : 'Simulated payments'}
+              </span>
+            )}
             {me?.sign_in_required && <SignIn me={me} onChange={setMe} onError={setError} />}
-            {chain &&
-              (chain.valid ? (
-                <span className="flex items-center gap-1.5 font-semibold text-mint">
-                  <ShieldCheck className="size-4" aria-hidden /> Audit log intact
-                </span>
-              ) : (
-                <span className="flex items-center gap-1.5 font-semibold text-stop">
-                  <ShieldAlert className="size-4" aria-hidden /> Audit log altered at entry{' '}
-                  {chain.broken_at_seq}
-                </span>
-              ))}
           </div>
         </div>
       </header>
@@ -126,95 +142,47 @@ export default function App() {
           </p>
         )}
         <div className="min-h-0 flex-1">
-          {tab === 'Runs' ? (
+          {tab === 'Approvals' || tab === 'Activity' ? (
             <RunsView
-              runs={runs}
-              events={events}
-              mandates={mandates}
-              catalog={catalog}
-              toolkit={toolkit}
+              {...browser}
+              mode={tab === 'Approvals' ? 'approvals' : 'activity'}
+              onSelect={setSelectedId}
+              onNewTask={() => setTab('Home')}
               onError={setError}
             />
           ) : (
-            <div className="scroll-thin py-6 lg:h-full lg:overflow-y-auto lg:pr-1">
-              {tab === 'Mandates' && (
-                <MandatesView
+            <div className="scroll-thin lg:h-full lg:overflow-y-auto lg:pr-1">
+              {tab === 'Home' && (
+                <HomeView
+                  runs={runs}
                   mandates={mandates}
                   catalog={catalog}
+                  toolkit={toolkit}
+                  onStart={start}
+                  onReview={() => setTab('Approvals')}
+                  onOpenRun={openRun}
+                  onSeeActivity={() => setTab('Activity')}
+                />
+              )}
+              {tab === 'Rules' && (
+                <RulesView
+                  mandates={mandates}
+                  catalog={catalog}
+                  toolkit={toolkit}
                   onChange={refresh}
+                  onToolkitChange={setToolkit}
                   onError={setError}
                 />
               )}
-              {tab === 'Audit log' && <AuditView events={events} chain={chain} />}
+              {tab === 'Audit log' && (
+                <div className="py-8">
+                  <AuditView events={events} chain={chain} />
+                </div>
+              )}
             </div>
           )}
         </div>
       </main>
     </div>
-  )
-}
-
-/** Approver sign-in, shown only when the backend requires a code to approve. */
-function SignIn({
-  me,
-  onChange,
-  onError,
-}: {
-  me: Me
-  onChange: (me: Me) => void
-  onError: (message: string | null) => void
-}) {
-  const [code, setCode] = useState('')
-
-  async function apply(next: string) {
-    setApproverCode(next)
-    const fresh = await api.me()
-    if (next && !fresh.approver) {
-      setApproverCode('')
-      onError('That approver code was not recognised.')
-    } else {
-      onError(null)
-      setCode('')
-    }
-    onChange(fresh)
-  }
-
-  if (me.approver) {
-    return (
-      <span className="flex items-center gap-2">
-        <span className="font-semibold text-brand-deep">Approving as {me.approver}</span>
-        <button className="text-muted underline hover:text-ink" onClick={() => apply('')}>
-          Sign out
-        </button>
-      </span>
-    )
-  }
-  return (
-    <form
-      className="flex items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (code) apply(code)
-      }}
-    >
-      <label className="sr-only" htmlFor="approver-code">
-        Approver code
-      </label>
-      <input
-        id="approver-code"
-        type="password"
-        autoComplete="off"
-        value={code}
-        onChange={(e) => setCode(e.target.value)}
-        placeholder="Approver code"
-        className="w-36 rounded-full border border-line bg-white px-3 py-1.5 text-sm"
-      />
-      <button
-        type="submit"
-        className="pressable rounded-full bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-deep"
-      >
-        Sign in
-      </button>
-    </form>
   )
 }

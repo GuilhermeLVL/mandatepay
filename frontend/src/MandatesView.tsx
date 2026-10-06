@@ -64,7 +64,7 @@ export function MandatesView({ mandates, catalog, onChange, onError }: Props) {
           <Sheet key={m.id} className="p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold">{m.name}</h2>
+                <h3 className="text-lg font-semibold">{m.name}</h3>
                 <p className="text-sm text-muted">
                   Expires {new Date(m.expires_at).toLocaleDateString('en-US')}, signature{' '}
                   {short(m.signature, 16)}

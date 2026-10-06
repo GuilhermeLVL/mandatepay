@@ -111,12 +111,7 @@ export interface ToolResult {
 export interface ToolkitInfo {
   source: string
   risk: Record<string, string>
-  policy: {
-    max_amount: string | null
-    auto_refund_below: string
-    currency: string
-    allowed_recipient_domains: string[] | null
-  }
+  policy: GuardPolicyData
   scenarios: { id: string; label: string; task: string }[]
 }
 
@@ -145,4 +140,13 @@ export interface ChainStatus {
   valid: boolean
   broken_at_seq: number | null
   public_key: string
+}
+
+export interface GuardPolicyData {
+  max_amount: string | null
+  auto_refund_below: string
+  currency: string
+  allowed_recipient_domains: string[] | null
+  // Fields the console does not edit are sent back unchanged.
+  [key: string]: unknown
 }

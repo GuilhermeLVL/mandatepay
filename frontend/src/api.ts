@@ -2,6 +2,7 @@ import type {
   AuditEvent,
   Catalog,
   ChainStatus,
+  GuardPolicyData,
   Mandate,
   Run,
   ToolkitInfo,
@@ -75,6 +76,8 @@ export const api = {
   health: () => request<{ status: string; gateway: string }>('/health'),
   me: () => request<Me>('/me'),
   toolkit: () => request<ToolkitInfo>('/toolkit'),
+  setToolkitPolicy: (policy: GuardPolicyData) =>
+    request<GuardPolicyData>('/toolkit/policy', { method: 'PUT', body: JSON.stringify(policy) }),
   startToolkitRun: (data: { task: string; scenario: string | null }) =>
     post<Run>('/toolkit/runs', data),
   simulate: (id: string, changes: Partial<Mandate>) =>
