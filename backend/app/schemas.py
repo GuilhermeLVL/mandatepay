@@ -25,6 +25,7 @@ class RunStatus(StrEnum):
     RUNNING = "running"
     AWAITING_APPROVAL = "awaiting_approval"
     PAID = "paid"
+    COMPLETED = "completed"
     DENIED = "denied"
     FAILED = "failed"
 
@@ -169,3 +170,10 @@ class MandateChanges(BaseModel):
     price_tolerance_pct: Decimal | None = Field(default=None, ge=0)
     allowed_merchants: list[str] | None = None
     merchant_hourly_limit: int | None = Field(default=None, ge=1)
+
+
+class ToolkitRunCreate(BaseModel):
+    # The customer message or instruction handed to the merchant-side agent.
+    task: str
+    # Scripted behaviour id. When omitted a hosted model plans the tool calls.
+    scenario: str | None = None

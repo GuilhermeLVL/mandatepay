@@ -5,6 +5,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from paypal_agent_toolkit.shared.api import PayPalAPI
+from paypal_agent_toolkit.shared.configuration import Context
 from sse_starlette.sse import EventSourceResponse
 
 from app.catalog import MERCHANTS, OFFERS, SCENARIOS
@@ -30,9 +32,16 @@ from app.schemas import (
     MandateCreate,
     RunCreate,
     RunStatus,
+    ToolkitRunCreate,
 )
 from app.service import RunConflict, Runtime
 from app.store import Store
+from app.toolkit.demo import POLICY, DemoPayPalAPI, HybridAPI
+from app.toolkit.demo import SCENARIOS as TOOLKIT_SCENARIOS
+from app.toolkit.graph import ToolkitDeps
+from app.toolkit.planner import ToolkitPlanner
+from mandatepay_guard import RISK
+from mandatepay_guard.state import SqliteState
 
 
 def make_gateway(settings: Settings) -> PaymentGateway:
@@ -70,6 +79,22 @@ def make_llm_planner(settings: Settings) -> Planner:
     return FallbackPlanner([factories[n]() for n in names])
 
 
+def make_toolkit(settings: Settings, store: Store) -> ToolkitDeps:
+    """Merchant-side agent: real Sandbox for order tools when configured, demo data otherwise."""
+    real = None
+    if settings.payment_gateway == "paypal" and settings.paypal_client_id:
+        real = PayPalAPI(
+            settings.paypal_client_id, settings.paypal_client_secret, Context(sandbox=True)
+        )
+    return ToolkitDeps(
+        store=store,
+        api=HybridAPI(DemoPayPalAPI(), real),
+        policy=POLICY,
+        state=SqliteState(settings.data_dir / "guard.db"),
+        planner=ToolkitPlanner(settings),
+    )
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
 
@@ -85,8 +110,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             scripted_planner=ScriptedPlanner(),
             llm_planner=make_llm_planner(settings),
         )
+        toolkit = make_toolkit(settings, store)
         async with AsyncSqliteSaver.from_conn_string(str(settings.checkpoint_path)) as saver:
-            runtime = Runtime(deps, saver)
+            runtime = Runtime(deps, saver, toolkit)
             if settings.seed_demo:
                 runtime.seed_demo()
             app.state.runtime = runtime
@@ -179,6 +205,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if data.scenario is not None and data.scenario not in SCENARIOS:
             raise HTTPException(422, f"Unknown scenario '{data.scenario}'")
         return runtime.start_run(data)
+
+    @app.get("/toolkit")
+    def toolkit_info(request: Request) -> dict:
+        toolkit = rt(request).toolkit
+        return {
+            "source": toolkit.api.source,
+            "policy": toolkit.policy.model_dump(mode="json"),
+            "risk": RISK,
+            "scenarios": [
+                {"id": key, "label": s["label"], "task": s["task"]}
+                for key, s in TOOLKIT_SCENARIOS.items()
+            ],
+        }
+
+    @app.post("/toolkit/runs", status_code=202)
+    async def start_toolkit_run(data: ToolkitRunCreate, request: Request) -> dict:
+        if data.scenario is not None and data.scenario not in TOOLKIT_SCENARIOS:
+            raise HTTPException(422, f"Unknown scenario '{data.scenario}'")
+        return rt(request).start_toolkit_run(data)
 
     @app.get("/runs")
     def list_runs(request: Request) -> list[dict]:

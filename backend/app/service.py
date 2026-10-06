@@ -18,10 +18,12 @@ from app.schemas import (
     RunCreate,
     RunStatus,
     SpendIntent,
+    ToolkitRunCreate,
     Verdict,
     new_id,
     utcnow,
 )
+from app.toolkit.graph import ToolkitDeps, build_toolkit_graph  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -36,10 +38,12 @@ class Runtime:
     settle_interval = 3.0
     settle_attempts = 20
 
-    def __init__(self, deps: Deps, checkpointer) -> None:
+    def __init__(self, deps: Deps, checkpointer, toolkit: ToolkitDeps | None = None) -> None:
         self.deps = deps
         self.store = deps.store
         self.graph = build_graph(deps, checkpointer)
+        self.toolkit = toolkit
+        self.toolkit_graph = build_toolkit_graph(toolkit, checkpointer) if toolkit else None
         self._tasks: set[asyncio.Task] = set()
 
     # -- mandates ---------------------------------------------------------------
@@ -115,6 +119,15 @@ class Runtime:
         self._spawn(self.drive(run_id, {"run_id": run_id, **data.model_dump()}))
         return run
 
+    def start_toolkit_run(self, data: ToolkitRunCreate) -> dict[str, Any]:
+        """Start a merchant-side agent run whose PayPal tool calls go through the guard."""
+        run_id = new_id("run")
+        record = {"kind": "toolkit", **data.model_dump()}
+        run = self.store.create_run(run_id, RunStatus.RUNNING, record)
+        self.store.emit("run_started", record, run_id)
+        self._spawn(self.drive(run_id, {"run_id": run_id, **data.model_dump()}))
+        return run
+
     def resolve(self, run_id: str, answer: ApprovalRequest) -> None:
         if not self.store.claim_run(run_id, RunStatus.AWAITING_APPROVAL, _RESUMING):
             raise RunConflict(f"Run '{run_id}' is not awaiting approval")
@@ -123,9 +136,11 @@ class Runtime:
     async def drive(self, run_id: str, graph_input: Any) -> None:
         """Run the graph until it finishes or pauses on a human approval."""
         config = {"configurable": {"thread_id": run_id}}
+        run = self.store.get_run(run_id) or {}
+        graph = self.toolkit_graph if run.get("kind") == "toolkit" else self.graph
         try:
-            await self.graph.ainvoke(graph_input, config)
-            snapshot = await self.graph.aget_state(config)
+            await graph.ainvoke(graph_input, config)
+            snapshot = await graph.aget_state(config)
         except Exception as exc:
             log.exception("run %s crashed", run_id)
             self.store.update_run(run_id, RunStatus.FAILED, reason=str(exc))
@@ -135,7 +150,12 @@ class Runtime:
         state = {k: v for k, v in snapshot.values.items() if k not in ("run_id", "status")}
         if snapshot.next:
             self.store.update_run(run_id, RunStatus.AWAITING_APPROVAL, **state)
-            self.store.emit("approval_requested", {"intent_id": state["intent"]["id"]}, run_id)
+            waiting = (
+                {"intent_id": state["intent"]["id"]}
+                if "intent" in state
+                else {"tool": state["current"]["tool"]}
+            )
+            self.store.emit("approval_requested", waiting, run_id)
             return
         status = snapshot.values.get("status", RunStatus.FAILED)
         self.store.update_run(run_id, status, **state)
