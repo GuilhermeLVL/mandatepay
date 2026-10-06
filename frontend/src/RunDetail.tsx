@@ -118,7 +118,7 @@ const STATION_STYLE: Record<StationState, string> = {
 }
 
 /** The four stops between the agent's idea and money leaving the account. */
-function Pipeline({ stations }: { stations: Station[] }) {
+export function Pipeline({ stations }: { stations: Station[] }) {
   const blocked = stations.some((s) => s.state === 'stop')
   return (
     <ol className="relative mt-6 grid grid-cols-4">

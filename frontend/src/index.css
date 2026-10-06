@@ -26,6 +26,15 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 body {
   @apply bg-paper text-ink font-sans antialiased;
 }
@@ -68,6 +77,19 @@ body {
   @starting-style {
     opacity: 0;
     transform: translateY(8px) scale(0.98);
+  }
+}
+
+/* Start page entrance: seen once per visit, so it gets a longer, staggered rise. */
+.rise {
+  transition:
+    opacity 600ms var(--ease-out),
+    transform 600ms var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 90ms);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(16px);
   }
 }
 
@@ -127,7 +149,8 @@ body {
 /* Reduced motion keeps the fades that explain what changed and drops the movement. */
 @media (prefers-reduced-motion: reduce) {
   .enter,
-  .enter-slip {
+  .enter-slip,
+  .rise {
     transition: opacity 200ms ease;
 
     @starting-style {

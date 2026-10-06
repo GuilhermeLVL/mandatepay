@@ -2,6 +2,7 @@ import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 import { AuditView } from './AuditView'
+import { Landing } from './Landing'
 import { MandatesView } from './MandatesView'
 import { RunsView } from './RunsView'
 import type { AuditEvent, Catalog, ChainStatus, Mandate, Run } from './types'
@@ -10,6 +11,8 @@ const TABS = ['Runs', 'Mandates', 'Audit log'] as const
 type Tab = (typeof TABS)[number]
 
 export default function App() {
+  // The console lives at #console so a reload stays where you were.
+  const [inConsole, setInConsole] = useState(() => window.location.hash === '#console')
   const [tab, setTab] = useState<Tab>('Runs')
   const [runs, setRuns] = useState<Run[]>([])
   const [mandates, setMandates] = useState<Mandate[]>([])
@@ -49,13 +52,23 @@ export default function App() {
 
   const pending = runs.filter((r) => r.status === 'awaiting_approval').length
 
+  function go(console: boolean) {
+    window.history.replaceState(null, '', console ? '#console' : window.location.pathname)
+    window.scrollTo(0, 0)
+    setInConsole(console)
+  }
+
+  if (!inConsole) return <Landing onEnter={() => go(true)} />
+
   return (
     <div className="min-h-screen">
       <header className="border-b border-line bg-sheet">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-3 sm:px-6">
           <div>
             <h1 className="text-xl font-extrabold tracking-tight text-brand-deep">
-              Mandate<span className="text-brand">Pay</span>
+              <button onClick={() => go(false)} aria-label="MandatePay, back to the start page">
+                Mandate<span className="text-brand">Pay</span>
+              </button>
             </h1>
             <p className="text-sm text-muted">Agents propose payments. Rules and people release them.</p>
           </div>
