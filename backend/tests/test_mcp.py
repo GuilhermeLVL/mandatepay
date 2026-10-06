@@ -73,9 +73,8 @@ def test_rules_can_be_tested_and_purchases_previewed(api):
 
 
 def test_observing_and_importing_through_the_tools(api):
-    result = mcp.import_customers("email,name,tier
-vip@acme.example,Acme,enterprise
-")
+    rows = ["email,name,tier", "vip@acme.example,Acme,enterprise"]
+    result = mcp.import_customers(chr(10).join(rows))
     assert result == {"imported": 1, "errors": []}
     assert mcp.set_observe_only(True) == {"observe_only": True}
     mcp.run_dispute_case("Please refund my order.", 1500, "vip@acme.example")
