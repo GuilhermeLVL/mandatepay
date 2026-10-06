@@ -31,9 +31,9 @@ class Settings(BaseSettings):
     # Comma-separated, tried in order: ollama, groq, openrouter, gemini.
     llm_provider: str = "ollama"
     groq_api_key: str = ""
-    groq_model: str = "llama-3.1-8b-instant"
+    groq_model: str = "openai/gpt-oss-20b"
     openrouter_api_key: str = ""
-    openrouter_model: str = "google/gemma-4-26b-a4b-it:free"
+    openrouter_model: str = "apodex/apodex-1.1-mini:free"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-flash-lite-latest"
     ollama_base_url: str = "http://localhost:11434"
