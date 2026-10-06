@@ -6,20 +6,26 @@ Every adapter the toolkit ships (LangChain, OpenAI Agents, CrewAI, Bedrock) ends
     toolkit = PayPalToolkit(client_id, secret, configuration)
     protect(toolkit.get_paypal_api(), policy=GuardPolicy(), approver=my_approver)
     tools = toolkit.get_tools()          # unchanged, now governed
+
+When the approval comes later (a web inbox, a paused LangGraph run), use the two halves
+directly: `call = guard.check(tool, params)` has no side effects and can be repeated;
+`guard.execute(call, approval)` is the only place anything happens.
 """
 
 import contextvars
 import hashlib
 import json
+import threading
 import time
-from collections import deque
+from collections import defaultdict
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Any, Protocol
 from uuid import uuid4
 
 from pydantic import BaseModel
 
-from mandatepay_guard.catalog import LOOKUP, Risk, risk_of
+from mandatepay_guard.catalog import Risk, lookup_for, needs_lookup, risk_of
 from mandatepay_guard.policy import (
     Decision,
     Facts,
@@ -29,6 +35,7 @@ from mandatepay_guard.policy import (
     decide,
     verified_facts,
 )
+from mandatepay_guard.state import GuardState, MemoryState
 
 
 class ToolCall(BaseModel):
@@ -37,6 +44,8 @@ class ToolCall(BaseModel):
     params: dict[str, Any]
     risk: Risk
     facts: Facts
+    # Fingerprint of the facts an approver is shown; an approval is only good for these.
+    facts_id: str
     decision: Decision
 
 
@@ -44,6 +53,9 @@ class Approval(BaseModel):
     approved: bool
     approver: str = "unknown"
     note: str = ""
+    # Filled in by Guard.run. When approving out of band, copy them from the ToolCall shown.
+    call_id: str | None = None
+    facts_id: str | None = None
 
 
 class Runner(Protocol):
@@ -53,15 +65,35 @@ class Runner(Protocol):
 
 
 Approver = Callable[[ToolCall], Approval]
+AuditSink = Callable[[str, dict[str, Any]], None]
 
 # Idempotency key of the call being executed right now, read when request headers are built.
 _current_key: contextvars.ContextVar[str | None] = contextvars.ContextVar("key", default=None)
-AuditSink = Callable[[str, dict[str, Any]], None]
 
 
 def refuse_all(call: ToolCall) -> Approval:
     """Default approver: with nobody to ask, nothing that needs a person runs."""
     return Approval(approved=False, approver="nobody", note="No approver is configured.")
+
+
+def _normal(value: Any) -> Any:
+    """40 and 40.0 hash the same, so a retry that reformats a number is still a retry."""
+    if isinstance(value, bool) or value is None:
+        return value
+    if isinstance(value, (int, float, Decimal)):
+        return format(Decimal(str(value)).normalize(), "f")
+    if isinstance(value, str):
+        # PayPal amounts travel as strings: "50.00" and "50.0" are the same call.
+        try:
+            number = Decimal(value)
+        except ArithmeticError:
+            return value
+        return format(number.normalize(), "f") if number.is_finite() else value
+    if isinstance(value, dict):
+        return {k: _normal(v) for k, v in sorted(value.items()) if v is not None}
+    if isinstance(value, (list, tuple)):
+        return [_normal(v) for v in value]
+    return value
 
 
 class Guard:
@@ -71,93 +103,178 @@ class Guard:
         policy: GuardPolicy | None = None,
         approver: Approver = refuse_all,
         audit: AuditSink | None = None,
+        *,
+        scope: str | None = None,
+        state: GuardState | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._run = api.run  # the unguarded method, kept before protect() replaces it
         self.policy = policy or GuardPolicy()
         self.approver = approver
         self.audit = audit or (lambda event, payload: None)
+        self.state = state or MemoryState()
         self._clock = clock
-        # One session per guard: a repeated identical call inside it is a retry, not a new order.
-        self.session = uuid4().hex[:12]
-        self._done: dict[str, str] = {}
-        self._history: dict[str, deque[float]] = {}
+        # Inside one scope a repeated identical call is a retry, not a second order. Pass a
+        # stable id (an agent run, a conversation) so that holds across restarts too.
+        self.scope = scope or uuid4().hex[:12]
+        self._key_locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
+        self._rate_lock = threading.Lock()
+        _send_request_ids(getattr(api, "_paypal_client", None))
 
-    # -- public -----------------------------------------------------------------
+    # -- the one-call form ------------------------------------------------------
     def run(self, method: str, params: dict) -> str:
-        risk = risk_of(method)
-        if risk is Risk.READ:
-            return self._run(method, params)
-
-        key = self.idempotency_key(method, params)
-        if key in self._done:
-            self.audit("tool_call_replayed", {"tool": method, "key": key})
-            return self._done[key]
-
-        facts = self._facts(method, params)
-        decision = decide(
-            method, risk, facts, self.policy, calls_last_hour=self._calls_last_hour(method)
-        )
-        call = ToolCall(
-            id=key, tool=method, params=params, risk=risk, facts=facts, decision=decision
-        )
-        self.audit("tool_call_decided", call.model_dump(mode="json"))
-
-        if decision.verdict is Verdict.DENY:
-            return self._blocked(call, "denied", decision.reasons)
-        if decision.verdict is Verdict.REVIEW:
-            approval = self.approver(call)
-            self.audit("tool_call_reviewed", {"id": key, **approval.model_dump()})
-            if not approval.approved:
-                reason = f"Rejected by {approval.approver}. {approval.note}".strip()
-                return self._blocked(call, "rejected", [reason])
-
-        token = _current_key.set(key)
-        try:
-            result = self._run(method, params)
-        except Exception as exc:
-            # PayPal refused or the network failed. Nothing is cached, so a later call can
-            # try again, and the model gets a result it can explain instead of a stack trace.
-            self.audit("tool_call_failed", {"id": key, "tool": method, "error": str(exc)[:500]})
-            return json.dumps(
-                {"status": "failed", "executed": False, "tool": method, "error": str(exc)[:500]}
+        """Check, ask the approver if needed, execute. What the toolkit's tools end up calling."""
+        call = self.check(method, params)
+        approval = None
+        if call.decision.verdict is Verdict.REVIEW and self.state.result(call.id) is None:
+            approval = self.approver(call).model_copy(
+                update={"call_id": call.id, "facts_id": call.facts_id}
             )
-        finally:
-            _current_key.reset(token)
-        self._done[key] = result
-        self._history.setdefault(method, deque()).append(self._clock())
-        self.audit("tool_call_executed", {"id": key, "tool": method, "result": result[:2000]})
-        return result
+        return self.execute(call, approval)
+
+    # -- the two halves ---------------------------------------------------------
+    def check(self, method: str, params: dict) -> ToolCall:
+        """Decide what should happen to a call. Reads from PayPal at most; changes nothing."""
+        risk = risk_of(method)
+        try:
+            facts = Facts() if risk is Risk.READ else self._facts(method, params)
+            decision = decide(
+                method,
+                risk,
+                facts,
+                self.policy,
+                acts_on_existing=needs_lookup(method),
+                calls_last_hour=self.state.calls_since(method, self._clock() - 3600),
+            )
+        except Exception as exc:
+            # Arguments this code cannot make sense of are a reason to ask, never to crash
+            # or to let the call through.
+            facts = Facts()
+            if method in self.policy.deny_tools:
+                decision = Decision(verdict=Verdict.DENY, reasons=["Switched off by policy."])
+            else:
+                reason = f"Could not evaluate this call ({type(exc).__name__})."
+                decision = Decision(verdict=Verdict.REVIEW, reasons=[reason])
+        return ToolCall(
+            id=self.idempotency_key(method, params),
+            tool=method,
+            params=params,
+            risk=risk,
+            facts=facts,
+            facts_id=facts.fingerprint(),
+            decision=decision,
+        )
+
+    def execute(self, call: ToolCall, approval: Approval | None = None) -> str:
+        """Carry out a checked call if policy, and where needed a matching approval, allow it.
+
+        The call is evaluated again here, so what runs is judged on PayPal's copy as it is
+        now: a `ToolCall` that was fine, or approved, when it was checked does not run if the
+        facts moved or the policy tightened in between.
+        """
+        now = self.check(call.tool, call.params)
+        if now.id != call.id:
+            return self._blocked(call, "rejected", ["This call does not match its own id."])
+        if now.risk is Risk.READ:
+            if now.decision.verdict is Verdict.DENY:
+                return self._blocked(now, "denied", now.decision.reasons)
+            self.audit("tool_call_read", {"tool": now.tool, "params": now.params})
+            return self._run(now.tool, now.params)
+
+        with self._key_locks[now.id]:
+            done = self.state.result(now.id)
+            if done is not None:
+                self.audit("tool_call_replayed", {"id": now.id, "tool": now.tool})
+                return done
+
+            self.audit("tool_call_decided", now.model_dump(mode="json"))
+            if now.decision.verdict is Verdict.DENY:
+                return self._blocked(now, "denied", now.decision.reasons)
+            if now.decision.verdict is Verdict.REVIEW:
+                refusal = self._refusal(now, approval)
+                if refusal:
+                    return self._blocked(now, "rejected", [refusal])
+                self.audit("tool_call_reviewed", {"id": now.id, **approval.model_dump()})
+
+            with self._rate_lock:
+                # Counted and claimed together, so parallel calls cannot all slip under the
+                # limit, and so another guard on the same state cannot start the same call.
+                recent = self.state.calls_since(now.tool, self._clock() - 3600)
+                if recent >= self.policy.hourly_limit_per_tool and approval is None:
+                    reason = f"'{now.tool}' reached its hourly limit."
+                    return self._blocked(now, "rejected", [reason])
+                if not self.state.begin(now.id, now.tool, self._clock()):
+                    return json.dumps(
+                        {"status": "in_progress", "executed": None, "id": now.id, "tool": now.tool}
+                    )
+            return self._perform(now)
 
     def idempotency_key(self, method: str, params: dict) -> str:
-        body = json.dumps([self.session, method, params], sort_keys=True, default=str)
+        body = json.dumps([self.scope, method, _normal(params)], sort_keys=True, default=str)
         return hashlib.sha256(body.encode()).hexdigest()[:32]
 
     # -- internals --------------------------------------------------------------
-    def _facts(self, method: str, params: dict) -> Facts:
-        lookup = LOOKUP.get(method)
-        if lookup is None:
-            return claimed_facts(method, params)
-        read_tool, id_field = lookup
+    @staticmethod
+    def _refusal(call: ToolCall, approval: Approval | None) -> str | None:
+        """Why a call that needs a person must not run, or None if it may."""
+        if approval is None:
+            return "Needs a person's approval."
+        if not approval.approved:
+            return f"Rejected by {approval.approver}. {approval.note}".strip()
+        if approval.call_id != call.id:
+            return "The approval was given for a different call."
+        if approval.facts_id != call.facts_id:
+            # The person approved what they were shown, and that is no longer what would run.
+            return "What this acts on changed while waiting. Review it again."
+        return None
+
+    def _perform(self, call: ToolCall) -> str:
+        token = _current_key.set(call.id)
         try:
-            response = json.loads(self._run(read_tool, {id_field: params[id_field]}))
+            result = self._run(call.tool, call.params)
+        except Exception as exc:
+            # Only a 4xx answer from PayPal means for certain that nothing happened. Anything
+            # else (timeout, dropped connection, 5xx, an error after the response arrived)
+            # leaves the outcome unknown, and saying "not executed" would be a guess.
+            code = getattr(getattr(exc, "response", None), "status_code", None)
+            refused = isinstance(code, int) and 400 <= code < 500
+            status = "failed" if refused else "unknown"
+            payload = {"id": call.id, "tool": call.tool, "error": str(exc)[:500]}
+            # The claim is released either way: the same key goes out on the next attempt, so
+            # PayPal can recognise a repeat of a request it did process.
+            self.state.abandon(call.id)
+            self.audit(f"tool_call_{status}", payload)
+            return json.dumps({"status": status, "executed": False if refused else None, **payload})
+        finally:
+            _current_key.reset(token)
+        self.state.finish(call.id, result)
+        self.audit(
+            "tool_call_executed", {"id": call.id, "tool": call.tool, "result": result[:2000]}
+        )
+        return result
+
+    def _facts(self, method: str, params: dict) -> Facts:
+        try:
+            lookup = lookup_for(method, params)
+            if lookup is None:
+                return claimed_facts(method, params)
+            read_tool, read_params = lookup
+            if read_tool in self.policy.deny_tools:
+                return claimed_facts(method, params)
+            response = json.loads(self._run(read_tool, read_params))
         except Exception:
-            # Unverified on purpose: the policy treats a money-out call it cannot verify as
-            # needing a person, never as fine.
+            response = None
+        if not isinstance(response, dict) or not response:
+            # No id, PayPal unreachable, or an empty body: nothing here is verified, and the
+            # policy sends an unverified call on an existing object to a person.
             return claimed_facts(method, params)
         return verified_facts(read_tool, response, params)
 
-    def _calls_last_hour(self, method: str) -> int:
-        calls = self._history.get(method)
-        if not calls:
-            return 0
-        cutoff = self._clock() - 3600
-        while calls and calls[0] < cutoff:
-            calls.popleft()
-        return len(calls)
-
     def _blocked(self, call: ToolCall, status: str, reasons: list[str]) -> str:
-        self.audit("tool_call_blocked", {"id": call.id, "tool": call.tool, "status": status})
+        self.audit(
+            "tool_call_blocked",
+            {"id": call.id, "tool": call.tool, "status": status, "reasons": reasons},
+        )
         # Returned to the model as the tool result, so it stops instead of trying again.
         return json.dumps(
             {
@@ -175,12 +292,21 @@ def protect(
     policy: GuardPolicy | None = None,
     approver: Approver = refuse_all,
     audit: AuditSink | None = None,
+    **options: Any,
 ) -> Guard:
-    """Put a guard in front of a toolkit `PayPalAPI` instance, in place. Returns the guard."""
-    guard = Guard(api, policy, approver, audit)
-    _send_request_ids(getattr(api, "_paypal_client", None))
+    """Put a guard in front of a toolkit `PayPalAPI` instance, in place. Returns the guard.
+
+    Calling it again on the same object returns the guard already there instead of stacking.
+    """
+    existing = getattr(api, "_mandatepay_guard", None)
+    if existing is not None:
+        if policy is not None and policy != existing.policy:
+            raise ValueError("This PayPalAPI is already protected with a different policy.")
+        return existing
+    guard = Guard(api, policy, approver, audit, **options)
     # PayPalAPI is a pydantic model, which refuses ordinary attribute assignment.
     object.__setattr__(api, "run", guard.run)
+    object.__setattr__(api, "_mandatepay_guard", guard)
     return guard
 
 

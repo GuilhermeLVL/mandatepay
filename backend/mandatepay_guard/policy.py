@@ -1,7 +1,7 @@
 """Deterministic decision for one tool call. No model is consulted here."""
 
+import hashlib
 import json
-import re
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any
@@ -10,7 +10,18 @@ from pydantic import BaseModel, Field
 
 from mandatepay_guard.catalog import Risk
 
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# Tools that put an amount in front of a customer. Without a known amount they wait.
+_AMOUNT_TOOLS = {
+    "create_order",
+    "create_invoice",
+    "create_recurring_series",
+    "create_subscription",
+    "update_invoicing",
+    "send_invoice",
+    "send_invoice_reminder",
+    "activate_recurring_series",
+    "pay_order",
+}
 
 
 class Verdict(StrEnum):
@@ -24,8 +35,10 @@ class GuardPolicy(BaseModel):
 
     # Risk classes that run without a human. Everything else waits for one.
     allow: set[Risk] = Field(default_factory=lambda: {Risk.READ, Risk.DRAFT})
-    # Tools that never run, whatever the agent or a human says.
+    # Tools that never run, whatever the agent or a human says. Applies to read tools too.
     deny_tools: set[str] = Field(default_factory=set)
+    # The amount limits below are in this currency. Any other currency waits for a human.
+    currency: str = "USD"
     # Orders and invoices above this amount wait for a human even if their class is allowed.
     max_amount: Decimal | None = Decimal("500")
     # Dispute claims up to this amount may be accepted without a human. 0 = always ask.
@@ -45,6 +58,11 @@ class Facts(BaseModel):
     verified: bool = False
     detail: dict[str, Any] = Field(default_factory=dict)
 
+    def fingerprint(self) -> str:
+        """Changes whenever anything an approver was shown changes."""
+        body = json.dumps(self.model_dump(mode="json"), sort_keys=True)
+        return hashlib.sha256(body.encode()).hexdigest()[:16]
+
 
 class Decision(BaseModel):
     verdict: Verdict
@@ -53,67 +71,158 @@ class Decision(BaseModel):
 
 def _money(value: Any) -> Decimal | None:
     try:
-        return Decimal(str(value))
+        amount = Decimal(str(value))
     except (InvalidOperation, TypeError):
+        return None
+    return amount if amount.is_finite() else None
+
+
+def _emails(*sources: Any) -> list[str]:
+    """Every address a call could send to, at any depth of the given structures.
+
+    Counts `email_address` fields and the entries of `additional_recipients` lists. A note or
+    the merchant's own `invoicer_email_address` is not a recipient.
+    """
+    found: set[str] = set()
+
+    def add(text: Any) -> None:
+        if isinstance(text, str):
+            # One field can smuggle several addresses separated by commas or spaces.
+            for part in text.replace(";", ",").replace(" ", ",").split(","):
+                if "@" in part:
+                    found.add(part.strip().lower())
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            for key, inner in value.items():
+                if key == "email_address":
+                    add(inner)
+                elif key == "additional_recipients" and isinstance(inner, list):
+                    for entry in inner:
+                        add(entry) if isinstance(entry, str) else walk(entry)
+                else:
+                    walk(inner)
+        elif isinstance(value, list):
+            for inner in value:
+                walk(inner)
+
+    for source in sources:
+        walk(source)
+    return sorted(found)
+
+
+def _find_amount(value: Any) -> dict[str, Any]:
+    """First `amount` object with a value, wherever PayPal nests it in a response."""
+    if isinstance(value, dict):
+        amount = value.get("amount")
+        if isinstance(amount, dict) and "value" in amount:
+            return amount
+        for inner in value.values():
+            found = _find_amount(inner)
+            if found:
+                return found
+    elif isinstance(value, list):
+        for inner in value:
+            found = _find_amount(inner)
+            if found:
+                return found
+    return {}
+
+
+def _order_total(params: dict[str, Any]) -> Decimal | None:
+    """The total PayPal will charge, computed by the toolkit's own payload builder."""
+    try:
+        from paypal_agent_toolkit.shared.orders.parameters import CreateOrderParameters
+        from paypal_agent_toolkit.shared.orders.payload_util import parse_order_details
+
+        payload = parse_order_details(CreateOrderParameters(**params).model_dump())
+        return _money(payload["purchase_units"][0]["amount"]["value"])
+    except Exception:
         return None
 
 
+def _invoice_total(params: dict[str, Any]) -> Decimal | None:
+    """Items plus tax plus shipping. Discounts are ignored, which only overstates."""
+    items = params.get("items")
+    if not isinstance(items, list) or not items:
+        return None
+    total = Decimal(0)
+    for item in items:
+        if not isinstance(item, dict):
+            return None
+        unit = _money((item.get("unit_amount") or {}).get("value"))
+        quantity = _money(item.get("quantity", 1))
+        if unit is None or quantity is None:
+            return None
+        tax = _money((item.get("tax") or {}).get("percent")) or Decimal(0)
+        total += unit * quantity * (1 + tax / 100)
+    for extra in ("shipping_cost", "custom_amount"):
+        if params.get(extra) is not None:
+            cost = _money(params[extra])
+            if cost is None:
+                return None
+            total += max(cost, Decimal(0))
+    return total
+
+
+def _update_block(params: dict[str, Any]) -> dict[str, Any]:
+    """The replacement content of an `update_invoicing` call, if any."""
+    block = params.get("invoice_update") or params.get("recurring_series_update") or {}
+    return block if isinstance(block, dict) else {}
+
+
 def claimed_facts(tool: str, params: dict[str, Any]) -> Facts:
-    """Facts taken from the agent's own arguments. Used when PayPal has nothing to look up yet."""
+    """Facts derived from the agent's own arguments, for tools that create something new."""
     amount = None
     if tool == "create_order":
-        items = params.get("items") or []
-        total = sum((_money(i.get("item_total")) or Decimal(0) for i in items), Decimal(0))
-        amount = (
-            total
-            + (_money(params.get("shipping_cost")) or 0)
-            - (_money(params.get("discount")) or 0)
-        )
+        amount = _order_total(params)
     elif tool in ("create_invoice", "create_recurring_series"):
-        items = params.get("items") or []
-        amount = sum(
-            (
-                (_money((i.get("unit_amount") or {}).get("value")) or Decimal(0))
-                * (_money(i.get("quantity")) or Decimal(1))
-                for i in items
-            ),
-            Decimal(0),
-        )
+        amount = _invoice_total(params)
+    return Facts(amount=amount, currency=params.get("currency_code"), recipients=_emails(params))
+
+
+def verified_facts(read_tool: str, response: dict[str, Any], params: dict[str, Any]) -> Facts:
+    """Facts read back from PayPal, widened by whatever this call would change or add."""
+    detail: dict[str, Any] = {"status": response.get("status")}
+    if read_tool == "get_dispute":
+        money = response.get("dispute_amount") or {}
+        detail |= {k: response.get(k) for k in ("reason", "dispute_life_cycle_stage")}
+    elif read_tool == "get_order_details":
+        raw = response.get("raw", response)
+        units = [u.get("amount") or {} for u in raw.get("purchase_units") or []]
+        values = [_money(u.get("value")) for u in units]
+        total = None if not values or None in values else sum(values, Decimal(0))
+        money = {"value": total, "currency_code": (units[0] if units else {}).get("currency_code")}
+        detail["status"] = raw.get("status")
+    else:
+        money = _find_amount(response)
+    amount, currency = _money(money.get("value")), money.get("currency_code")
+
+    # An update replaces what PayPal holds. Judge it on the larger of the two amounts, and if
+    # the replacement has items whose total cannot be worked out, on no amount at all.
+    block = _update_block(params)
+    if block.get("items") is not None:
+        proposed = _invoice_total(block)
+        amount = None if proposed is None or amount is None else max(amount, proposed)
+        currency = block.get("currency_code") or currency
     return Facts(
         amount=amount,
-        currency=params.get("currency_code"),
-        recipients=sorted(set(_EMAIL.findall(json.dumps(params, default=str)))),
-    )
-
-
-def verified_facts(lookup_tool: str, response: dict[str, Any], params: dict[str, Any]) -> Facts:
-    """Facts read back from PayPal for the object the agent wants to act on."""
-    money: dict[str, Any] = {}
-    detail: dict[str, Any] = {}
-    if lookup_tool == "get_dispute":
-        money = response.get("dispute_amount") or {}
-        detail = {k: response.get(k) for k in ("reason", "status", "dispute_life_cycle_stage")}
-    elif lookup_tool == "get_invoice":
-        money = response.get("amount") or {}
-        detail = {"status": response.get("status")}
-    elif lookup_tool == "get_order_details":
-        raw = response.get("raw", response)
-        money = ((raw.get("purchase_units") or [{}])[0]).get("amount") or {}
-        detail = {"status": raw.get("status")}
-    # Recipients: whoever PayPal has on the object, plus anyone the agent wants to add.
-    emails = set(_EMAIL.findall(json.dumps(response.get("primary_recipients") or [])))
-    emails |= set(_EMAIL.findall(json.dumps(params.get("additional_recipients") or [])))
-    return Facts(
-        amount=_money(money.get("value")),
-        currency=money.get("currency_code"),
-        recipients=sorted(emails),
+        currency=currency,
+        # Everyone PayPal already has on the object, plus anyone this call adds or swaps in.
+        recipients=_emails(response, params),
         verified=True,
         detail={k: v for k, v in detail.items() if v is not None},
     )
 
 
 def decide(
-    tool: str, risk: Risk, facts: Facts, policy: GuardPolicy, *, calls_last_hour: int = 0
+    tool: str,
+    risk: Risk,
+    facts: Facts,
+    policy: GuardPolicy,
+    *,
+    acts_on_existing: bool = False,
+    calls_last_hour: int = 0,
 ) -> Decision:
     if tool in policy.deny_tools:
         return Decision(verdict=Verdict.DENY, reasons=[f"'{tool}' is switched off by policy."])
@@ -121,11 +230,8 @@ def decide(
         return Decision(verdict=Verdict.ALLOW, reasons=["Read-only."])
 
     if policy.allowed_recipient_domains is not None:
-        outside = [
-            e
-            for e in facts.recipients
-            if e.rsplit("@", 1)[-1].lower() not in policy.allowed_recipient_domains
-        ]
+        allowed = {d.lower() for d in policy.allowed_recipient_domains}
+        outside = [e for e in facts.recipients if e.rsplit("@", 1)[-1] not in allowed]
         if outside:
             return Decision(
                 verdict=Verdict.DENY,
@@ -133,23 +239,31 @@ def decide(
             )
 
     reasons: list[str] = []
+    if acts_on_existing and not facts.verified:
+        # Fail closed: without PayPal's copy, neither the amount nor the recipients are known.
+        reasons.append("Could not confirm with PayPal what this would act on.")
     if risk is Risk.MONEY_OUT:
-        if facts.amount is None or not facts.verified:
-            reasons.append("Gives money back, and the amount could not be confirmed with PayPal.")
-        elif facts.amount > policy.auto_refund_below:
-            reasons.append(
-                f"Gives back {facts.amount} {facts.currency or ''}".rstrip()
-                + f", above the automatic limit of {policy.auto_refund_below}."
-            )
+        automatic = (
+            facts.verified
+            and facts.amount is not None
+            and facts.currency == policy.currency
+            and policy.auto_refund_below > 0
+            and facts.amount <= policy.auto_refund_below
+        )
+        if not automatic:
+            shown = f"{facts.amount} {facts.currency or ''}".strip() if facts.amount else "money"
+            reasons.append(f"Gives {shown} back to a customer.")
     elif risk not in policy.allow:
         reasons.append(f"'{risk.value}' actions wait for a person.")
-    if (
-        risk is not Risk.MONEY_OUT
-        and policy.max_amount is not None
-        and facts.amount is not None
-        and facts.amount > policy.max_amount
-    ):
-        reasons.append(f"Amount {facts.amount} is above the limit of {policy.max_amount}.")
+
+    if risk is not Risk.MONEY_OUT and policy.max_amount is not None:
+        if facts.amount is None:
+            if tool in _AMOUNT_TOOLS:
+                reasons.append("The amount involved could not be worked out.")
+        elif facts.currency != policy.currency:
+            reasons.append(f"Amount is in {facts.currency}, limits are in {policy.currency}.")
+        elif facts.amount > policy.max_amount:
+            reasons.append(f"Amount {facts.amount} is above the limit of {policy.max_amount}.")
     if calls_last_hour >= policy.hourly_limit_per_tool:
         reasons.append(
             f"'{tool}' already ran {calls_last_hour} times in the last hour "

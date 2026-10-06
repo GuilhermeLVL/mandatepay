@@ -5,11 +5,13 @@ decision possible: a tool that reads is not a tool that refunds a customer.
 """
 
 from enum import StrEnum
+from typing import Any
 
 
 class Risk(StrEnum):
     READ = "read"  # looks something up
-    DRAFT = "draft"  # changes merchant-side records nobody else sees yet
+    DRAFT = "draft"  # creates merchant-side records nobody else sees yet
+    LEDGER = "ledger"  # changes what a customer owes or is recorded as having paid
     CUSTOMER_FACING = "customer_facing"  # a customer gets an email, a bill or a charge request
     MONEY_IN = "money_in"  # captures a payment
     MONEY_OUT = "money_out"  # gives money back
@@ -49,11 +51,13 @@ RISK: dict[str, Risk] = {
     "setup_invoice_auto_reminders": Risk.CUSTOMER_FACING,
     "update_invoice_auto_reminder": Risk.CUSTOMER_FACING,
     "search_invoicing": Risk.READ,
-    "update_invoicing": Risk.DRAFT,
-    "cancel_invoice_auto_reminder": Risk.DRAFT,
-    "record_payment_for_invoice": Risk.DRAFT,
-    "record_refund_for_invoice": Risk.DRAFT,
-    "create_conditional_rules_for_invoice": Risk.DRAFT,
+    # Rewrites an invoice that may already be with the customer, and can notify them.
+    "update_invoicing": Risk.CUSTOMER_FACING,
+    "cancel_invoice_auto_reminder": Risk.DESTRUCTIVE,
+    # These three change the amount owed or mark it settled without any money moving.
+    "record_payment_for_invoice": Risk.LEDGER,
+    "record_refund_for_invoice": Risk.LEDGER,
+    "create_conditional_rules_for_invoice": Risk.LEDGER,
     # disputes
     "list_disputes": Risk.READ,
     "get_dispute": Risk.READ,
@@ -69,15 +73,57 @@ RISK: dict[str, Risk] = {
 # A tool this table has never heard of is treated as the worst case until someone classifies it.
 UNKNOWN = Risk.MONEY_OUT
 
-# Where to look up, from PayPal itself, the facts a decision needs: tool -> (read tool, id field).
-LOOKUP: dict[str, tuple[str, str]] = {
+# Tools that act on something PayPal already holds: tool -> (read tool, id field).
+_LOOKUP: dict[str, tuple[str, str]] = {
     "accept_dispute_claim": ("get_dispute", "dispute_id"),
     "pay_order": ("get_order_details", "order_id"),
-    "send_invoice": ("get_invoice", "invoice_id"),
-    "send_invoice_reminder": ("get_invoice", "invoice_id"),
-    "cancel_sent_invoice": ("get_invoice", "invoice_id"),
+    "cancel_subscription": ("show_subscription_details", "subscription_id"),
+    **{
+        tool: ("get_invoice", "invoice_id")
+        for tool in (
+            "send_invoice",
+            "send_invoice_reminder",
+            "cancel_sent_invoice",
+            "delete_invoice",
+            "cancel_invoice_auto_reminder",
+            "record_payment_for_invoice",
+            "record_refund_for_invoice",
+            "create_conditional_rules_for_invoice",
+        )
+    },
+    **{
+        tool: ("get_recurring_series", "recurring_series_id")
+        for tool in (
+            "activate_recurring_series",
+            "cancel_recurring_series",
+            "delete_recurring_series",
+        )
+    },
 }
 
 
 def risk_of(tool: str) -> Risk:
     return RISK.get(tool, UNKNOWN)
+
+
+def lookup_for(tool: str, params: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    """The read call that returns PayPal's own copy of what `tool` is about to act on.
+
+    Returns None for tools that create something new. Raises KeyError when the tool needs a
+    lookup but the id is missing, which callers treat as "could not verify".
+    """
+    if tool == "update_invoicing":
+        # One tool, two kinds of object: the id sits inside whichever update block is used.
+        series = params.get("recurring_series_update") or {}
+        if params.get("resource_type") == "recurring_series" or series.get("recurring_series_id"):
+            return "get_recurring_series", {"recurring_series_id": series["recurring_series_id"]}
+        return "get_invoice", {"invoice_id": (params.get("invoice_update") or {})["invoice_id"]}
+    entry = _LOOKUP.get(tool)
+    if entry is None:
+        return None
+    read_tool, id_field = entry
+    return read_tool, {id_field: params[id_field]}
+
+
+def needs_lookup(tool: str) -> bool:
+    return tool == "update_invoicing" or tool in _LOOKUP
