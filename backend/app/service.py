@@ -123,6 +123,9 @@ class Runtime:
         """Start a merchant-side agent run whose PayPal tool calls go through the guard."""
         run_id = new_id("run")
         record = {"kind": "toolkit", **data.model_dump()}
+        reset = getattr(self.toolkit.api, "reset", None)
+        if reset:
+            reset()  # simulated dispute and invoice start fresh for each run
         run = self.store.create_run(run_id, RunStatus.RUNNING, record)
         self.store.emit("run_started", record, run_id)
         self._spawn(self.drive(run_id, {"run_id": run_id, **data.model_dump()}))

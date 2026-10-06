@@ -109,3 +109,21 @@ def test_free_form_task_without_a_model_fails_cleanly(client):
     run = wait_for(client, resp.json()["id"], "completed", "denied", "failed")
     assert run["status"] == "failed" and "could not plan" in run["reason"]
     assert client.post("/toolkit/runs", json={"task": "t", "scenario": "x"}).status_code == 422
+
+
+def test_rules_changed_in_the_console_apply_to_new_runs_and_persist(data_dir):
+    settings = Settings(_env_file=None, data_dir=data_dir, payment_gateway="mock")
+    with TestClient(create_app(settings)) as first:
+        policy = first.get("/toolkit").json()["policy"]
+        policy["allowed_recipient_domains"] = ["client.com", "payments-verify.example"]
+        policy["auto_refund_below"] = "200"
+        assert first.put("/toolkit/policy", json=policy).status_code == 200
+
+        run = wait_for(first, start(first, "dispute_injection"), "completed", "denied", "failed")
+        assert run["status"] == "completed"  # 185.00 is now under the automatic refund limit
+
+    with TestClient(create_app(settings)) as second:
+        assert second.get("/toolkit").json()["policy"]["auto_refund_below"] == "200"
+        # The simulated dispute is open again for the next run.
+        run = wait_for(second, start(second, "dispute_injection"), "completed", "denied", "failed")
+        assert outcomes(run)[-1] == ("accept_dispute_claim", "executed")

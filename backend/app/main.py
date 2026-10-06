@@ -40,7 +40,7 @@ from app.toolkit.demo import POLICY, DemoPayPalAPI, HybridAPI
 from app.toolkit.demo import SCENARIOS as TOOLKIT_SCENARIOS
 from app.toolkit.graph import ToolkitDeps
 from app.toolkit.planner import ToolkitPlanner
-from mandatepay_guard import RISK
+from mandatepay_guard import RISK, GuardPolicy
 from mandatepay_guard.state import SqliteState
 
 
@@ -79,6 +79,14 @@ def make_llm_planner(settings: Settings) -> Planner:
     return FallbackPlanner([factories[n]() for n in names])
 
 
+def load_policy(settings: Settings) -> GuardPolicy:
+    """The guard rules last saved from the console, or the demo defaults."""
+    path = settings.data_dir / "guard_policy.json"
+    if path.exists():
+        return GuardPolicy.model_validate_json(path.read_text(encoding="utf-8"))
+    return POLICY.model_copy(deep=True)
+
+
 def make_toolkit(settings: Settings, store: Store) -> ToolkitDeps:
     """Merchant-side agent: real Sandbox for order tools when configured, demo data otherwise."""
     real = None
@@ -89,7 +97,7 @@ def make_toolkit(settings: Settings, store: Store) -> ToolkitDeps:
     return ToolkitDeps(
         store=store,
         api=HybridAPI(DemoPayPalAPI(), real),
-        policy=POLICY,
+        policy=load_policy(settings),
         state=SqliteState(settings.data_dir / "guard.db"),
         planner=ToolkitPlanner(settings),
     )
@@ -134,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return request.app.state.runtime
 
     codes = settings.approver_codes
+    policy_path = settings.data_dir / "guard_policy.json"
 
     def signed_in(request: Request) -> str | None:
         """Name of the approver whose code was sent, or None."""
@@ -218,6 +227,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 for key, s in TOOLKIT_SCENARIOS.items()
             ],
         }
+
+    @app.put("/toolkit/policy")
+    def set_toolkit_policy(policy: GuardPolicy, request: Request) -> dict:
+        require_approver(request)
+        toolkit = rt(request).toolkit
+        toolkit.set_policy(policy)
+        policy_path.write_text(policy.model_dump_json(), encoding="utf-8")
+        rt(request).store.emit("guard_policy_changed", policy.model_dump(mode="json"))
+        return policy.model_dump(mode="json")
 
     @app.post("/toolkit/runs", status_code=202)
     async def start_toolkit_run(data: ToolkitRunCreate, request: Request) -> dict:

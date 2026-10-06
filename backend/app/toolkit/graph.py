@@ -49,6 +49,10 @@ class ToolkitDeps:
     planner: ToolPlanner | None = None
     _guards: dict[str, Guard] = field(default_factory=dict)
 
+    def set_policy(self, policy: GuardPolicy) -> None:
+        """New rules for runs started from now on; a run already under way keeps its own."""
+        self.policy = policy
+
     def guard(self, run_id: str) -> Guard:
         """One guard per run: the run id is the idempotency scope, so it survives a restart."""
         if run_id not in self._guards:

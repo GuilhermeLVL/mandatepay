@@ -114,9 +114,13 @@ class DemoPayPalAPI:
     """In-memory stand-in for the toolkit's PayPalAPI, with one dispute and one invoice."""
 
     def __init__(self) -> None:
+        self._orders = 0
+        self.reset()
+
+    def reset(self) -> None:
+        """Back to one open dispute and one draft invoice, so every demo run starts the same."""
         self.dispute = deepcopy(_DISPUTE)
         self.invoices = {INVOICE_ID: deepcopy(_INVOICE)}
-        self._orders = 0
 
     def run(self, method: str, params: dict) -> str:
         if method == "list_disputes":
@@ -154,6 +158,9 @@ class HybridAPI:
     @property
     def source(self) -> str:
         return "sandbox orders, simulated disputes and invoices" if self._real else "simulated"
+
+    def reset(self) -> None:
+        self._demo.reset()
 
     def run(self, method: str, params: dict) -> str:
         if self._real is not None and method in ORDER_TOOLS:
