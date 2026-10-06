@@ -21,13 +21,19 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
 - [x] Real PayPal payment in the sandbox (06/Oct): approved run paid 240.00 USD through the
       Payouts API, batch followed to SUCCESS. Needs a US sandbox business account (USD
       balance) and a US personal account as receiver; BR accounts only hold BRL
-- [ ] Use the PayPal Agent Toolkit as the agent's tool layer, with the firewall in front
-- [ ] Receipt shows the registry payee while the sandbox pays `PAYPAL_SANDBOX_RECEIVER`:
-      record the actual receiver on the receipt
+- [x] Receipt records the account PayPal actually paid (`delivered_to`) when it differs
+- [ ] PayPal Agent Toolkit (`paypal-agent-toolkit` 1.11.0, inspected 06/Oct, not installed):
+      - its only guard is an on/off list of tools; no limits, approval or audit
+      - it is merchant-side (orders, invoices, subscriptions, disputes); it has no payout tool
+      - it pins `langchain==0.3.23`, `openai-agents==0.0.2`, `crewai-tools==0.13.2`, which
+        conflict with this backend (langchain-core 1.x); only `shared/` is usable, with our
+        own adapter
+      - open decision: add a second use case that guards money-moving toolkit calls
+        (accept dispute claim, record refund, pay order) with the same engine
 - [ ] Reposition against Google AP2 (same "mandate" concept, PayPal is a partner); consider
       exporting mandates in an AP2-compatible shape
-- [ ] Approver login (the API has no authentication)
-- [ ] What-if simulator: replay past intents against a changed mandate
+- [x] Approver sign-in (`APPROVERS=name:code`); off by default, so the demo stays open
+- [x] What-if simulation of mandate limits on past requests (each judged on its own)
 - [ ] Hosted demo (Render), AG Grid for the audit log (sponsor prizes)
 
 ## Blocked on the user
