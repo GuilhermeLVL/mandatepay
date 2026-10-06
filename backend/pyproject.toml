@@ -11,6 +11,7 @@ dependencies = [
     "langchain-ollama>=1.1.0",
     "langgraph>=1.2.13",
     "langgraph-checkpoint-sqlite>=3.1.1",
+    "paypal-agent-toolkit>=1.11.0",
     "pydantic>=2.13.5",
     "pydantic-settings>=2.15.0",
     "sse-starlette>=3.5.0",
@@ -34,3 +35,13 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.uv]
+# paypal-agent-toolkit pins framework adapters (langchain 0.3, openai-agents, crewai-tools) that
+# conflict with this backend. Only its framework-free `shared` package is used here, so those
+# three are excluded from resolution.
+override-dependencies = [
+    "langchain ; sys_platform == 'never'",
+    "openai-agents ; sys_platform == 'never'",
+    "crewai-tools ; sys_platform == 'never'",
+]
