@@ -18,8 +18,12 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
 
 ## From the 06/Oct audit, not done yet
 - [ ] ELIGIBILITY: the official rules exclude Brazil residents. Ask janet@devpost.com
-- [ ] Real PayPal payment in the sandbox, ideally with the PayPal Agent Toolkit as the agent's
-      tool layer and the firewall in front (required: PayPal must be central to the project)
+- [x] Real PayPal payment in the sandbox (06/Oct): approved run paid 240.00 USD through the
+      Payouts API, batch followed to SUCCESS. Needs a US sandbox business account (USD
+      balance) and a US personal account as receiver; BR accounts only hold BRL
+- [ ] Use the PayPal Agent Toolkit as the agent's tool layer, with the firewall in front
+- [ ] Receipt shows the registry payee while the sandbox pays `PAYPAL_SANDBOX_RECEIVER`:
+      record the actual receiver on the receipt
 - [ ] Reposition against Google AP2 (same "mandate" concept, PayPal is a partner); consider
       exporting mandates in an AP2-compatible shape
 - [ ] Approver login (the API has no authentication)
@@ -34,15 +38,13 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
 - [ ] `gh auth login` before publishing the repo
 
 ## Next
-- [ ] Real sandbox payout: `uv run pytest -m sandbox` with credentials set. If Payouts is not
-      enabled for the sandbox app, fall back to Orders v2 (create + capture)
 - [x] LLM planner verified end to end with Gemini `gemini-flash-lite-latest` (05/Oct): GPU burst
       and API credits paid at list price, unknown-merchant VPS paused for approval. It did NOT
       fall for the injected page text, so the injection demo still relies on the scripted scenario
 - [x] Groq and OpenRouter planners verified live (05/Oct). Groq `openai/gpt-oss-20b` obeys the
       injected page on every task (499.00 to the attacker payee) and the firewall denies it:
       this is the unscripted injection demo. OpenRouter free models ignore it but often return 429
-- [ ] Poll payout batch status (PENDING to SUCCESS) and show it on the receipt
+- [x] Payout status followed until settled and shown on the receipt
 - [ ] `docker-compose.yml` + Dockerfiles, one-command start
 - [ ] Playwright e2e of the demo script, screenshots for the README
 - [x] `docs/devpost-draft.md` written (three [CONFIRM] items still open inside it)
