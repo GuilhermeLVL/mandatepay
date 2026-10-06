@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     cors_origins: list[str] = ["http://localhost:5500", "http://127.0.0.1:5500"]
     seed_demo: bool = True
+    # People allowed to approve payments and sign mandates, as "name:code,name:code".
+    # Empty means demo mode: no sign-in, anyone who can reach the API can approve.
+    approvers: str = ""
 
     payment_gateway: Literal["mock", "paypal"] = "mock"
     paypal_client_id: str = ""
@@ -38,6 +41,11 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-flash-lite-latest"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:7b"
+
+    @property
+    def approver_codes(self) -> dict[str, str]:
+        pairs = (item.split(":", 1) for item in self.approvers.split(",") if ":" in item)
+        return {code.strip(): name.strip() for name, code in pairs if code.strip()}
 
     @property
     def db_path(self) -> Path:

@@ -24,6 +24,7 @@ class MockGateway:
             provider=self.name,
             payment_id=f"MOCK-{len(self.calls):05d}",
             status="SUCCESS",
+            receiver=payee,
             raw={"payee": payee, "amount": str(amount), "currency": currency, "note": note},
         )
         self._by_key[idempotency_key] = result

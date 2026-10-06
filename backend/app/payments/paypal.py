@@ -80,6 +80,7 @@ class PayPalGateway:
             provider=self.name,
             payment_id=header["payout_batch_id"],
             status=header["batch_status"],
+            receiver=receiver,
             raw={"batch_header": header, "receiver": receiver},
         )
 

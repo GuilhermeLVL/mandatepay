@@ -90,3 +90,73 @@ def test_unknown_ids_return_errors(client):
     mandate_id = client.get("/mandates").json()[0]["id"]
     bad = client.post("/agent/runs", json={"task": "t", "mandate_id": mandate_id, "scenario": "x"})
     assert bad.status_code == 422
+
+
+def test_sandbox_receiver_is_recorded_on_the_receipt_only_when_it_differs(client):
+    run = wait_for(client, start(client, "auto_approve"), "paid", "denied", "failed")
+    assert run["receipt"]["payee"] == "billing@datafeed.example"
+    assert run["receipt"]["delivered_to"] is None
+
+
+def test_simulation_shows_what_other_limits_would_have_done(client):
+    wait_for(client, start(client, "auto_approve"), "paid")
+    wait_for(client, start(client, "needs_approval"), "awaiting_approval")
+    wait_for(client, start(client, "prompt_injection"), "denied")
+    mandate_id = client.get("/mandates").json()[0]["id"]
+
+    same = client.post(f"/mandates/{mandate_id}/simulate", json={}).json()
+    assert same["total"] == 3
+    assert same["before"] == same["after"] == {"ALLOW": 1, "REVIEW": 1, "DENY": 1}
+
+    looser = client.post(
+        f"/mandates/{mandate_id}/simulate", json={"auto_approve_below": "250"}
+    ).json()
+    assert looser["after"] == {"ALLOW": 2, "REVIEW": 0, "DENY": 1}  # the injection stays denied
+
+    stricter = client.post(
+        f"/mandates/{mandate_id}/simulate", json={"allowed_merchants": []}
+    ).json()
+    assert stricter["after"] == {"ALLOW": 0, "REVIEW": 2, "DENY": 1}
+
+    assert client.get("/mandates").json()[0]["auto_approve_below"] == "20"  # nothing was saved
+    assert client.post("/mandates/nope/simulate", json={}).status_code == 404
+
+
+@pytest.fixture
+def locked(tmp_path):
+    settings = Settings(
+        _env_file=None,
+        data_dir=tmp_path,
+        payment_gateway="mock",
+        approvers="gui:code-1, ana:code-2",
+    )
+    with TestClient(create_app(settings)) as client:
+        yield client
+
+
+def test_approving_requires_a_valid_code_and_takes_the_name_from_it(locked):
+    assert locked.get("/me").json() == {"sign_in_required": True, "approver": None}
+    ana = {"Authorization": "Bearer code-2"}
+    assert locked.get("/me", headers=ana).json()["approver"] == "ana"
+
+    run_id = start(locked, "needs_approval")
+    wait_for(locked, run_id, "awaiting_approval")
+    body = {"approved": True, "approver": "someone-else"}
+
+    assert locked.post(f"/approvals/{run_id}", json=body).status_code == 401
+    wrong = {"Authorization": "Bearer nope"}
+    assert locked.post(f"/approvals/{run_id}", json=body, headers=wrong).status_code == 401
+    assert locked.get(f"/runs/{run_id}").json()["status"] == "awaiting_approval"
+
+    assert locked.post(f"/approvals/{run_id}", json=body, headers=ana).status_code == 202
+    run = wait_for(locked, run_id, "paid", "denied", "failed")
+    assert run["receipt"]["authorized_by"] == "human:ana"
+
+
+def test_mandates_cannot_be_signed_or_revoked_without_a_code(locked):
+    mandate_id = locked.get("/mandates").json()[0]["id"]
+    assert locked.post(f"/mandates/{mandate_id}/revoke").status_code == 401
+    assert locked.post("/mandates", json={}).status_code in (401, 422)
+    assert locked.get("/mandates").json()[0]["revoked"] is False
+    gui = {"Authorization": "Bearer code-1"}
+    assert locked.post(f"/mandates/{mandate_id}/revoke", headers=gui).status_code == 200

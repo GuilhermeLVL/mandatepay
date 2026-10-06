@@ -111,10 +111,14 @@ class PaymentResult(BaseModel):
     provider: str
     payment_id: str
     status: str
+    # Account the provider actually paid, which in the sandbox differs from the payee.
+    receiver: str | None = None
     raw: dict[str, Any] = Field(default_factory=dict)
 
 
 class Receipt(BaseModel):
+    unsigned_when_default: ClassVar[dict[str, Any]] = {"delivered_to": None}
+
     intent_id: str
     run_id: str
     mandate_id: str
@@ -126,6 +130,8 @@ class Receipt(BaseModel):
     provider_payment_id: str
     provider_status: str
     authorized_by: str
+    # Set when the provider paid a different account than `payee` (sandbox receiver).
+    delivered_to: str | None = None
     issued_at: datetime = Field(default_factory=utcnow)
     signature: str | None = None
 
@@ -151,3 +157,15 @@ class ApprovalRequest(BaseModel):
     approved: bool
     approver: str = "operator"
     note: str = ""
+
+
+class MandateChanges(BaseModel):
+    """Limits to try out in a simulation. Anything left out keeps its current value."""
+
+    max_per_transaction: Decimal | None = Field(default=None, gt=0)
+    daily_budget: Decimal | None = Field(default=None, gt=0)
+    total_budget: Decimal | None = Field(default=None, gt=0)
+    auto_approve_below: Decimal | None = Field(default=None, ge=0)
+    price_tolerance_pct: Decimal | None = Field(default=None, ge=0)
+    allowed_merchants: list[str] | None = None
+    merchant_hourly_limit: int | None = Field(default=None, ge=1)

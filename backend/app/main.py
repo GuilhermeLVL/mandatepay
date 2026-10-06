@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -25,6 +26,7 @@ from app.schemas import (
     ApprovalRequest,
     AuditEvent,
     Mandate,
+    MandateChanges,
     MandateCreate,
     RunCreate,
     RunStatus,
@@ -105,6 +107,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def rt(request: Request) -> Runtime:
         return request.app.state.runtime
 
+    codes = settings.approver_codes
+
+    def signed_in(request: Request) -> str | None:
+        """Name of the approver whose code was sent, or None."""
+        scheme, _, sent = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() != "bearer":
+            return None
+        return next((n for c, n in codes.items() if hmac.compare_digest(c, sent.strip())), None)
+
+    def require_approver(request: Request) -> str | None:
+        """Approver name when sign-in is on; None in demo mode, where the caller names itself."""
+        if not codes:
+            return None
+        name = signed_in(request)
+        if name is None:
+            raise HTTPException(401, "Sign in with an approver code to do this")
+        return name
+
+    @app.get("/me")
+    def me(request: Request) -> dict:
+        return {"sign_in_required": bool(codes), "approver": signed_in(request)}
+
     @app.get("/health")
     def health(request: Request) -> dict:
         return {"status": "ok", "gateway": rt(request).deps.gateway.name}
@@ -125,6 +149,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/mandates", status_code=201)
     def create_mandate(data: MandateCreate, request: Request) -> Mandate:
+        require_approver(request)
         unknown = set(data.allowed_merchants) - MERCHANTS.keys()
         if unknown:
             raise HTTPException(422, f"Unknown merchants: {sorted(unknown)}")
@@ -132,10 +157,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/mandates/{mandate_id}/revoke")
     def revoke_mandate(mandate_id: str, request: Request) -> Mandate:
+        require_approver(request)
         mandate = rt(request).revoke_mandate(mandate_id)
         if mandate is None:
             raise HTTPException(404, "Mandate not found")
         return mandate
+
+    @app.post("/mandates/{mandate_id}/simulate")
+    def simulate_mandate(mandate_id: str, changes: MandateChanges, request: Request) -> dict:
+        runtime = rt(request)
+        mandate = runtime.store.get_mandate(mandate_id)
+        if mandate is None:
+            raise HTTPException(404, "Mandate not found")
+        return runtime.simulate(mandate, changes)
 
     @app.post("/agent/runs", status_code=202)
     async def start_run(data: RunCreate, request: Request) -> dict:
@@ -164,6 +198,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/approvals/{run_id}", status_code=202)
     async def resolve_approval(run_id: str, answer: ApprovalRequest, request: Request) -> dict:
         runtime = rt(request)
+        name = require_approver(request)
+        if name:
+            # The identity comes from the code that was presented, never from the request body.
+            answer = answer.model_copy(update={"approver": name})
         if runtime.store.get_run(run_id) is None:
             raise HTTPException(404, "Run not found")
         try:

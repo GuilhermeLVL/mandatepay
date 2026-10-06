@@ -14,7 +14,7 @@ from app.payments.gateway import PaymentError, PaymentGateway
 from app.planner import Planner, PlannerError
 from app.policy.engine import evaluate
 from app.policy.signing import Signer
-from app.schemas import Decision, Receipt, RunStatus, SpendIntent, Verdict, utcnow
+from app.schemas import Decision, Mandate, Receipt, RunStatus, SpendIntent, Verdict, utcnow
 from app.store import Store
 
 
@@ -67,6 +67,24 @@ def assess(deps: Deps, intent: SpendIntent) -> Decision:
             mandate.id, intent.merchant_id, since=now - timedelta(hours=1)
         ),
         now=now,
+    )
+
+
+def judge_alone(intent: SpendIntent, mandate: Mandate) -> Decision:
+    """Evaluate an intent against a mandate as if it were the only purchase ever made.
+
+    Used to compare two versions of a mandate on past intents: spend history is left out so
+    that the comparison shows what the limits do, not what happened to be spent before.
+    """
+    merchant = MERCHANTS.get(intent.merchant_id)
+    offer = OFFERS.get(intent.offer_id or "")
+    return evaluate(
+        intent,
+        mandate,
+        quoted_amount=offer.price if offer and offer.merchant_id == intent.merchant_id else None,
+        registered_payee=merchant.payee if merchant else None,
+        merchant_known=merchant is not None,
+        now=intent.created_at,
     )
 
 
@@ -152,6 +170,7 @@ def build_graph(deps: Deps, checkpointer=None):
             provider_payment_id=result.payment_id,
             provider_status=result.status,
             authorized_by=f"human:{approval['approver']}" if approval else "policy",
+            delivered_to=result.receiver if result.receiver != payee else None,
         )
         receipt.signature = deps.signer.sign(receipt)
         store.save_payment(receipt)

@@ -8,14 +8,17 @@ from typing import Any
 
 from langgraph.types import Command
 
-from app.graph.build import Deps, build_graph
+from app.graph.build import Deps, build_graph, judge_alone
 from app.payments.gateway import SETTLED, PaymentError
 from app.schemas import (
     ApprovalRequest,
     Mandate,
+    MandateChanges,
     MandateCreate,
     RunCreate,
     RunStatus,
+    SpendIntent,
+    Verdict,
     new_id,
     utcnow,
 )
@@ -71,6 +74,33 @@ class Runtime:
                 expires_at=utcnow() + timedelta(days=30),
             )
         )
+
+    def simulate(self, mandate: Mandate, changes: MandateChanges) -> dict[str, Any]:
+        """Replay every past intent of a mandate against changed limits. Nothing is saved."""
+        candidate = mandate.model_copy(update=changes.model_dump(exclude_none=True))
+        rows = []
+        for run in reversed(self.store.list_runs()):
+            if run.get("mandate_id") != mandate.id or not run.get("intent"):
+                continue
+            intent = SpendIntent.model_validate(run["intent"])
+            rows.append(
+                {
+                    "run_id": run["id"],
+                    "task": run["task"],
+                    "merchant_id": intent.merchant_id,
+                    "amount": str(intent.amount),
+                    "currency": intent.currency,
+                    "before": judge_alone(intent, mandate).verdict,
+                    "after": judge_alone(intent, candidate).verdict,
+                }
+            )
+        count = lambda key: {v.value: sum(r[key] is v for r in rows) for v in Verdict}  # noqa: E731
+        return {
+            "total": len(rows),
+            "before": count("before"),
+            "after": count("after"),
+            "runs": rows,
+        }
 
     # -- runs -------------------------------------------------------------------
     def _spawn(self, coro) -> None:
