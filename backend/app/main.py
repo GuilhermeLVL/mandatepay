@@ -175,9 +175,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(401, "Sign in with an approver code to do this")
         return name
 
+    can_restart = settings.demo_reset and not codes
+
     @app.get("/me")
     def me(request: Request) -> dict:
-        return {"sign_in_required": bool(codes), "approver": signed_in(request)}
+        return {
+            "sign_in_required": bool(codes),
+            "approver": signed_in(request),
+            "can_restart_demo": can_restart,
+        }
 
     @app.get("/health")
     def health(request: Request) -> dict:
@@ -185,11 +191,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/demo/reset")
     def reset_demo(request: Request) -> dict:
-        """Start the demonstration over. Only where anyone may approve anyway."""
-        if codes:
-            raise HTTPException(403, "The demo cannot be restarted when sign-in is on")
+        """Start the demonstration over. Only where anyone may approve anyway.
+
+        With sign-in off nothing identifies the caller, so this at least has to come from the
+        console itself: a custom header, which a page on another site cannot send without the
+        browser asking this server first, and no foreign Origin.
+        """
+        if not can_restart:
+            raise HTTPException(403, "Restarting the demo is switched off on this server")
+        origin = request.headers.get("origin")
+        if request.headers.get("x-confirm") != "restart-demo" or (
+            origin is not None and origin not in settings.cors_origins
+        ):
+            raise HTTPException(403, "This request did not come from the console")
         try:
-            rt(request).reset_demo(POLICY.model_copy(deep=True))
+            rt(request).reset_demo(POLICY.model_copy(deep=True), settings.data_dir / "archive")
         except RunConflict as exc:
             raise HTTPException(409, str(exc)) from exc
         policy_path.unlink(missing_ok=True)

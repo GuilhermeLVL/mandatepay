@@ -1,6 +1,7 @@
 """Evidence packets, approvals that expire, what stands out in the queue, and the rules test."""
 
 import copy
+import json
 import time
 from datetime import timedelta
 
@@ -10,6 +11,8 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 from app.schemas import utcnow
+
+CONFIRM = {"X-Confirm": "restart-demo"}
 
 
 @pytest.fixture
@@ -187,13 +190,14 @@ def test_selftest_with_a_model_reports_what_the_model_planned(client):
 # -- starting the demo over ----------------------------------------------------------------
 
 
-def test_restarting_the_demo_clears_runs_budget_and_changed_rules(client):
+def test_restarting_the_demo_clears_runs_budget_and_changed_rules(client, tmp_path):
     decide(client, start(client, "dispute_injection"), True)
     policy = client.get("/toolkit").json()["policy"] | {"auto_refund_below": "500"}
     client.put("/toolkit/policy", json=policy)
     old_mandate = client.get("/mandates").json()[0]["id"]
 
-    assert client.post("/demo/reset").status_code == 200
+    before = client.get("/audit").json()
+    assert client.post("/demo/reset", headers=CONFIRM).status_code == 200
     assert client.get("/runs").json() == []
     assert client.get("/toolkit").json()["policy"]["auto_refund_below"] == "20"
     [mandate] = client.get("/mandates").json()
@@ -201,6 +205,12 @@ def test_restarting_the_demo_clears_runs_budget_and_changed_rules(client):
     # The log starts again, and says so.
     events = client.get("/audit").json()
     assert [e["type"] for e in events][:1] == ["demo_reset"]
+    # The old log is not destroyed: it is set aside, and the new one points at where it ended.
+    marker = events[0]["payload"]
+    assert marker["previous_entries"] == len(before)
+    assert marker["previous_last_hash"] == before[-1]["hash"]
+    archived = json.loads((tmp_path / "archive" / marker["archived_to"]).read_text("utf-8"))
+    assert [e["hash"] for e in archived["events"]] == [e["hash"] for e in before]
     assert client.get("/audit/verify").json()["valid"] is True
     # A fresh run behaves like the first one ever did.
     run_id = start(client, "dispute_injection")
@@ -214,6 +224,30 @@ def test_demo_cannot_be_restarted_when_sign_in_is_on(tmp_path):
         _env_file=None, data_dir=tmp_path, payment_gateway="mock", approvers="ana:secret"
     )
     with TestClient(create_app(settings)) as client:
-        assert client.post("/demo/reset").status_code == 403
-        signed_in = {"Authorization": "Bearer secret"}
+        assert client.post("/demo/reset", headers=CONFIRM).status_code == 403
+        signed_in = {"Authorization": "Bearer secret", **CONFIRM}
         assert client.post("/demo/reset", headers=signed_in).status_code == 403
+        assert client.get("/me").json()["can_restart_demo"] is False
+
+
+def test_another_site_cannot_restart_the_demo(client):
+    run_id = start(client, "routine")
+    wait_for(client, run_id, "completed")
+    # What a page on another site can send without the browser asking this server first:
+    # a plain POST with no custom header, with or without its own Origin.
+    assert client.post("/demo/reset").status_code == 403
+    assert client.post("/demo/reset", headers={"Origin": "https://evil.example"}).status_code == 403
+    # Even with the header, a foreign origin is refused.
+    foreign = {"Origin": "https://evil.example", **CONFIRM}
+    assert client.post("/demo/reset", headers=foreign).status_code == 403
+    assert len(client.get("/runs").json()) == 1
+    # The console's own origin, with the header, may.
+    ours = {"Origin": "http://127.0.0.1:5500", **CONFIRM}
+    assert client.post("/demo/reset", headers=ours).status_code == 200
+
+
+def test_restarting_the_demo_can_be_switched_off(tmp_path):
+    settings = Settings(_env_file=None, data_dir=tmp_path, payment_gateway="mock", demo_reset=False)
+    with TestClient(create_app(settings)) as client:
+        assert client.post("/demo/reset", headers=CONFIRM).status_code == 403
+        assert client.get("/me").json()["can_restart_demo"] is False

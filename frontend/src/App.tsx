@@ -239,7 +239,7 @@ export default function App() {
                   mandates={mandates}
                   catalog={catalog}
                   toolkit={toolkit}
-                  canRestart={me !== null && !me.sign_in_required}
+                  canRestart={me?.can_restart_demo ?? false}
                   onChange={refresh}
                   onToolkitChange={setToolkit}
                   onRestart={restartDemo}

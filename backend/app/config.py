@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     approvers: str = ""
     # A request nobody answers in this many hours is refused. 0 keeps it waiting forever.
     approval_ttl_hours: float = 24
+    # Offer "start over" in the console. Only ever available while sign-in is off. Turn it off
+    # for anything that is not a demonstration.
+    demo_reset: bool = True
 
     payment_gateway: Literal["mock", "paypal"] = "mock"
     paypal_client_id: str = ""

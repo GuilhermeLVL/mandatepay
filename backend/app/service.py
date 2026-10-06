@@ -1,9 +1,11 @@
 """Runtime that drives graph runs and keeps the run table in sync with the checkpoints."""
 
 import asyncio
+import json
 import logging
 from datetime import datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 from langgraph.types import Command
@@ -86,10 +88,25 @@ class Runtime:
             )
         )
 
-    def reset_demo(self, policy) -> None:
-        """Back to a first visit: no runs, a fresh budget, the default rules, an empty log."""
+    def reset_demo(self, policy, archive_dir: Path) -> None:
+        """Back to a first visit: no runs, a fresh budget, the default rules, a new log.
+
+        The log being replaced is written to `archive_dir` first, and the new log opens with an
+        entry saying how long the old one was and what its last hash was. Starting over leaves
+        a trace; it does not make history disappear.
+        """
         if self._tasks:
             raise RunConflict("An agent is still working. Try again in a moment.")
+        old = self.store.events()
+        archive_dir.mkdir(parents=True, exist_ok=True)
+        name = f"audit-{utcnow():%Y%m%dT%H%M%S%f}.json"
+        body = {"events": [e.model_dump(mode="json") | {"ts": e.ts.isoformat()} for e in old]}
+        (archive_dir / name).write_text(json.dumps(body), encoding="utf-8")
+        marker = {
+            "previous_entries": len(old),
+            "previous_last_hash": old[-1].hash if old else None,
+            "archived_to": name,
+        }
         self.store.reset()
         if self.toolkit:
             self.toolkit.set_policy(policy)
@@ -100,7 +117,7 @@ class Runtime:
             ):
                 if forget:
                     forget()
-        self.store.emit("demo_reset", {})
+        self.store.emit("demo_reset", marker)
         self.seed_demo()
 
     def simulate(self, mandate: Mandate, changes: MandateChanges) -> dict[str, Any]:

@@ -135,7 +135,8 @@ def locked(tmp_path):
 
 
 def test_approving_requires_a_valid_code_and_takes_the_name_from_it(locked):
-    assert locked.get("/me").json() == {"sign_in_required": True, "approver": None}
+    me = locked.get("/me").json()
+    assert me["sign_in_required"] is True and me["approver"] is None
     ana = {"Authorization": "Bearer code-2"}
     assert locked.get("/me", headers=ana).json()["approver"] == "ana"
 

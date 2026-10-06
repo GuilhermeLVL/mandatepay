@@ -34,6 +34,8 @@ export function setApproverCode(code: string) {
 export interface Me {
   sign_in_required: boolean
   approver: string | null
+  // Whether this server offers "start over" at all.
+  can_restart_demo: boolean
 }
 
 export interface Simulation {
@@ -97,7 +99,12 @@ export const api = {
   evidence: (runId: string) => request<Record<string, unknown>>(`/runs/${runId}/evidence`),
   selftest: (mode: 'worst_case' | 'model', policy: GuardPolicyData) =>
     post<SelfTestReport>('/toolkit/selftest', { mode, policy }),
-  resetDemo: () => post<{ reset: boolean }>('/demo/reset'),
+  // The header marks the request as coming from the console: another site cannot add it.
+  resetDemo: () =>
+    request<{ reset: boolean }>('/demo/reset', {
+      method: 'POST',
+      headers: { 'X-Confirm': 'restart-demo' },
+    }),
   audit: () => request<AuditEvent[]>('/audit'),
   verify: () => request<ChainStatus>('/audit/verify'),
 }

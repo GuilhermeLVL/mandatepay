@@ -165,7 +165,7 @@ with its `*_API_KEY` (see `.env.example`).
 ## How it was checked
 
 ```bash
-cd backend && uv run pytest -q     # 147 tests
+cd backend && uv run pytest -q     # 149 tests
 cd frontend && npm test            # 30 tests
 ```
 
@@ -186,7 +186,9 @@ cd frontend && npm test            # 30 tests
   mandates that third parties can verify; this project enforces the same idea in front of
   PayPal's tooling today and does not replace it.
 - A purchase at an allowed merchant, inside every limit, for the wrong product passes the rules.
-- The HTTP API is open unless `APPROVERS` is set.
+- The HTTP API is open unless `APPROVERS` is set. "Start over" exists only in that open mode,
+  takes a header a foreign site cannot send, archives the old log under `data/archive/` and
+  opens the new one with its length and last hash. `DEMO_RESET=false` removes it.
 - An evidence packet proves what this server recorded and that the copy was not edited. Whoever
   holds the server's key could still produce a different one; nothing outside anchors it.
 - The rule suggestion and the "stands out" notes cover the support agent only, and a suggestion
