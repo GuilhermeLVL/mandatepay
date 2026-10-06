@@ -1,6 +1,7 @@
-import { Banknote, BellRing, Bot, PlugZap, Settings, UsersRound } from 'lucide-react'
+import { Banknote, BellRing, BookOpen, Bot, PlugZap, Settings, UsersRound } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
+import type { Navigate } from './route'
 import type { Tone } from './lib'
 import type { SetupStatus } from './types'
 import { Button, Pill, Sheet } from './ui'
@@ -39,9 +40,11 @@ type Check = { ok: boolean; detail: string } | 'busy' | undefined
 /** What this server is connected to, how to test it, and how to connect your own accounts. */
 export function SetupView({
   onTasks,
+  onGo,
   onError,
 }: {
   onTasks: () => void
+  onGo: Navigate
   onError: (message: string) => void
 }) {
   const [setup, setSetup] = useState<SetupStatus | null>(null)
@@ -104,6 +107,7 @@ export function SetupView({
         check={checks.payments}
         onCheck={() => check('payments')}
         guide="Connect your own PayPal Sandbox"
+        onLearn={() => onGo('learn', 'paypal')}
       >
         <ol className="list-decimal space-y-1.5 pl-5">
           <li>Sign in at developer.paypal.com and open Testing tools, then Sandbox accounts.</li>
@@ -133,6 +137,7 @@ export function SetupView({
         }
         summary="Ready-made tasks follow a script and need no model. A model reads the task only when you write your own."
         guide="Use a hosted model, a local one, or any OpenAI-compatible server"
+        onLearn={() => onGo('learn', 'models')}
       >
         <p>Add the lines for the option you want to backend/.env and restart the backend.</p>
         <pre className="mt-3 overflow-x-auto rounded-lg bg-ink p-3 text-xs text-white">{MODEL_ENV}</pre>
@@ -225,6 +230,7 @@ function Card({
   check,
   onCheck,
   guide,
+  onLearn,
   children,
 }: {
   icon: ReactNode
@@ -234,6 +240,8 @@ function Card({
   check?: Check
   onCheck?: () => void
   guide: string
+  // Opens the full walkthrough, with links to where each key comes from.
+  onLearn?: () => void
   children: ReactNode
 }) {
   return (
@@ -262,6 +270,14 @@ function Card({
         <summary className="cursor-pointer font-semibold text-brand-deep">{guide}</summary>
         <div className="mt-3">{children}</div>
       </details>
+      {onLearn && (
+        <button
+          onClick={onLearn}
+          className="mt-3 flex items-center gap-2 text-sm font-semibold text-brand-deep hover:text-brand"
+        >
+          <BookOpen className="size-4" aria-hidden /> Step-by-step guide, with links
+        </button>
+      )}
     </Sheet>
   )
 }

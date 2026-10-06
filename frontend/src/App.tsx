@@ -1,7 +1,7 @@
 import {
   ArrowLeft,
+  BookOpen,
   Check,
-  CircleHelp,
   Hand,
   History,
   Settings,
@@ -17,6 +17,8 @@ import { useLang } from './i18n'
 import { firstVisit, Intro } from './Intro'
 import { Landing } from './Landing'
 import { LangSwitch } from './LangSwitch'
+import { LearnView } from './LearnView'
+import { useRoute, type View } from './route'
 import { RulesView } from './RulesView'
 import { RunFocus } from './RunFocus'
 import { RunsView } from './RunsView'
@@ -30,12 +32,12 @@ import type {
   CustomCase,
   Mandate,
   Run,
+  SetupStatus,
   ToolkitInfo,
 } from './types'
 
 // The guide is the main path: intro, choose, then one task through watch, decide and result.
-// History, rules and setup are side rooms reached from the corner, with a way back.
-type View = 'intro' | 'home' | 'run' | 'approvals' | 'history' | 'audit' | 'rules' | 'setup'
+// History, rules, setup and the tutorials are side rooms, each with a way back.
 const GUIDE: View[] = ['intro', 'home', 'run']
 const STEPS = ['Choose', 'Watch', 'Decide', 'Result'] as const
 
@@ -43,34 +45,46 @@ const ROOMS: [View, string, LucideIcon][] = [
   ['history', 'History', History],
   ['rules', 'Rules', SlidersHorizontal],
   ['setup', 'Setup', Settings],
+  ['learn', 'Guide', BookOpen],
 ]
+const ROOM_NAME: Partial<Record<View, string>> = {
+  approvals: 'Waiting for you',
+  history: 'History',
+  audit: 'Audit log',
+  rules: 'Rules',
+  setup: 'Setup',
+  learn: 'Guide',
+}
 
 export default function App() {
-  // The console lives at #console so a reload stays where you were.
-  const [inConsole, setInConsole] = useState(() => window.location.hash === '#console')
-  const [view, setView] = useState<View>(() => (firstVisit() ? 'intro' : 'home'))
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  // The task being followed through the guide.
-  const [focusId, setFocusId] = useState<string | null>(null)
+  const [route, navigate] = useRoute()
+  const { view } = route
+  // The task being followed through the guide, and the one open in a list.
+  const focusId = view === 'run' ? route.id : null
+  const selectedId = view === 'history' || view === 'approvals' ? route.id : null
+  // The task started on this visit: its path is played out; any other opens as it stands.
+  const [startedId, setStartedId] = useState<string | null>(null)
   // The step of the guide the followed task is showing.
   const [runShown, setRunShown] = useState<1 | 2 | 3>(1)
   const [runs, setRuns] = useState<Run[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [mandates, setMandates] = useState<Mandate[]>([])
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [toolkit, setToolkit] = useState<ToolkitInfo | null>(null)
+  const [setup, setSetup] = useState<SetupStatus | null>(null)
   const [events, setEvents] = useState<AuditEvent[]>([])
   const [chain, setChain] = useState<ChainStatus | null>(null)
-  const [gateway, setGateway] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [me, setMe] = useState<Me | null>(null)
   // Read here so the whole console re-renders when the language changes.
   useLang()
 
+  // A first visit that lands straight on the console still gets the welcome. Only on arrival:
+  // after that the welcome is one click away, under Guide.
+  const [arrival] = useState(() => route.console && view === 'home' && firstVisit())
   useEffect(() => {
-    const sync = () => setInConsole(window.location.hash === '#console')
-    window.addEventListener('hashchange', sync)
-    return () => window.removeEventListener('hashchange', sync)
-  }, [])
+    if (arrival) navigate('intro', null, { replace: true })
+  }, [arrival, navigate])
 
   const refresh = useCallback(async () => {
     try {
@@ -78,6 +92,7 @@ export default function App() {
       setRuns(r)
       setMandates(m)
       setChain(c)
+      setLoaded(true)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -85,7 +100,7 @@ export default function App() {
 
   useEffect(() => {
     api.catalog().then(setCatalog, (e: Error) => setError(e.message))
-    api.health().then((h) => setGateway(h.gateway), () => {})
+    api.setup().then(setSetup, () => {})
     api.me().then(setMe, () => {})
     api.toolkit().then(setToolkit, () => {})
     refresh()
@@ -117,19 +132,16 @@ export default function App() {
     return () => window.clearInterval(timer)
   }, [working, refresh])
 
-  const waiting = runs.filter((r) => r.status === 'awaiting_approval').length
+  // Oldest first: the one that has waited longest is the next to decide.
+  const waiting = runs.filter((r) => r.status === 'awaiting_approval').reverse()
   const focus = runs.find((r) => r.id === focusId)
+  const sandbox = Boolean(setup?.payments.mode === 'paypal' && setup.payments.credentials)
 
-  function go(console: boolean) {
-    window.history.replaceState(null, '', console ? '#console' : window.location.pathname)
-    window.scrollTo(0, 0)
-    setInConsole(console)
-  }
-
-  function show(next: View) {
-    setView(next)
-    document.querySelector('[data-scroll]')?.scrollTo(0, 0)
-  }
+  // A linked or reloaded task that is not on this server (cleared, mistyped) has no screen.
+  const lost = view === 'run' && loaded && (!focusId || (!focus && focusId !== startedId))
+  useEffect(() => {
+    if (lost) navigate('home', null, { replace: true })
+  }, [lost, navigate])
 
   async function start(
     kind: AgentKind,
@@ -145,8 +157,9 @@ export default function App() {
           : await api.startToolkitRun({ task, scenario, custom })
       // The task gets the screen to itself; if it stops for approval, the decision is made there.
       setRuns((prev) => (prev.some((r) => r.id === run.id) ? prev : [run, ...prev]))
-      setFocusId(run.id)
-      show('run')
+      setStartedId(run.id)
+      setRunShown(1)
+      navigate('run', run.id)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -156,17 +169,17 @@ export default function App() {
     try {
       await api.resetDemo()
       setEvents([])
-      setFocusId(null)
-      setSelectedId(null)
       setToolkit(await api.toolkit())
       await refresh()
-      show('home')
+      navigate('home')
     } catch (e) {
       setError((e as Error).message)
     }
   }
 
-  if (!inConsole) return <Landing onEnter={() => go(true)} />
+  if (!route.console) {
+    return <Landing onEnter={() => navigate(firstVisit() ? 'intro' : 'home')} />
+  }
 
   const browser = { runs, events, mandates, catalog, toolkit, selectedId } as const
   const guided = GUIDE.includes(view)
@@ -177,36 +190,49 @@ export default function App() {
   return (
     <div className="flex h-screen flex-col bg-sheet">
       <header className="z-10 shrink-0 border-b border-line bg-sheet/90 backdrop-blur">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 py-3 sm:px-7">
-          <button
-            onClick={() => go(false)}
-            aria-label="MandatePay, back to the start page"
-            translate="no"
-            className="flex items-center gap-2.5 justify-self-start text-xl font-extrabold tracking-tight text-brand-deep"
-          >
-            <span className="grid size-7 place-items-center rounded-lg bg-linear-to-br from-brand to-brand-deep text-white">
-              <ShieldCheck className="size-4" aria-hidden />
-            </span>
-            <span translate="no">
-              Mandate<span translate="no" className="text-brand">Pay</span>
-            </span>
-          </button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-7">
+          <div className="flex shrink-0 items-center gap-3">
+            <button
+              onClick={() => navigate.out()}
+              aria-label="MandatePay, back to the start page"
+              title="Back to the start page"
+              className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-brand-deep"
+            >
+              <span className="grid size-7 place-items-center rounded-lg bg-linear-to-br from-brand to-brand-deep text-white">
+                <ShieldCheck className="size-4" aria-hidden />
+              </span>
+              <span translate="no" className="hidden sm:inline">
+                Mandate
+                <span translate="no" className="text-brand">
+                  Pay
+                </span>
+              </span>
+            </button>
+            {setup && (
+              <button
+                onClick={() => navigate('setup')}
+                title="What this server is connected to. Click to see or change it."
+                className={`pressable hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap md:flex ${
+                  sandbox ? 'bg-mint-soft text-mint' : 'bg-paper text-muted'
+                }`}
+              >
+                <span
+                  className={`size-1.5 rounded-full ${sandbox ? 'bg-mint' : 'bg-muted'}`}
+                  aria-hidden
+                />
+                {sandbox ? 'PayPal Sandbox' : 'Simulated'}
+              </button>
+            )}
+          </div>
 
           {guided ? (
-            <ol className="flex items-center gap-1" aria-label="Steps">
-              {STEPS.map((name, i) => (
-                <li key={name} className="flex items-center gap-1">
-                  {i > 0 && <span className="h-0.5 w-4 rounded-full bg-line" aria-hidden />}
-                  <span
-                    aria-current={i === step ? 'step' : undefined}
-                    className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-300 ${
-                      i === step
-                        ? 'bg-brand-soft text-brand-deep'
-                        : i < step
-                          ? 'text-ink'
-                          : 'text-muted'
-                    }`}
-                  >
+            <ol
+              className="order-last flex w-full items-center justify-center gap-1 lg:order-none lg:w-auto lg:flex-1"
+              aria-label="Steps"
+            >
+              {STEPS.map((name, i) => {
+                const mark = (
+                  <>
                     <span
                       className={`grid size-5.5 place-items-center rounded-full text-xs font-bold transition-colors duration-300 ${
                         i === step
@@ -218,57 +244,83 @@ export default function App() {
                     >
                       {i < step ? <Check className="size-3" aria-hidden /> : i + 1}
                     </span>
-                    <span className="hidden md:inline">{name}</span>
-                  </span>
-                </li>
-              ))}
+                    <span className={`hidden whitespace-nowrap ${i === step ? 'sm:inline' : 'xl:inline'}`}>
+                      {name}
+                    </span>
+                  </>
+                )
+                const look = `flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-300 ${
+                  i === step ? 'bg-brand-soft text-brand-deep' : i < step ? 'text-ink' : 'text-muted'
+                }`
+                return (
+                  <li key={name} className="flex items-center gap-1">
+                    {i > 0 && <span className="h-0.5 w-4 rounded-full bg-line" aria-hidden />}
+                    {/* Choosing is always one click away, whatever the task on screen is doing. */}
+                    {i === 0 && step !== 0 ? (
+                      <button
+                        onClick={() => navigate('home')}
+                        title="Back to the tasks"
+                        className={`${look} hover:bg-brand-soft hover:text-brand-deep`}
+                      >
+                        {mark}
+                      </button>
+                    ) : (
+                      <span aria-current={i === step ? 'step' : undefined} className={look}>
+                        {mark}
+                      </span>
+                    )}
+                  </li>
+                )
+              })}
             </ol>
           ) : (
-            <button
-              onClick={() => show(focus ? 'run' : 'home')}
-              className="flex items-center gap-2 text-sm font-semibold text-brand-deep hover:text-brand"
-            >
-              <ArrowLeft className="size-4" aria-hidden /> Back to the guide
-            </button>
+            <div className="order-last flex w-full items-center justify-center gap-3 lg:order-none lg:w-auto lg:flex-1">
+              <button
+                onClick={() => navigate(view === 'audit' ? 'history' : 'home')}
+                className="pressable flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1.5 text-sm font-semibold text-brand-deep hover:bg-brand hover:text-white"
+              >
+                <ArrowLeft className="size-4" aria-hidden />
+                {view === 'audit' ? 'Back to history' : 'Back to the tasks'}
+              </button>
+              <span className="text-sm font-semibold text-muted">{ROOM_NAME[view]}</span>
+            </div>
           )}
 
-          <div className="flex items-center justify-end gap-1">
-            {waiting > 0 && (
+          <nav className="ml-auto flex shrink-0 items-center justify-end gap-1" aria-label="Sections">
+            {waiting.length > 0 && (
               <button
-                onClick={() => show('approvals')}
-                aria-current={view === 'approvals' ? 'page' : undefined}
-                className="pressable enter mr-2 flex items-center gap-2 rounded-full bg-gold px-4 py-1.5 text-sm font-bold text-ink hover:bg-gold-deep"
+                onClick={() => navigate('run', waiting[0].id)}
+                title="Open the request that has waited longest"
+                className="pressable enter mr-1 flex items-center gap-2 rounded-full bg-gold px-3.5 py-1.5 text-sm font-bold whitespace-nowrap text-ink hover:bg-gold-deep"
               >
                 <span className="hold-dot" aria-hidden />
                 <Hand className="size-4" aria-hidden />
-                {waiting === 1 ? '1 waiting for you' : `${waiting} waiting for you`}
+                <span className="hidden 2xl:inline">
+                  {waiting.length === 1 ? '1 waiting for you' : `${waiting.length} waiting for you`}
+                </span>
+                <span className="2xl:hidden" translate="no">
+                  {waiting.length}
+                </span>
               </button>
             )}
             {ROOMS.map(([room, label, Icon]) => (
               <button
                 key={room}
-                onClick={() => show(room)}
+                onClick={() => navigate(room)}
                 aria-label={label}
                 title={label}
                 aria-current={view === room ? 'page' : undefined}
-                className="pressable grid size-9 place-items-center rounded-full text-muted hover:bg-paper hover:text-ink aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-deep"
+                className="pressable flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-muted hover:bg-paper hover:text-ink aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-deep"
               >
                 <Icon className="size-[18px]" aria-hidden />
+                <span className="hidden 2xl:inline">{label}</span>
               </button>
             ))}
-            <button
-              onClick={() => show('intro')}
-              aria-label="How this works"
-              title="How this works"
-              className="pressable grid size-9 place-items-center rounded-full text-muted hover:bg-paper hover:text-ink"
-            >
-              <CircleHelp className="size-[18px]" aria-hidden />
-            </button>
-            <span className="ml-2">
+            <span className="ml-1">
               <LangSwitch />
             </span>
             {me?.sign_in_required && <SignIn me={me} onChange={setMe} onError={setError} />}
-          </div>
+          </nav>
         </div>
       </header>
 
@@ -287,9 +339,9 @@ export default function App() {
               <RunsView
                 {...browser}
                 mode={view === 'approvals' ? 'approvals' : 'activity'}
-                onSelect={setSelectedId}
-                onNewTask={() => show('home')}
-                onOpenAudit={() => show('audit')}
+                onSelect={(id) => navigate(view, id, { replace: true })}
+                onNewTask={() => navigate('home')}
+                onOpenAudit={() => navigate('audit')}
                 onToolkitChange={setToolkit}
                 onError={setError}
               />
@@ -301,9 +353,9 @@ export default function App() {
             >
               {view === 'intro' && (
                 <Intro
-                  simulated={gateway !== 'paypal'}
-                  onStart={() => show('home')}
-                  onSetup={() => show('setup')}
+                  simulated={!sandbox}
+                  onStart={() => navigate('home')}
+                  onSetup={() => navigate('learn', 'paypal')}
                 />
               )}
               {view === 'home' && (
@@ -312,21 +364,24 @@ export default function App() {
                   mandates={mandates}
                   catalog={catalog}
                   toolkit={toolkit}
+                  setup={setup}
                   onStart={start}
-                  onReview={() => show('approvals')}
-                  onRules={() => show('rules')}
+                  onReview={() => waiting[0] && navigate('run', waiting[0].id)}
+                  onGo={navigate}
                 />
               )}
               {view === 'run' && (
                 <RunFocus
                   key={focusId}
                   run={focus}
+                  fresh={focusId === startedId}
                   events={events.filter((e) => e.run_id === focusId)}
                   mandates={mandates}
                   catalog={catalog}
                   toolkit={toolkit}
+                  waiting={waiting.map((r) => r.id).filter((id) => id !== focusId)}
                   onStart={start}
-                  onHome={() => show('home')}
+                  onGo={navigate}
                   onStep={setRunShown}
                   onError={setError}
                 />
@@ -341,19 +396,16 @@ export default function App() {
                   onChange={refresh}
                   onToolkitChange={setToolkit}
                   onRestart={restartDemo}
-                  onTasks={() => show('home')}
+                  onTasks={() => navigate('home')}
                   onError={setError}
                 />
               )}
-              {view === 'setup' && <SetupView onTasks={() => show('home')} onError={setError} />}
+              {view === 'setup' && (
+                <SetupView onTasks={() => navigate('home')} onGo={navigate} onError={setError} />
+              )}
+              {view === 'learn' && <LearnView topic={route.id} setup={setup} onGo={navigate} />}
               {view === 'audit' && (
-                <div className="mx-auto max-w-5xl space-y-4 py-8">
-                  <button
-                    onClick={() => show('history')}
-                    className="flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-deep"
-                  >
-                    <ArrowLeft className="size-4" aria-hidden /> Back to history
-                  </button>
+                <div className="mx-auto max-w-5xl py-8">
                   <AuditView events={events} chain={chain} />
                 </div>
               )}

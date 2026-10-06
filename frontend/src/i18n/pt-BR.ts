@@ -1135,11 +1135,150 @@ export const exact: Record<string, string> = {
     "terminou.",
   "more in the dossier":
     "a mais no dossiê",
+
+  // Navigation, own tests and the tutorials
+  "Guide":
+    "Guia",
+  "Topics":
+    "Tópicos",
+  "Back to the start page":
+    "Voltar à página inicial",
+  "What this server is connected to. Click to see or change it.":
+    "A que este servidor está conectado. Clique para ver ou mudar.",
+  "PayPal Sandbox connected":
+    "PayPal Sandbox conectado",
+  "Open the request that has waited longest":
+    "Abrir o pedido que espera há mais tempo",
+  "What is this?":
+    "O que é isto?",
+  "How to test":
+    "Como testar",
+  "Ready-made examples":
+    "Exemplos prontos",
+  "My own test":
+    "Meu próprio teste",
+  "In these, the agent follows a script, so each one ends the same way every time. The rules and the PayPal Sandbox calls are the real ones.":
+    "Nestes, o agente segue um roteiro, então cada um termina sempre do mesmo jeito. As regras e as chamadas ao PayPal Sandbox são as de verdade.",
+  "In these, the agent follows a script, so each one ends the same way every time. The rules are the real ones; payments are simulated.":
+    "Nestes, o agente segue um roteiro, então cada um termina sempre do mesmo jeito. As regras são as de verdade; os pagamentos são simulados.",
+  "Write the request yourself. A real model reads it, your rules judge it, and what passes goes to PayPal.":
+    "Escreva você o pedido. Um modelo de verdade lê, as suas regras julgam, e o que passa vai para o PayPal.",
+  "New here? Open the step-by-step guide":
+    "Primeira vez? Abra o guia passo a passo",
+  "A real model reads your request":
+    "Um modelo de verdade lê o seu pedido",
+  "No model connected yet":
+    "Nenhum modelo conectado ainda",
+  "You can still build a case field by field.":
+    "Ainda dá para montar um caso campo a campo.",
+  "Change":
+    "Mudar",
+  "How to connect one":
+    "Como conectar um",
+  "Payments go to the PayPal Sandbox":
+    "Os pagamentos vão para o PayPal Sandbox",
+  "Payments are simulated":
+    "Os pagamentos são simulados",
+  "Real API calls, test money. Each payment comes back with a PayPal ID.":
+    "Chamadas de API de verdade, dinheiro de teste. Cada pagamento volta com um ID do PayPal.",
+  "Nothing leaves this server. Connect a sandbox to see real API calls.":
+    "Nada sai deste servidor. Conecte um sandbox para ver chamadas de API de verdade.",
+  "See the connection":
+    "Ver a conexão",
+  "How to connect it":
+    "Como conectar",
+  "Your rules decide":
+    "As suas regras decidem",
+  "The same check runs on every request, whoever wrote it.":
+    "A mesma conferência roda em todo pedido, não importa quem escreveu.",
+  "See the rules":
+    "Ver as regras",
+  "What should it buy?":
+    "O que ele deve comprar?",
+  "What does the customer write?":
+    "O que o cliente escreve?",
+  "Connect a model to send free text, or build the case field by field.":
+    "Conecte um modelo para enviar texto livre, ou monte o caso campo a campo.",
+  "A real model reads this text and decides what to ask PayPal for. It can get it wrong or be fooled: that is what the rules are for.":
+    "Um modelo de verdade lê este texto e decide o que pedir ao PayPal. Ele pode errar ou ser enganado: é para isso que as regras existem.",
+  "Or start from an example":
+    "Ou comece por um exemplo",
+  "Send to the agent":
+    "Enviar ao agente",
+  "Build it field by field":
+    "Montar campo a campo",
+  "If the rules let it through, it is paid with a real PayPal Sandbox payout.":
+    "Se as regras deixarem passar, é pago com um pagamento de verdade no PayPal Sandbox.",
+  "If the rules let it through, the payment is simulated.":
+    "Se as regras deixarem passar, o pagamento é simulado.",
+  "Orders are created in the PayPal Sandbox. Disputes and invoices are simulated: the sandbox cannot open a dispute through the API.":
+    "Os pedidos de pagamento são criados no PayPal Sandbox. Disputas e faturas são simuladas: o sandbox não abre disputa pela API.",
+  "The PayPal account here is simulated: one open dispute and one draft invoice.":
+    "A conta PayPal aqui é simulada: uma disputa aberta e um rascunho de fatura.",
+  "Request written by a script":
+    "Pedido escrito por um roteiro",
+  "Request built by hand":
+    "Pedido montado à mão",
+  "Request written by a real model":
+    "Pedido escrito por um modelo de verdade",
+  "Sent to the PayPal Sandbox":
+    "Enviado ao PayPal Sandbox",
+  "Simulated PayPal data":
+    "Dados do PayPal simulados",
+  "Nothing was sent to PayPal":
+    "Nada foi enviado ao PayPal",
+  "Whoever writes the request, the same rules judge it. A script only makes the example end the same way every time.":
+    "Não importa quem escreve o pedido, as mesmas regras o julgam. Um roteiro só faz o exemplo terminar sempre do mesmo jeito.",
+  "A sandbox call is a real request to PayPal's servers with test money. Simulated means it never left this server.":
+    "Uma chamada de sandbox é um pedido de verdade aos servidores do PayPal com dinheiro de teste. Simulado quer dizer que nunca saiu deste servidor.",
+  "A real model is reading the request, so this can take a few seconds.":
+    "Um modelo de verdade está lendo o pedido, então isto pode levar alguns segundos.",
+  "Decide later":
+    "Decidir depois",
+  "See everything that is waiting":
+    "Ver tudo o que está esperando",
+  "Next decision":
+    "Próxima decisão",
+  "Step-by-step guide, with links":
+    "Guia passo a passo, com links",
+  "Replay the welcome":
+    "Rever as boas-vindas",
+  "Already connected on this server":
+    "Já conectado neste servidor",
+  "Next topic:":
+    "Próximo tópico:",
+  "Check a proof file":
+    "Conferir um arquivo de prova",
+  "Choose a file":
+    "Escolher um arquivo",
+  "Checking.":
+    "Conferindo.",
+  "Copy":
+    "Copiar",
+  "Copied":
+    "Copiado",
+  "Intact: nothing in this file was changed.":
+    "Íntegro: nada neste arquivo foi alterado.",
+  "This file was changed or is not a proof.":
+    "Este arquivo foi alterado ou não é uma prova.",
+  "Signed with this server's key.":
+    "Assinado com a chave deste servidor.",
+  "Signed with another server's key, not this one's.":
+    "Assinado com a chave de outro servidor, não a deste.",
+  "This is not a readable evidence packet.":
+    "Este não é um arquivo de prova legível.",
+  "The contents do not match the packet's digest.":
+    "O conteúdo não confere com o resumo do arquivo.",
+  "The signature does not match.":
+    "A assinatura não confere.",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
 
 export const patterns: Pattern[] = [
+  // Proof check
+  [/^Log entry (\d+) was changed\.$/, 'A entrada $1 do registro foi alterada.'],
+  [/^Log entry (\d+) is out of order\.$/, 'A entrada $1 do registro está fora de ordem.'],
   // Conditional rules
   [/^Rule '(.+)' sends it to (.+)\.$/, (m, tr) => `A regra '${m[1]}' manda para ${m[2].split(', then ').map(tr).join(', depois ')}.`],
   [/^Allowed by rule '(.+)'\.$/, "Liberado pela regra '$1'."],
@@ -1188,7 +1327,7 @@ export const patterns: Pattern[] = [
   // Payment run
   [/^Approved by (.+)$/, 'Aprovado por $1'],
   [/^Rejected by timeout\. No answer in (.+) hours\.$/, 'Recusado por falta de resposta em $1 horas.'],
-  [/^Rejected by ([^.]+)\.?$/, 'Rejeitado por $1'],
+  [/^Rejected by ([^.]+)(\.?)$/, 'Rejeitado por $1$2'],
   [/^Rejected by ([^.]+)\. (.+)$/, 'Rejeitado por $1. $2'],
   [/^Asked for (.+)$/, 'Pediu $1'],
   [/^up to (.+) without asking$/, 'até $1 sem perguntar'],

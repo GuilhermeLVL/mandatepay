@@ -170,12 +170,27 @@ Open <http://127.0.0.1:5500>. With no configuration the app uses simulated payme
 no API key: every scenario has a scripted agent.
 
 The console is a guide with four steps, shown at the top: **Choose, Watch, Decide, Result**.
-A first visit opens on a welcome screen. Choose lists the ready-made tasks as tiles, each
-labelled with what should happen (goes through alone, stops and asks you, gets blocked), and
-"Make my own" builds a case by hand. A task then takes the whole screen: its path from agent to
-rules to you to PayPal, the decision with the reasons that matter most, and how it ended, with
-the next test one click away. Everything else about a task (facts, dossier, log, proof) opens in
-a sheet. History, Rules and Setup are the three icons in the corner.
+A first visit opens on a welcome screen. Choose offers two ways to test:
+
+- **Ready-made examples**: tiles labelled with what should happen (goes through alone, stops
+  and asks you, gets blocked). The agent follows a script, so each ends the same way every time.
+- **My own test**: write the request yourself and a real model reads it, or build the case field
+  by field. Three cards say what is connected: the model, PayPal, your rules.
+
+A task then takes the whole screen: its path from agent to rules to you to PayPal, the decision
+with the reasons that matter most, and how it ended. The result says who wrote the request
+(script, model or you) and what reached PayPal (a sandbox call with its PayPal ID, simulated
+data, or nothing). Everything else about a task opens in a sheet.
+
+Every screen has its own address (`#console`, `#console/run/<id>`, `#console/rules`...), so the
+browser's back and forward buttons work and a screen can be linked to. Opening the console
+always lands on Choose; step 1 at the top is always one click away.
+
+History, Rules, Setup and **Guide** are in the corner. The Guide has eight step-by-step
+tutorials with screenshots: a first tour, making your own test, changing rules, what is real and
+what is simulated, connecting a PayPal Sandbox, getting a model key (Groq, OpenRouter, Gemini,
+Ollama, any OpenAI-compatible server), checking a proof file, and using it from an assistant
+over MCP.
 
 ### Languages
 

@@ -31,6 +31,8 @@ interface Props {
   run: Run
   events: AuditEvent[]
   risk: Record<string, string>
+  // False where the decision is taken on the screen behind, so it is not offered twice.
+  decide?: boolean
   onError: (message: string) => void
 }
 
@@ -51,7 +53,7 @@ const ORIGIN: Record<string, { label: string; tone: Tone }> = {
 }
 
 /** A merchant-side agent run: the PayPal tool calls it asked for and what happened to each. */
-export function ToolkitRunDetail({ run, events, risk, onError }: Props) {
+export function ToolkitRunDetail({ run, events, risk, decide = true, onError }: Props) {
   const calls = run.calls ?? []
   const results = run.results ?? []
   const waiting = run.status === 'awaiting_approval' ? run.current : null
@@ -81,6 +83,7 @@ export function ToolkitRunDetail({ run, events, risk, onError }: Props) {
           run={run}
           call={waiting}
           why={calls[run.index ?? 0]?.why}
+          decide={decide}
           onError={onError}
         />
       )}
@@ -170,11 +173,13 @@ function ActionApproval({
   run,
   call,
   why,
+  decide,
   onError,
 }: {
   run: Run
   call: ToolCall
   why?: string
+  decide: boolean
   onError: (message: string) => void
 }) {
   const [fresh] = useState(() => isFresh(run.created_at, 8000))
@@ -225,7 +230,9 @@ function ActionApproval({
           )}
         </div>
         {/* A new step of the route is a new decision: start the control afresh. */}
-        <Decide key={approved.length} runId={run.id} approvers={approvers} onError={onError} />
+        {decide && (
+          <Decide key={approved.length} runId={run.id} approvers={approvers} onError={onError} />
+        )}
       </div>
 
       <div className="space-y-4 px-5 py-4 text-sm">

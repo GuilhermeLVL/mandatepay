@@ -396,3 +396,32 @@ export function runTitle(run: Run): string {
   const visible = run.task.replace(/<!--[\s\S]*?-->/g, '').trim()
   return visible || run.task
 }
+
+// What in a task was the real thing and what was a stand-in, said plainly on its result.
+const ORDER_TOOLS = new Set(['create_order', 'get_order_details', 'pay_order'])
+
+export interface Provenance {
+  // Who wrote the request: a fixed script, the fields of the case builder, or a real model.
+  agent: 'script' | 'hand' | 'model'
+  // What reached PayPal: a sandbox call, simulated data, or nothing at all.
+  paypal: 'sandbox' | 'simulated' | 'none'
+  // The id PayPal gave back, when there is one.
+  reference: string | null
+}
+
+export function provenance(run: Run & { custom?: unknown }, toolkitSource: string): Provenance {
+  const agent = run.scenario ? 'script' : run.custom ? 'hand' : 'model'
+  if (run.kind !== 'toolkit') {
+    if (!run.receipt) return { agent, paypal: 'none', reference: null }
+    const live = run.receipt.provider === 'paypal'
+    return {
+      agent,
+      paypal: live ? 'sandbox' : 'simulated',
+      reference: live ? run.receipt.provider_payment_id : null,
+    }
+  }
+  const done = (run.results ?? []).filter((r) => r.outcome === 'executed')
+  if (done.length === 0) return { agent, paypal: 'none', reference: null }
+  const live = toolkitSource.startsWith('sandbox') && done.some((r) => ORDER_TOOLS.has(r.tool))
+  return { agent, paypal: live ? 'sandbox' : 'simulated', reference: null }
+}

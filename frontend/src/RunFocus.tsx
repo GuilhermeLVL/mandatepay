@@ -1,4 +1,15 @@
-import { ArrowRight, Check, FileSearch, LayoutGrid, TriangleAlert, X } from 'lucide-react'
+import {
+  ArrowRight,
+  Banknote,
+  Bot,
+  Check,
+  FileSearch,
+  Hand,
+  LayoutGrid,
+  List,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { Decide } from './Decide'
@@ -7,26 +18,32 @@ import {
   money,
   narrate,
   pipeline,
+  provenance,
   runTitle,
   toolkitPipeline,
   toolLabel,
   type Station,
 } from './lib'
+import type { Navigate } from './route'
 import { Pipeline, RunDetail } from './RunDetail'
 import type { AgentKind } from './TaskLauncher'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
-import { Button, Drawer } from './ui'
+import { Button, Drawer, Hint } from './ui'
 import { useTurn } from './useTurn'
 
 interface Props {
   run: Run | undefined
+  // Started just now: its path is played out. Anything else opens as it stands.
+  fresh: boolean
   events: AuditEvent[]
   mandates: Mandate[]
   catalog: Catalog | null
   toolkit: ToolkitInfo | null
+  // Other tasks waiting for a decision, the longest wait first.
+  waiting: string[]
   onStart: (kind: AgentKind, task: string, scenario: string | null) => void
-  onHome: () => void
+  onGo: Navigate
   // Which step of the guide is on screen, which can trail the run itself by a moment.
   onStep: (step: 1 | 2 | 3) => void
   onError: (message: string) => void
@@ -50,6 +67,18 @@ const HEADLINE = {
   failed: ['It did', 'not finish.'],
 } as const
 
+// Who wrote the request, and what of it reached PayPal.
+const WROTE = {
+  script: 'Request written by a script',
+  hand: 'Request built by hand',
+  model: 'Request written by a real model',
+} as const
+const REACHED = {
+  sandbox: 'Sent to the PayPal Sandbox',
+  simulated: 'Simulated PayPal data',
+  none: 'Nothing was sent to PayPal',
+} as const
+
 /** Where a run is in the guide: watching it, deciding on it, or looking at how it ended. */
 export function runStep(run: Run | undefined): 1 | 2 | 3 {
   if (!run || run.status === 'running' || run.status === 'resuming') return 1
@@ -59,12 +88,14 @@ export function runStep(run: Run | undefined): 1 | 2 | 3 {
 /** One task, one full screen at a time: watch it travel, decide if it stops, see how it ended. */
 export function RunFocus({
   run,
+  fresh,
   events,
   mandates,
   catalog,
   toolkit,
+  waiting,
   onStart,
-  onHome,
+  onGo,
   onStep,
   onError,
 }: Props) {
@@ -77,16 +108,17 @@ export function RunFocus({
 
   // How far the opening has played for this run: 0 and 1 are staged, 2 is the run as it is.
   const runId = run?.id
-  const [act, setAct] = useState(0)
+  const [act, setAct] = useState(fresh ? 0 : 2)
   // The parent remounts this component for each run, so the opening starts from the top.
   useEffect(() => {
+    if (!fresh) return
     const first = window.setTimeout(() => setAct(1), OPENING[0][3])
     const second = window.setTimeout(() => setAct(2), OPENING[0][3] + OPENING[1][3])
     return () => {
       window.clearTimeout(first)
       window.clearTimeout(second)
     }
-  }, [runId])
+  }, [runId, fresh])
 
   const real = runStep(run)
   const step = act < 2 ? 1 : real
@@ -115,6 +147,7 @@ export function RunFocus({
   }
 
   const story = narrate(run)
+  const origin = provenance(run, toolkit?.source ?? '')
   const reviewed = events.some((e) => e.type === 'tool_call_reviewed' && e.payload.approved)
   const actual = support ? toolkitPipeline(run, reviewed) : pipeline(run)
   const stations =
@@ -139,18 +172,27 @@ export function RunFocus({
     ...(catalog?.scenarios ?? []).map((s) => ({ ...s, kind: 'buyer' as AgentKind })),
     ...(toolkit?.scenarios ?? []).map((s) => ({ ...s, kind: 'merchant' as AgentKind })),
   ]
-  const next = all[all.findIndex((s) => s.id === run.scenario) + 1]
+  const next = run.scenario ? all[all.findIndex((s) => s.id === run.scenario) + 1] : undefined
+  // A ready-made task goes by its name, which reads better than the text handed to the agent.
+  const title = all.find((s) => s.id === run.scenario)?.label ?? runTitle(run)
 
   const sheet = open && (
     <Drawer label="Everything about this task" onClose={() => setOpen(false)}>
       {support ? (
-        <ToolkitRunDetail run={run} events={events} risk={toolkit?.risk ?? {}} onError={onError} />
+        <ToolkitRunDetail
+          run={run}
+          events={events}
+          risk={toolkit?.risk ?? {}}
+          decide={false}
+          onError={onError}
+        />
       ) : (
         <RunDetail
           run={run}
           events={events}
           mandate={mandates.find((m) => m.id === run.mandate_id)}
           merchants={catalog?.merchants ?? []}
+          decide={false}
           onError={onError}
         />
       )}
@@ -166,7 +208,7 @@ export function RunFocus({
       >
         <p className="eyebrow">{support ? 'Support agent' : 'Buying agent'}</p>
         <h1 className="display mt-4 max-w-[20ch] text-[clamp(2.2rem,5vw,3.75rem)]">
-          {runTitle(run)}
+          {title}
         </h1>
         <div className="mt-12 w-full max-w-2xl">
           <Pipeline stations={stations} />
@@ -174,6 +216,11 @@ export function RunFocus({
         <p className="mt-10 min-h-8 text-xl font-semibold" role="status">
           {act < 2 ? OPENING[act][2] : (live?.note ?? story.text)}
         </p>
+        {origin.agent === 'model' && (
+          <p className="mt-2 text-sm text-muted">
+            A real model is reading the request, so this can take a few seconds.
+          </p>
+        )}
       </section>
     )
   }
@@ -242,6 +289,19 @@ export function RunFocus({
         >
           <FileSearch className="size-4" aria-hidden /> See the full dossier
         </button>
+        <div className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-semibold text-muted">
+          <button onClick={() => onGo('home')} className="flex items-center gap-1.5 hover:text-ink">
+            <LayoutGrid className="size-4" aria-hidden /> Decide later
+          </button>
+          {waiting.length > 0 && (
+            <button
+              onClick={() => onGo('approvals')}
+              className="flex items-center gap-1.5 hover:text-ink"
+            >
+              <List className="size-4" aria-hidden /> See everything that is waiting
+            </button>
+          )}
+        </div>
         {sheet}
       </section>
     )
@@ -268,13 +328,48 @@ export function RunFocus({
         {!good && run.reason ? run.reason : story.text}
       </p>
       <p className="mt-2 max-w-[60ch] text-sm text-muted">
-        {runTitle(run).replace(/\.$/, '')}
+        {title.replace(/\.$/, '')}
         {amount != null && <> · {money(amount, currency)}</>}
       </p>
-      <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+      <ul className="mt-6 flex flex-wrap items-center justify-center gap-2 text-sm">
+        <li className="flex items-center gap-2 rounded-full bg-paper px-3.5 py-1.5">
+          <Bot className="size-4 text-muted" aria-hidden />
+          {WROTE[origin.agent]}
+          <Hint>
+            Whoever writes the request, the same rules judge it. A script only makes the example
+            end the same way every time.
+          </Hint>
+        </li>
+        <li
+          className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 ${origin.paypal === 'sandbox' ? 'bg-mint-soft text-mint' : 'bg-paper'}`}
+        >
+          <Banknote className="size-4" aria-hidden />
+          {REACHED[origin.paypal]}
+          {origin.reference && (
+            <span translate="no" className="font-mono text-xs">
+              {origin.reference}
+            </span>
+          )}
+          <Hint>
+            A sandbox call is a real request to PayPal's servers with test money. Simulated means
+            it never left this server.
+          </Hint>
+        </li>
+      </ul>
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Button className="px-6 py-3" onClick={() => setOpen(true)}>
           <FileSearch className="size-4" aria-hidden /> See what happened and the proof
         </Button>
+        {waiting.length > 0 && (
+          <Button
+            variant="approve"
+            className="px-6 py-3"
+            onClick={() => onGo('run', waiting[0])}
+          >
+            <Hand className="size-4" aria-hidden /> Next decision
+            <ArrowRight className="size-4" aria-hidden />
+          </Button>
+        )}
         {next && (
           <Button
             variant="primary"
@@ -287,7 +382,7 @@ export function RunFocus({
         )}
       </div>
       <button
-        onClick={onHome}
+        onClick={() => onGo('home')}
         className="mt-6 flex items-center gap-2 font-semibold text-brand-deep hover:text-brand"
       >
         <LayoutGrid className="size-4" aria-hidden /> Choose another

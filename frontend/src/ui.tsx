@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react'
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { money, type Tone } from './lib'
 
@@ -136,6 +137,57 @@ export function Drawer({
         <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-line" />
         {children}
       </aside>
+    </div>
+  )
+}
+
+/** A short explanation behind an information mark: shown on hover, focus or tap. */
+export function Hint({ children, below = false }: { children: ReactNode; below?: boolean }) {
+  return (
+    <span className="group relative inline-flex align-middle">
+      <button
+        type="button"
+        aria-label="What is this?"
+        className="grid size-5 place-items-center rounded-full text-muted hover:text-brand focus-visible:text-brand"
+      >
+        <Info className="size-4" aria-hidden />
+      </button>
+      <span
+        role="tooltip"
+        className={`pointer-events-none absolute left-1/2 z-20 w-60 -translate-x-1/2 rounded-xl bg-ink px-3 py-2 text-left text-xs leading-relaxed font-normal tracking-normal text-white normal-case opacity-0 shadow-lg transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 ${below ? 'top-full mt-2' : 'bottom-full mb-2'}`}
+      >
+        {children}
+      </span>
+    </span>
+  )
+}
+
+/** Two or three choices side by side, one of them on. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: T
+  options: { id: T; label: string; icon?: ReactNode }[]
+  onChange: (next: T) => void
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="inline-flex flex-wrap justify-center gap-1 rounded-3xl bg-line/45 p-1">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          role="tab"
+          aria-selected={value === o.id}
+          onClick={() => onChange(o.id)}
+          className="pressable flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-muted hover:text-ink aria-selected:bg-sheet aria-selected:text-brand-deep aria-selected:shadow-[0_2px_10px_-4px_rgb(0_48_135/0.35)]"
+        >
+          {o.icon}
+          {o.label}
+        </button>
+      ))}
     </div>
   )
 }

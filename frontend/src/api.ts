@@ -127,6 +127,11 @@ export const api = {
   setupCheck: (target: string) =>
     post<{ ok: boolean; detail: string }>('/setup/check', { target }),
   evidence: (runId: string) => request<Record<string, unknown>>(`/runs/${runId}/evidence`),
+  verifyEvidence: (packet: unknown) =>
+    post<{ valid: boolean; signed_by_this_server: boolean; problems: string[] }>(
+      '/evidence/verify',
+      packet,
+    ),
   selftest: (mode: 'worst_case' | 'model', policy: GuardPolicyData) =>
     post<SelfTestReport>('/toolkit/selftest', { mode, policy }),
   // The header marks the request as coming from the console: another site cannot add it.

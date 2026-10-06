@@ -6,7 +6,7 @@ import { MandatesView } from './MandatesView'
 import { RoutingEditor } from './RoutingEditor'
 import { SelfTest } from './SelfTest'
 import type { Catalog, Mandate, Run, ToolkitInfo } from './types'
-import { Button, Meter, Sheet } from './ui'
+import { Button, Meter, Segmented, Sheet } from './ui'
 
 interface Props {
   runs: Run[]
@@ -21,6 +21,8 @@ interface Props {
   onTasks: () => void
   onError: (message: string) => void
 }
+
+type Tab = 'support' | 'people' | 'buying' | 'restart'
 
 /** Everything an agent is allowed to do without asking, for both agents. */
 export function RulesView({
@@ -37,8 +39,10 @@ export function RulesView({
 }: Props) {
   const mandate = mandates.find((m) => !m.revoked)
   const used = mandate ? budgetUsage(runs, mandate.id) : null
+  // One subject on screen at a time.
+  const [tab, setTab] = useState<Tab>('support')
   return (
-    <div className="mx-auto max-w-5xl space-y-10 py-8">
+    <div className="mx-auto max-w-5xl space-y-8 py-8">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
         <p className="eyebrow">
@@ -57,7 +61,20 @@ export function RulesView({
         </Button>
       </section>
 
-      <section>
+      <Segmented
+        label="Rules"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { id: 'support', label: 'Support agent' },
+          { id: 'people', label: 'Who decides' },
+          { id: 'buying', label: 'Buying agent' },
+          ...(canRestart ? [{ id: 'restart' as const, label: 'Start over' }] : []),
+        ]}
+      />
+
+      {tab === 'support' && (
+      <section className="enter">
         <h2 className="text-xl font-bold text-ink">Support agent</h2>
         <p className="mt-1 mb-4 max-w-[70ch] text-sm text-muted">
           Applies to every PayPal Agent Toolkit call the agent makes on the shop's account.
@@ -68,8 +85,10 @@ export function RulesView({
           <Sheet className="p-5 text-sm text-muted">Loading the current rules.</Sheet>
         )}
       </section>
+      )}
 
-      <section>
+      {tab === 'people' && (
+      <section className="enter">
         <h2 className="text-xl font-bold text-ink">Who decides, and for which customers</h2>
         <p className="mt-1 mb-4 max-w-[70ch] text-sm text-muted">
           Send requests to the right people, ask for more than one approval, and make exceptions
@@ -77,8 +96,10 @@ export function RulesView({
         </p>
         <RoutingEditor onError={onError} />
       </section>
+      )}
 
-      <section>
+      {tab === 'buying' && (
+      <section className="enter">
         <h2 className="text-xl font-bold text-ink">Buying agent</h2>
         <p className="mt-1 mb-4 max-w-[70ch] text-sm text-muted">
           A mandate is a signed budget. The agent can only pay inside one.
@@ -101,8 +122,9 @@ export function RulesView({
         )}
         <MandatesView mandates={mandates} catalog={catalog} onChange={onChange} onError={onError} />
       </section>
+      )}
 
-      {canRestart && <Restart onRestart={onRestart} />}
+      {tab === 'restart' && canRestart && <Restart onRestart={onRestart} />}
     </div>
   )
 }

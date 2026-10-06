@@ -26,10 +26,12 @@ interface Props {
   events: AuditEvent[]
   mandate?: Mandate
   merchants: Merchant[]
+  // False where the decision is taken on the screen behind, so it is not offered twice.
+  decide?: boolean
   onError: (message: string) => void
 }
 
-export function RunDetail({ run, events, mandate, merchants, onError }: Props) {
+export function RunDetail({ run, events, mandate, merchants, decide = true, onError }: Props) {
   const failed = run.decision?.rules.filter((r) => r.outcome !== 'ALLOW') ?? []
   const passed = run.decision?.rules.filter((r) => r.outcome === 'ALLOW') ?? []
   const registeredPayee = merchants.find((m) => m.id === run.intent?.merchant_id)?.payee
@@ -55,7 +57,7 @@ export function RunDetail({ run, events, mandate, merchants, onError }: Props) {
       </Sheet>
 
       {run.status === 'awaiting_approval' && run.intent && run.decision && (
-        <ApprovalSlip run={run} rows={rows} onError={onError} />
+        <ApprovalSlip run={run} rows={rows} decide={decide} onError={onError} />
       )}
 
       {run.status === 'denied' && run.intent && <BlockedCard run={run} rows={rows} />}
@@ -238,10 +240,12 @@ function AgentWords({ text }: { text: string }) {
 function ApprovalSlip({
   run,
   rows,
+  decide,
   onError,
 }: {
   run: Run
   rows: DiffRow[]
+  decide: boolean
   onError: (message: string) => void
 }) {
   const intent = run.intent!
@@ -269,14 +273,16 @@ function ApprovalSlip({
             {intent.description}, to {intent.payee ?? intent.merchant_id}
           </p>
         </div>
-        <Decide
-          key={approved.length}
-          runId={run.id}
-          approveLabel="Approve payment"
-          rejectLabel="Reject payment"
-          approvers={approvers}
-          onError={onError}
-        />
+        {decide && (
+          <Decide
+            key={approved.length}
+            runId={run.id}
+            approveLabel="Approve payment"
+            rejectLabel="Reject payment"
+            approvers={approvers}
+            onError={onError}
+          />
+        )}
       </div>
       <div className="space-y-4 px-5 py-4 text-sm">
         {run.routing?.rule && (
