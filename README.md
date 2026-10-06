@@ -204,6 +204,10 @@ docker compose up --build      # http://localhost:8080
 Two containers: the backend and nginx serving the console and proxying `/api`. Data is kept in
 a volume. This setup was written but not run here; treat it as a starting point.
 
+The console is published on `127.0.0.1` only. Without `APPROVERS`, anyone who reaches it can
+approve payments and change rules; set `APPROVERS` and `DEMO_RESET=false` before changing the
+address in `docker-compose.yml` to open it to a network.
+
 ### PayPal Sandbox
 
 Copy `.env.example` to `backend/.env` and set `PAYMENT_GATEWAY=paypal`, the client id and secret
