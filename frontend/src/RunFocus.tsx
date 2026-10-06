@@ -1,12 +1,10 @@
 import { ArrowLeft, ArrowRight, CircleCheck, Hand, LoaderCircle, OctagonX } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { api } from './api'
 import { EXPECT, EXPECT_LABEL, narrate, type Tone } from './lib'
 import { RunDetail } from './RunDetail'
 import { Stepper } from './Stepper'
 import type { AgentKind } from './TaskLauncher'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
-import type { AuditEvent, Catalog, Insights, Mandate, Run, ToolkitInfo } from './types'
+import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
 import { Button, Pill, Sheet } from './ui'
 
 interface Props {
@@ -40,21 +38,6 @@ export function RunFocus({
   onRules,
   onError,
 }: Props) {
-  const [insights, setInsights] = useState<Insights | null>(null)
-  const waiting = run?.status === 'awaiting_approval'
-
-  useEffect(() => {
-    if (!waiting) return
-    let current = true
-    api.insights().then(
-      (next) => current && setInsights(next),
-      () => {},
-    )
-    return () => {
-      current = false
-    }
-  }, [waiting])
-
   if (!run) {
     return (
       <div className="mx-auto max-w-4xl space-y-6 py-8">
@@ -101,7 +84,6 @@ export function RunFocus({
           run={run}
           events={events}
           risk={toolkit?.risk ?? {}}
-          standsOut={insights?.pending[run.id]?.notes}
           onError={onError}
         />
       ) : (

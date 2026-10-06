@@ -98,7 +98,7 @@ And the rules can be tested against hostile messages before any agent is switche
   person. That is by construction, which is the point.
 - Real Sandbox: a USD payout paid and followed to SUCCESS, and an order created through the
   official toolkit with the guard in front.
-- 149 backend tests, including restart during a pending approval, concurrent calls, and
+- 157 backend tests, including restart during a pending approval, concurrent calls, and
   tampering with a mandate or the audit log.
 - The whole demo runs with no API key and no account.
 

@@ -231,7 +231,6 @@ export function RunsView({
             run={selected}
             events={events.filter((e) => e.run_id === selected.id)}
             risk={toolkit?.risk ?? {}}
-            standsOut={insights?.pending[selected.id]?.notes}
             onError={onError}
           />
         ) : selected ? (

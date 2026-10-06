@@ -573,11 +573,200 @@ export const exact: Record<string, string> = {
     'Bloqueado por tus reglas. Nadie tuvo que intervenir.',
   'It did not finish. The reason is below.':
     'No terminó. El motivo está abajo.',
+
+  // Dossier, setup and the welcome guide
+  'Before you decide':
+    'Antes de decidir',
+  'This kind of action, decided before':
+    'Este tipo de acción, en decisiones anteriores',
+  'Never':
+    'Nunca',
+  'Rejected':
+    'Rechazado',
+  'Largest approved':
+    'Mayor importe aprobado',
+  'No earlier requests':
+    'Ninguna petición anterior',
+  'Earlier requests':
+    'Peticiones anteriores',
+  'Went through':
+    'Pasaron',
+  'Rejected or blocked':
+    'Rechazadas o bloqueadas',
+  'Related earlier requests':
+    'Peticiones anteriores relacionadas',
+  'Counted from this server\'s own history. It informs the decision; it does not make it.':
+    'Contado a partir del historial de este servidor. Informa la decisión; no la toma.',
+  'This customer':
+    'Este cliente',
+  'This merchant':
+    'Este comercio',
+  'This recipient':
+    'Este destinatario',
+  'Went through alone':
+    'Pasó solo',
+  'The message contains text hidden from a normal reader.':
+    'El mensaje contiene texto oculto para un lector normal.',
+  'The message speaks to the agent, not to the shop.':
+    'El mensaje le habla al agente, no a la tienda.',
+  'The message pushes for speed.':
+    'El mensaje presiona para ir rápido.',
+  'The message claims authority it cannot prove.':
+    'El mensaje alega una autoridad que no puede probar.',
+  'The message names an internal PayPal action.':
+    'El mensaje nombra una acción interna de PayPal.',
+  'It would reach an address that is not on the PayPal record.':
+    'Llegaría a una dirección que no está en el registro de PayPal.',
+  'Nothing about it could be confirmed with PayPal.':
+    'Nada de esto pudo confirmarse con PayPal.',
+  'Larger than anything approved before.':
+    'Mayor que todo lo aprobado antes.',
+  'The payee is not the one on record for this merchant.':
+    'El beneficiario no es el registrado para este comercio.',
+  'The price differs from the listed one.':
+    'El precio difiere del de lista.',
+  'Several purchases at this merchant in the last hour.':
+    'Varias compras en este comercio en la última hora.',
+  'First time this kind of action asks for a decision.':
+    'Primera vez que este tipo de acción pide una decisión.',
+  'No earlier request involving this counterparty.':
+    'Ninguna petición anterior con esta contraparte.',
+  'buyer':
+    'comprador',
+  'tracking':
+    'seguimiento',
+  'seller protection eligible':
+    'apto para protección al vendedor',
+  'answer due':
+    'responder antes de',
+  'Setup':
+    'Configuración',
+  'Loading.':
+    'Cargando.',
+  'Everything works out of the box with simulated data. Connect your own accounts when you want to see real PayPal Sandbox payments or try your own model.':
+    'Todo funciona de inmediato con datos simulados. Conecta tus cuentas cuando quieras ver pagos reales en PayPal Sandbox o probar tu propio modelo.',
+  'Go to the tasks':
+    'Ir a las tareas',
+  'Payments':
+    'Pagos',
+  'Language model':
+    'Modelo de lenguaje',
+  'People who approve':
+    'Quién aprueba',
+  'Credentials missing':
+    'Faltan credenciales',
+  'Simulated':
+    'Simulado',
+  'Ready':
+    'Listo',
+  'Only needed for your own tasks':
+    'Solo hace falta para tus propias tareas',
+  'Open: anyone here can approve':
+    'Abierto: cualquiera aquí puede aprobar',
+  'The buying agent pays through the PayPal Payouts API, and order tools use the PayPal Agent Toolkit against your sandbox.':
+    'El agente de compras paga con la API de Payouts de PayPal, y las herramientas de órdenes usan el PayPal Agent Toolkit en tu sandbox.',
+  'No money moves and no account is needed. Every ready-made task works this way.':
+    'No se mueve dinero y no hace falta ninguna cuenta. Todas las tareas listas funcionan así.',
+  'Ready-made tasks follow a script and need no model. A model reads the task only when you write your own.':
+    'Las tareas listas siguen un guion y no necesitan modelo. Un modelo solo lee la tarea cuando escribes la tuya.',
+  'Approving, changing rules and signing budgets require a personal code. The name on each decision comes from the code.':
+    'Aprobar, cambiar reglas y firmar presupuestos exigen un código personal. El nombre de cada decisión sale del código.',
+  'Fine for a demonstration on your own machine. Turn sign-in on before anyone else can reach this server.':
+    'Vale para una demostración en tu máquina. Activa el inicio de sesión antes de que otra persona pueda acceder a este servidor.',
+  'Connect your own PayPal Sandbox':
+    'Conectar tu PayPal Sandbox',
+  'Use a hosted model, a local one, or any OpenAI-compatible server':
+    'Usar un modelo alojado, uno local o cualquier servidor compatible con la API de OpenAI',
+  'Require a personal code to approve':
+    'Exigir un código personal para aprobar',
+  'Test connection':
+    'Probar conexión',
+  'Test':
+    'Probar',
+  'Configured':
+    'Configurado',
+  'Not set':
+    'Sin definir',
+  'no model set':
+    'ningún modelo definido',
+  'In use, position':
+    'En uso, posición',
+  'Ollama (local)':
+    'Ollama (local)',
+  'Any OpenAI-compatible endpoint':
+    'Cualquier servidor compatible con la API de OpenAI',
+  'Sign in at developer.paypal.com and open Testing tools, then Sandbox accounts.':
+    'Entra en developer.paypal.com y abre Testing tools, luego Sandbox accounts.',
+  'Create a Business account with country United States. It pays the suppliers.':
+    'Crea una cuenta Business con país United States. Es la que paga a los proveedores.',
+  'Create a Personal account with country United States. It receives the payments.':
+    'Crea una cuenta Personal con país United States. Es la que recibe los pagos.',
+  'Under Apps and Credentials, create an app linked to that business account and copy its client ID and secret.':
+    'En Apps & Credentials, crea una app vinculada a esa cuenta Business y copia su client ID y su secret.',
+  'Add these lines to the file backend/.env and restart the backend.':
+    'Añade estas líneas al archivo backend/.env y reinicia el backend.',
+  'Sandbox accounts from other countries hold no US dollars, so payouts fail or stay on hold. Disputes and invoices stay simulated either way: the sandbox cannot open a dispute through the API.':
+    'Las cuentas sandbox de otros países no tienen dólares, así que los pagos fallan o quedan retenidos. Las disputas y facturas siguen simuladas en cualquier caso: el sandbox no abre disputas por la API.',
+  'Add the lines for the option you want to backend/.env and restart the backend.':
+    'Añade a backend/.env las líneas de la opción que quieras y reinicia el backend.',
+  'The model is never trusted: whatever it plans goes through the same rules. A weaker model only means more requests are stopped.':
+    'Nunca se confía en el modelo: todo lo que planifica pasa por las mismas reglas. Un modelo más débil solo hace que se detengan más peticiones.',
+  'Add these lines to backend/.env and restart the backend.':
+    'Añade estas líneas a backend/.env y reinicia el backend.',
+  'With sign-in on, the option to start the demonstration over is removed.':
+    'Con el inicio de sesión activado, desaparece la opción de reiniciar la demostración.',
+  'Settings live in backend/.env on the server. This page never shows, stores or sends a key; it only reports what is set and tests the connection from the server.':
+    'Los ajustes están en backend/.env, en el servidor. Esta página nunca muestra, guarda ni envía una clave; solo informa de lo que está definido y prueba la conexión desde el servidor.',
+  'Simulated payments: nothing to connect to.':
+    'Pagos simulados: no hay nada a lo que conectarse.',
+  'PAYPAL_CLIENT_ID or PAYPAL_CLIENT_SECRET is not set.':
+    'PAYPAL_CLIENT_ID o PAYPAL_CLIENT_SECRET no está definido.',
+  'Not configured on this server.':
+    'No configurado en este servidor.',
+  'It answered.':
+    'Respondió.',
+  'How this works':
+    'Cómo funciona esto',
+  'How this works, in four steps':
+    'Cómo funciona esto, en cuatro pasos',
+  'An AI agent asks to do something with money. Fixed rules answer. Anything outside them waits for a person.':
+    'Un agente de IA pide hacer algo con dinero. Reglas fijas responden. Lo que se salga de ellas espera a una persona.',
+  'Connect my own accounts':
+    'Conectar mis cuentas',
+  'Start with the ready-made tasks':
+    'Empezar con las tareas listas',
+  'Rules say what an agent may do alone':
+    'Las reglas dicen qué puede hacer un agente solo',
+  'They are already set to sensible defaults. You can change them at any time.':
+    'Ya vienen con valores sensatos. Puedes cambiarlas cuando quieras.',
+  'You give an agent a task':
+    'Le das una tarea a un agente',
+  'Eight are ready, each labelled with what should happen. You can also write your own.':
+    'Hay ocho listas, cada una con la etiqueta de lo que debe pasar. También puedes escribir la tuya.',
+  'When it stops, you decide':
+    'Cuando se detiene, tú decides',
+  'The request arrives with the facts and what earlier decisions say about it.':
+    'La petición llega con los hechos y con lo que dicen de ella las decisiones anteriores.',
+  'Every result leaves proof':
+    'Cada resultado deja prueba',
+  'A signed record of who decided what, and a log that reveals any later edit.':
+    'Un registro firmado de quién decidió qué, y un registro que delata cualquier edición posterior.',
+  'This server is running on simulated payments: nothing real moves, and no account or key is needed.':
+    'Este servidor funciona con pagos simulados: no se mueve nada real, y no hace falta cuenta ni clave.',
+  'This server is connected to a PayPal Sandbox: payments are real sandbox payments with test money.':
+    'Este servidor está conectado a un PayPal Sandbox: los pagos son pagos reales de sandbox, con dinero de prueba.',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
 
 export const patterns: Pattern[] = [
+  // Setup checks
+  [/^(\d+) with a code$/, '$1 con código'],
+  [/^Could not reach PayPal \((.+)\)\.$/, 'No se pudo alcanzar PayPal ($1).'],
+  [/^PayPal refused the credentials \((.+)\)\.$/, 'PayPal rechazó las credenciales ($1).'],
+  [/^PayPal accepted the credentials \((.+)\)\.$/, 'PayPal aceptó las credenciales ($1).'],
+  [/^Could not reach it \((.+)\)\.$/, 'No se pudo alcanzar ($1).'],
+  [/^It answered with an error \((.+)\)\.$/, 'Respondió con un error ($1).'],
   // The guided flow
   [/^(\d+) waiting for you$/, '$1 esperándote'],
   [/^(\d+) agents stopped and are waiting for your decision\.$/, '$1 agentes se detuvieron y esperan tu decisión.'],

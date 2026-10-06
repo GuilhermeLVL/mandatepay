@@ -1,6 +1,7 @@
 import { Banknote, Bot, Check, CircleDot, Hand, Minus, ShieldCheck, UserRound, X } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { api } from './api'
+import { Dossier } from './Dossier'
 import { ProofButton } from './ProofButton'
 import {
   clock,
@@ -290,7 +291,8 @@ function ApprovalSlip({
           </Button>
         </div>
       </div>
-      <div className="px-5 py-4">
+      <div className="space-y-4 px-5 py-4 text-sm">
+        <Dossier runId={run.id} currency={intent.currency} />
         <DiffTable rows={rows} fresh={fresh} />
         <AgentWords text={intent.justification} />
       </div>

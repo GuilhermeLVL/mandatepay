@@ -4,11 +4,11 @@ import {
   CircleDashed,
   Hand,
   ShieldQuestion,
-  TriangleAlert,
   X,
 } from 'lucide-react'
 import { useState } from 'react'
 import { api } from './api'
+import { Dossier } from './Dossier'
 import {
   clock,
   describeEvent,
@@ -29,8 +29,6 @@ interface Props {
   run: Run
   events: AuditEvent[]
   risk: Record<string, string>
-  // Reasons to look harder at the pending action, from past decisions.
-  standsOut?: string[]
   onError: (message: string) => void
 }
 
@@ -51,7 +49,7 @@ const ORIGIN: Record<string, { label: string; tone: Tone }> = {
 }
 
 /** A merchant-side agent run: the PayPal tool calls it asked for and what happened to each. */
-export function ToolkitRunDetail({ run, events, risk, standsOut = [], onError }: Props) {
+export function ToolkitRunDetail({ run, events, risk, onError }: Props) {
   const calls = run.calls ?? []
   const results = run.results ?? []
   const waiting = run.status === 'awaiting_approval' ? run.current : null
@@ -81,7 +79,6 @@ export function ToolkitRunDetail({ run, events, risk, standsOut = [], onError }:
           run={run}
           call={waiting}
           why={calls[run.index ?? 0]?.why}
-          standsOut={standsOut}
           onError={onError}
         />
       )}
@@ -171,13 +168,11 @@ function ActionApproval({
   run,
   call,
   why,
-  standsOut,
   onError,
 }: {
   run: Run
   call: ToolCall
   why?: string
-  standsOut: string[]
   onError: (message: string) => void
 }) {
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null)
@@ -231,18 +226,7 @@ function ActionApproval({
       </div>
 
       <div className="space-y-4 px-5 py-4 text-sm">
-        {standsOut.length > 0 && (
-          <div className="rounded-xl border border-gold-deep/50 bg-hold-soft px-4 py-3">
-            <p className="flex items-center gap-1.5 font-semibold text-hold">
-              <TriangleAlert className="size-4" aria-hidden /> Look at this one
-            </p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5">
-              {standsOut.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <Dossier runId={run.id} currency={facts.currency ?? 'USD'} />
         <div>
           <p className="font-semibold">Why it needs you</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">

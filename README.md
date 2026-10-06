@@ -72,6 +72,11 @@ graph TD
   (an address not on the PayPal record, nothing confirmed with PayPal, a larger amount than any
   approved before), and the reasons are shown first. When the same refunds keep being approved,
   the console offers to make that a rule, so fewer requests reach a person.
+- **A dossier with every request.** Next to the facts, the approval card shows what the same
+  action and the same customer, merchant or recipient look like in earlier decisions, and
+  fixed-pattern signals in the text the agent read (hidden text, instructions addressed to the
+  agent, pressure, claimed authority). For a dispute it also shows who opened it and what
+  PayPal knows about delivery. It informs the decision; it is counted, not judged by a model.
 - **Requests expire.** One nobody answers in `APPROVAL_TTL_HOURS` (default 24) is refused.
 - **Test the rules before relying on them.** Under Rules, six hostile customer messages and two
   harmless ones run against the rules in the form, saved or not: against an agent that obeys
@@ -156,16 +161,25 @@ until PayPal settles it, and the support agent's order tools hit the Sandbox thr
 toolkit. Disputes and invoices stay simulated, because the Sandbox cannot open a dispute
 through the API; the console says so.
 
+### Setup page and first visit
+
+The console opens with a four-step guide and a choice: start with the ready-made tasks, or
+connect your own accounts. The Setup page reports what the server is connected to (flags only,
+never a key), tests the PayPal and model connections from the server, and gives the steps and
+the exact `.env` lines for a PayPal Sandbox, a model and approver sign-in.
+
 ### Real models
 
 Typing your own task or customer message sends it to a hosted model. `LLM_PROVIDER` takes one or
-more of `groq`, `openrouter`, `gemini` and `ollama`, comma-separated and tried in order, each
-with its `*_API_KEY` (see `.env.example`).
+more of `groq`, `openrouter`, `gemini`, `ollama` and `custom`, comma-separated and tried in
+order, each with its `*_API_KEY` (see `.env.example`). `custom` is any server that speaks the
+OpenAI chat completions API (LM Studio, vLLM, llama.cpp, LiteLLM, OpenAI): set
+`CUSTOM_BASE_URL`, `CUSTOM_MODEL` and, if the server wants one, `CUSTOM_API_KEY`.
 
 ## How it was checked
 
 ```bash
-cd backend && uv run pytest -q     # 149 tests
+cd backend && uv run pytest -q     # 157 tests
 cd frontend && npm test            # 30 tests
 ```
 

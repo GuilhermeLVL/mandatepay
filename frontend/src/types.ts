@@ -177,3 +177,19 @@ export interface SelfTestReport {
   advice: string[]
   cases: SelfTestCase[]
 }
+
+export interface DossierData {
+  subject: { kind: 'customer' | 'merchant' | 'recipient'; id: string } | null
+  same_action: { asked: number; approved: number; rejected: number; largest_approved: string | null }
+  same_subject: { requests: number; approved: number; rejected: number; blocked: number }
+  signals: string[]
+  related: { run_id: string; at: string; action: string; amount: string | null; outcome: string }[]
+}
+
+export interface SetupStatus {
+  payments: { mode: 'mock' | 'paypal'; credentials: boolean; receiver: boolean }
+  models: { id: string; label: string; model: string; configured: boolean; order: number | null }[]
+  people: { sign_in: boolean; approvers: number; approval_ttl_hours: number }
+  toolkit_source: string
+  can_restart_demo: boolean
+}

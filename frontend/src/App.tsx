@@ -1,4 +1,4 @@
-import { ArrowLeft, Hand } from 'lucide-react'
+import { ArrowLeft, CircleHelp, Hand } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Me } from './api'
 import { AuditView } from './AuditView'
@@ -9,8 +9,10 @@ import { LangSwitch } from './LangSwitch'
 import { RulesView } from './RulesView'
 import { RunFocus } from './RunFocus'
 import { RunsView } from './RunsView'
+import { SetupView } from './SetupView'
 import { SignIn } from './SignIn'
 import type { AgentKind } from './TaskLauncher'
+import { firstVisit, Welcome } from './Welcome'
 import type { AuditEvent, Catalog, ChainStatus, Mandate, Run, ToolkitInfo } from './types'
 
 // The three places in the top bar. A running task, the approval queue and the audit log are
@@ -19,6 +21,7 @@ const TABS = [
   ['home', 'Start'],
   ['history', 'History'],
   ['rules', 'Rules'],
+  ['setup', 'Setup'],
 ] as const
 type View = (typeof TABS)[number][0] | 'run' | 'approvals' | 'audit'
 
@@ -29,6 +32,7 @@ const TAB_OF: Record<View, (typeof TABS)[number][0] | null> = {
   history: 'history',
   audit: 'history',
   rules: 'rules',
+  setup: 'setup',
 }
 
 export default function App() {
@@ -47,6 +51,8 @@ export default function App() {
   const [gateway, setGateway] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [me, setMe] = useState<Me | null>(null)
+  // The four-step guide: once on a first visit, and again from the help button.
+  const [welcome, setWelcome] = useState(firstVisit)
   // Read here so the whole console re-renders when the language changes.
   useLang()
 
@@ -176,6 +182,14 @@ export default function App() {
                 {waiting === 1 ? '1 waiting for you' : `${waiting} waiting for you`}
               </button>
             )}
+            <button
+              onClick={() => setWelcome(true)}
+              aria-label="How this works"
+              title="How this works"
+              className="pressable grid size-8 place-items-center rounded-full border border-line text-brand-deep hover:bg-brand-soft"
+            >
+              <CircleHelp className="size-4" aria-hidden />
+            </button>
             <LangSwitch />
             {gateway && (
               <span className="rounded-full bg-paper px-3 py-1 text-xs font-semibold text-muted">
@@ -247,6 +261,7 @@ export default function App() {
                   onError={setError}
                 />
               )}
+              {view === 'setup' && <SetupView onTasks={() => show('home')} onError={setError} />}
               {view === 'audit' && (
                 <div className="space-y-4 py-8">
                   <button
@@ -262,6 +277,20 @@ export default function App() {
           )}
         </div>
       </main>
+
+      {welcome && gateway && (
+        <Welcome
+          simulated={gateway !== 'paypal'}
+          onExplore={() => {
+            setWelcome(false)
+            show('home')
+          }}
+          onSetup={() => {
+            setWelcome(false)
+            show('setup')
+          }}
+        />
+      )}
     </div>
   )
 }

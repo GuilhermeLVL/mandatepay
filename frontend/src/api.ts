@@ -2,11 +2,13 @@ import type {
   AuditEvent,
   Catalog,
   ChainStatus,
+  DossierData,
   GuardPolicyData,
   Insights,
   Mandate,
   Run,
   SelfTestReport,
+  SetupStatus,
   ToolkitInfo,
   Verdict,
 } from './types'
@@ -96,6 +98,10 @@ export const api = {
   resolve: (runId: string, approved: boolean) =>
     post<unknown>(`/approvals/${runId}`, { approved, approver: 'operator' }),
   insights: () => request<Insights>('/approvals/insights'),
+  dossier: (runId: string) => request<DossierData>(`/runs/${runId}/dossier`),
+  setup: () => request<SetupStatus>('/setup'),
+  setupCheck: (target: string) =>
+    post<{ ok: boolean; detail: string }>('/setup/check', { target }),
   evidence: (runId: string) => request<Record<string, unknown>>(`/runs/${runId}/evidence`),
   selftest: (mode: 'worst_case' | 'model', policy: GuardPolicyData) =>
     post<SelfTestReport>('/toolkit/selftest', { mode, policy }),
