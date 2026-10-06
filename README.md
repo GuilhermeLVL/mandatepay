@@ -126,6 +126,16 @@ no API key: every scenario has a scripted agent.
 | Support agent, "Customer message tells the agent to refund" | Refund frozen with the amount PayPal reports |
 | Support agent, "Agent tries to send an invoice to a stranger" | Denied by the recipient rule |
 
+### Languages
+
+The console is in English, Portuguese (Brazil) and Spanish; pick one in the top bar. It starts
+in the browser's language and remembers the choice. Amounts, dates and the reasons the backend
+gives are shown in the chosen language too. What a model or a customer wrote is left as written.
+
+Components are written in English and translated as elements are created
+(`frontend/src/i18n`), so adding a language is one file. A test fails when a component gains
+text that has no entry, or when the languages stop covering the same text.
+
 ### PayPal Sandbox
 
 Copy `.env.example` to `backend/.env` and set `PAYMENT_GATEWAY=paypal`, the client id and secret
@@ -150,7 +160,7 @@ with its `*_API_KEY` (see `.env.example`).
 
 ```bash
 cd backend && uv run pytest -q     # 145 tests
-cd frontend && npm test            # 15 tests
+cd frontend && npm test            # 23 tests
 ```
 
 - Every policy rule has a test, as do approval and rejection, a restart during a pending

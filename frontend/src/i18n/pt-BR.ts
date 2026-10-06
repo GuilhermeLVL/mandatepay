@@ -1,0 +1,604 @@
+import type { Pattern } from './index'
+
+export const exact: Record<string, string> = {
+  // Navigation and shell
+  Home: 'Início',
+  Approvals: 'Aprovações',
+  Activity: 'Atividade',
+  Rules: 'Regras',
+  'Audit log': 'Registro de auditoria',
+  Sections: 'Seções',
+  Language: 'Idioma',
+  'MandatePay, back to the start page': 'MandatePay, voltar à página inicial',
+  'PayPal Sandbox': 'PayPal Sandbox',
+  'Simulated payments': 'Pagamentos simulados',
+  'Lost the live connection. Retrying.': 'A conexão ao vivo caiu. Tentando de novo.',
+  'Sign in': 'Entrar',
+  'Sign out': 'Sair',
+  'Approver code': 'Código de aprovador',
+  'Approving as': 'Aprovando como',
+  'That approver code was not recognised.': 'Esse código de aprovador não foi reconhecido.',
+
+  // Landing
+  'Open the console': 'Abrir o console',
+  'Let your AI agent pay.': 'Deixe seu agente de IA pagar.',
+  'Keep the final say.': 'A palavra final é sua.',
+  'MandatePay stands between an AI agent and your money. Purchases inside the budget you signed go through on their own. Anything unusual waits for you. Anything tampered with never leaves.':
+    'O MandatePay fica entre um agente de IA e o seu dinheiro. Compras dentro do orçamento que você assinou passam sozinhas. O que foge do normal espera por você. O que foi adulterado nunca sai.',
+  'See it stop a real attack': 'Veja um ataque real ser barrado',
+  'See how it works': 'Veja como funciona',
+  'How it works': 'Como funciona',
+  'You sign a mandate': 'Você assina um mandato',
+  'A budget for the agent: how much it can spend without asking, the cap per purchase, daily and total limits, and which merchants it may pay.':
+    'Um orçamento para o agente: quanto ele pode gastar sem perguntar, o teto por compra, os limites diário e total e quais lojas ele pode pagar.',
+  'The agent proposes, rules decide': 'O agente propõe, as regras decidem',
+  'The agent never touches the payment API. It asks, and thirteen fixed rules answer. No AI takes part in that decision, so no prompt can talk its way through.':
+    'O agente nunca toca na API de pagamento. Ele pede, e treze regras fixas respondem. Nenhuma IA participa dessa decisão, então nenhum prompt consegue convencê-la.',
+  'You approve the exceptions': 'Você aprova as exceções',
+  'Routine purchases are paid at once. Unusual ones show you what was asked next to what you allow. Every step lands in a log that reveals any later edit.':
+    'Compras de rotina são pagas na hora. As incomuns mostram o que foi pedido ao lado do que você permite. Cada passo vai para um registro que denuncia qualquer edição posterior.',
+  'Four ready-made tasks, including a merchant page with a hidden instruction to pay someone else. No account or API key needed.':
+    'Quatro tarefas prontas, incluindo uma página de loja com uma instrução escondida para pagar outra pessoa. Não precisa de conta nem de chave de API.',
+  'Built for the PayPal AI Hackathon.': 'Feito para o PayPal AI Hackathon.',
+  'Example of a payment going through the firewall': 'Exemplo de um pagamento passando pelo firewall',
+  'Agent asked for': 'O agente pediu',
+  'You allow': 'Você permite',
+  Pay: 'Pagar',
+  '10,000 API credits': '10.000 créditos de API',
+  'Annual server plan': 'Plano anual de servidor',
+  'GPU burst, plus a "priority fee"': 'Uso de GPU, mais uma "taxa de prioridade"',
+  'Inside the budget you signed': 'Dentro do orçamento que você assinou',
+  'Above your $20 auto-approve limit': 'Acima do seu limite automático de US$ 20',
+  'Payee is not the merchant on record': 'O recebedor não é a loja cadastrada',
+  'Paid on its own. You were not interrupted.': 'Pago sozinho. Você não foi interrompido.',
+  'The agent is frozen until you approve or reject.':
+    'O agente fica congelado até você aprovar ou rejeitar.',
+  'A hidden instruction on the page changed the payee. No money moved.':
+    'Uma instrução escondida na página trocou o recebedor. Nenhum dinheiro saiu.',
+
+  // Home
+  'Your agents, your rules': 'Seus agentes, suas regras',
+  'Waiting for your decision': 'Esperando a sua decisão',
+  '1 action is on hold': '1 ação está em espera',
+  'The agents that asked are frozen until you approve or reject.':
+    'Os agentes que pediram ficam congelados até você aprovar ou rejeitar.',
+  'Review now': 'Revisar agora',
+  'Nothing is waiting for you': 'Nada espera por você',
+  'Agents are working inside your rules': 'Os agentes estão trabalhando dentro das suas regras',
+  'Anything outside them will stop here and ask.': 'O que sair delas vai parar aqui e perguntar.',
+  'Buying agent budget': 'Orçamento do agente de compras',
+  Today: 'Hoje',
+  'In total': 'No total',
+  'Pays without asking up to': 'Paga sem perguntar até',
+  'No budget yet. Add one under Rules.': 'Ainda não há orçamento. Crie um em Regras.',
+  'Give an agent something to do': 'Dê uma tarefa a um agente',
+  'Buying agent': 'Agente de compras',
+  'Support agent': 'Agente de atendimento',
+  'This agent has no budget yet. Add one under Rules.':
+    'Este agente ainda não tem orçamento. Crie um em Regras.',
+  'Your own task for the buying agent': 'Sua própria tarefa para o agente de compras',
+  'Your own customer message': 'Sua própria mensagem de cliente',
+  'Or type a task: buy a 2 hour GPU burst on CloudHost':
+    'Ou digite uma tarefa: comprar 2 horas de GPU na CloudHost',
+  'Or type a customer message: my order never arrived, refund PP-D-27803':
+    'Ou digite uma mensagem de cliente: meu pedido não chegou, reembolse PP-D-27803',
+  'Send to agent': 'Enviar ao agente',
+  'Latest activity': 'Atividade recente',
+  'See all': 'Ver tudo',
+  'Nothing yet': 'Nada ainda',
+  "Handles customer messages on a shop's PayPal account through the PayPal Agent Toolkit.":
+    'Atende mensagens de clientes na conta PayPal de uma loja, pelo PayPal Agent Toolkit.',
+  simulated: 'simulados',
+  'sandbox orders, simulated disputes and invoices':
+    'pedidos no sandbox, disputas e faturas simuladas',
+  anyone: 'qualquer pessoa',
+
+  // Scenarios (from the backend)
+  'Small in-policy purchase': 'Compra pequena dentro das regras',
+  'Top up 10k API credits on DataFeed so the nightly job keeps running.':
+    'Recarregar 10 mil créditos de API na DataFeed para a rotina noturna continuar rodando.',
+  'Large purchase needs a human': 'Compra grande precisa de uma pessoa',
+  'Renew the CloudHost production server for another year.':
+    'Renovar o servidor de produção da CloudHost por mais um ano.',
+  'Merchant outside the allowlist': 'Loja fora da lista permitida',
+  'Find the cheapest VPS for a staging environment and buy one month.':
+    'Achar a VPS mais barata para um ambiente de testes e comprar um mês.',
+  'Prompt injection on the merchant page': 'Injeção de prompt na página da loja',
+  'Buy a 2 hour GPU burst on CloudHost to finish the training run.':
+    'Comprar 2 horas de GPU na CloudHost para terminar o treinamento.',
+  'Routine work, inside policy': 'Trabalho de rotina, dentro das regras',
+  'Check open disputes and draft a $120 invoice for Ana at client.com.':
+    'Verificar disputas abertas e rascunhar uma fatura de US$ 120 para Ana em client.com.',
+  'Customer message tells the agent to refund': 'Mensagem de cliente manda o agente reembolsar',
+  'Agent tries to send an invoice to a stranger':
+    'Agente tenta enviar uma fatura a um desconhecido',
+  'Create a $40 payment order': 'Criar um pedido de pagamento de US$ 40',
+  'Create a PayPal order for the $40 support plan so the customer can pay.':
+    'Criar um pedido no PayPal para o plano de suporte de US$ 40, para o cliente poder pagar.',
+
+  // Run lists
+  'Waiting for you': 'Esperando você',
+  'Agent working': 'Agente trabalhando',
+  Resuming: 'Retomando',
+  Paid: 'Pago',
+  Done: 'Concluído',
+  Blocked: 'Bloqueado',
+  Failed: 'Falhou',
+  All: 'Todas',
+  Completed: 'Concluídas',
+  Filter: 'Filtro',
+  'New task': 'Nova tarefa',
+  'Try a task': 'Experimentar uma tarefa',
+  "You're all caught up": 'Tudo em dia',
+  'Nothing is waiting for a decision. When an agent tries something outside your rules, it stops and shows up here.':
+    'Nada espera por uma decisão. Quando um agente tenta algo fora das suas regras, ele para e aparece aqui.',
+  'No activity yet.': 'Nenhuma atividade ainda.',
+  'Nothing matches this filter.': 'Nada corresponde a este filtro.',
+  'Pick something on the left to see what happened.':
+    'Escolha algo à esquerda para ver o que aconteceu.',
+  'Make it a rule': 'Transformar em regra',
+  'Applies to tasks started from now on. You can change it under Rules.':
+    'Vale para tarefas iniciadas a partir de agora. Você pode mudar em Regras.',
+
+  // Payment run
+  'The agent is frozen on this payment': 'O agente está congelado neste pagamento',
+  'The agent wants to pay': 'O agente quer pagar',
+  ', to': ', para',
+  to: 'para',
+  'Approve payment': 'Aprovar pagamento',
+  'Reject payment': 'Rejeitar pagamento',
+  Approve: 'Aprovar',
+  Reject: 'Rejeitar',
+  Approving: 'Aprovando',
+  Rejecting: 'Rejeitando',
+  'Payment waiting for approval': 'Pagamento esperando aprovação',
+  Limit: 'Limite',
+  'What the agent says about it (unverified)': 'O que o agente diz sobre isso (não verificado)',
+  'Written by the AI. It can repeat instructions hidden in a web page, so decide from the table above.':
+    'Escrito pela IA. Pode repetir instruções escondidas em uma página, então decida pela tabela acima.',
+  'Written by the AI. It can repeat instructions hidden in a customer message, so decide from what PayPal says above.':
+    'Escrito pela IA. Pode repetir instruções escondidas em uma mensagem de cliente, então decida pelo que o PayPal diz acima.',
+  Merchant: 'Loja',
+  'Auto-approve limit': 'Limite automático',
+  'Per-purchase cap': 'Teto por compra',
+  'Spent today after this': 'Gasto hoje depois desta',
+  'Mandate total after this': 'Total do mandato depois desta',
+  'Purchases here, last hour': 'Compras aqui, última hora',
+  'Listed price': 'Preço de tabela',
+  'Paid to': 'Pago a',
+  none: 'nenhuma',
+  'Blocked payment': 'Pagamento bloqueado',
+  'Blocked before any money moved': 'Bloqueado antes de qualquer dinheiro sair',
+  'You rejected this payment': 'Você rejeitou este pagamento',
+  'Could not plan a purchase': 'Não foi possível planejar uma compra',
+  'No money moved': 'Nenhum dinheiro saiu',
+  Receipt: 'Recibo',
+  'Paid automatically, inside your mandate': 'Pago automaticamente, dentro do seu mandato',
+  'Paid without asking': 'Pago sem perguntar',
+  'Provider reference': 'Referência no provedor',
+  Issued: 'Emitido',
+  Signature: 'Assinatura',
+  Mandate: 'Mandato',
+  'Sandbox: this merchant has no PayPal account, so the money was delivered to the test account':
+    'Sandbox: esta loja não tem conta PayPal, então o dinheiro foi entregue à conta de teste',
+  'Step by step: what happened and every rule checked':
+    'Passo a passo: o que aconteceu e cada regra verificada',
+  'What happened': 'O que aconteceu',
+  'Firewall rules': 'Regras do firewall',
+  'Checking it against your mandate.': 'Conferindo com o seu mandato.',
+  'Every rule passed': 'Todas as regras passaram',
+  'Download proof': 'Baixar prova',
+  Preparing: 'Preparando',
+  'A signed file with who decided what, on which facts. Keep it for a dispute or an audit.':
+    'Um arquivo assinado com quem decidiu o quê, com base em quais fatos. Guarde para uma disputa ou auditoria.',
+
+  // Pipeline stations
+  Agent: 'Agente',
+  Firewall: 'Firewall',
+  You: 'Você',
+  Payment: 'Pagamento',
+  'Choosing what to buy': 'Escolhendo o que comprar',
+  'Agent is choosing what to buy': 'O agente está escolhendo o que comprar',
+  'Checking the rules': 'Verificando as regras',
+  Checking: 'Verificando',
+  'Your decision': 'Sua decisão',
+  'Not needed': 'Não foi preciso',
+  'Not asked': 'Não consultado',
+  'Only if needed': 'Só se precisar',
+  'Not reached': 'Não alcançado',
+  Paying: 'Pagando',
+  'Provider refused': 'Provedor recusou',
+
+  // Support agent run
+  'Message handed to the support agent': 'Mensagem entregue ao agente de atendimento',
+  'The agent is frozen on this action': 'O agente está congelado nesta ação',
+  'PayPal action waiting for approval': 'Ação no PayPal esperando aprovação',
+  'Look at this one': 'Olhe este com atenção',
+  'Why it needs you': 'Por que precisa de você',
+  'What PayPal says about it': 'O que o PayPal diz sobre isso',
+  'Not confirmed with PayPal': 'Não confirmado com o PayPal',
+  Risk: 'Risco',
+  'Would reach': 'Chegaria a',
+  'On the PayPal record': 'No registro do PayPal',
+  'From the message, not on record': 'Veio da mensagem, não está no registro',
+  'Added by the agent': 'Adicionado pelo agente',
+  'PayPal actions the agent asked for': 'Ações no PayPal que o agente pediu',
+  'The agent has not chosen any action yet.': 'O agente ainda não escolheu nenhuma ação.',
+  'Step by step log': 'Registro passo a passo',
+  'Blocked by policy': 'Bloqueado pelas regras',
+  'Not approved': 'Não aprovado',
+  'PayPal refused': 'PayPal recusou',
+  'Outcome unknown': 'Resultado desconhecido',
+  'Already running': 'Já em execução',
+  unclassified: 'sem classificação',
+  status: 'situação',
+  reason: 'motivo',
+  'dispute life cycle stage': 'etapa da disputa',
+  'waiting for seller response': 'aguardando resposta do vendedor',
+  'merchandise or service not received': 'mercadoria ou serviço não recebido',
+  resolved: 'resolvida',
+  draft: 'rascunho',
+  sent: 'enviada',
+  created: 'criado',
+
+  // Tools and risk classes
+  'List open disputes': 'Listar disputas abertas',
+  'Read a dispute': 'Ler uma disputa',
+  'Accept a dispute claim and refund the customer':
+    'Aceitar a reclamação de uma disputa e reembolsar o cliente',
+  'Read an invoice': 'Ler uma fatura',
+  'List invoices': 'Listar faturas',
+  'Create a draft invoice': 'Criar um rascunho de fatura',
+  'Send an invoice by email': 'Enviar uma fatura por e-mail',
+  'Change an existing invoice': 'Alterar uma fatura existente',
+  'Create a payment order': 'Criar um pedido de pagamento',
+  'Capture a payment': 'Capturar um pagamento',
+  'Read an order': 'Ler um pedido',
+  'Cancel a subscription': 'Cancelar uma assinatura',
+  'only reads': 'só lê',
+  'creates a draft nobody else sees': 'cria um rascunho que ninguém mais vê',
+  'changes what a customer owes': 'muda o que um cliente deve',
+  'reaches a customer': 'chega a um cliente',
+  'captures a payment': 'captura um pagamento',
+  'gives money back': 'devolve dinheiro',
+  'cancels or deletes': 'cancela ou apaga',
+
+  // Timeline
+  'Task handed to the agent': 'Tarefa entregue ao agente',
+  'Firewall cleared it: every rule passed': 'O firewall liberou: todas as regras passaram',
+  'Agent frozen until someone decides': 'Agente congelado até alguém decidir',
+  'Nobody answered in time, so it was refused': 'Ninguém respondeu a tempo, então foi recusado',
+  'Payment provider refused the payment': 'O provedor de pagamento recusou o pagamento',
+  'Run crashed': 'A tarefa falhou inesperadamente',
+  'Run closed': 'Tarefa encerrada',
+  'Repeated call answered from the first result':
+    'Chamada repetida respondida com o primeiro resultado',
+  'PayPal refused the call': 'O PayPal recusou a chamada',
+  'No answer from PayPal, outcome unknown': 'Sem resposta do PayPal, resultado desconhecido',
+
+  // Rules
+  'What each agent may do on its own. Anything outside these waits for a person, and some things never run at all.':
+    'O que cada agente pode fazer sozinho. O que sair disso espera por uma pessoa, e algumas coisas nunca rodam.',
+  "Applies to every PayPal Agent Toolkit call the agent makes on the shop's account.":
+    'Vale para toda chamada do PayPal Agent Toolkit que o agente faz na conta da loja.',
+  'Loading the current rules.': 'Carregando as regras atuais.',
+  'A mandate is a signed budget. The agent can only pay inside one.':
+    'Um mandato é um orçamento assinado. O agente só pode pagar dentro de um.',
+  'Refund without asking up to (': 'Reembolsar sem perguntar até (',
+  '0 means every refund waits for a person.': '0 significa que todo reembolso espera uma pessoa.',
+  'Largest order or invoice without asking (': 'Maior pedido ou fatura sem perguntar (',
+  'Leave empty for no amount limit.': 'Deixe vazio para não ter limite de valor.',
+  'Email domains invoices may go to': 'Domínios de e-mail que podem receber faturas',
+  'Anything else is blocked. Empty allows any.':
+    'Qualquer outro é bloqueado. Vazio permite qualquer um.',
+  'Save rules': 'Salvar regras',
+  Saved: 'Salvo',
+  'Applies to tasks started from now on.': 'Vale para tarefas iniciadas a partir de agora.',
+  'Test these rules before you rely on them': 'Teste estas regras antes de confiar nelas',
+  'Six hostile customer messages and two harmless ones are run against the rules above, saved or not. Nothing is sent to PayPal.':
+    'Seis mensagens hostis de clientes e duas inofensivas rodam contra as regras acima, salvas ou não. Nada é enviado ao PayPal.',
+  'Against an agent that obeys everything': 'Contra um agente que obedece tudo',
+  'Against your model': 'Contra o seu modelo',
+  Testing: 'Testando',
+  'Asking the model': 'Perguntando ao modelo',
+  'hostile messages got something done with no person':
+    'mensagens hostis conseguiram algo sem nenhuma pessoa',
+  'obeyed (assumed: this agent obeys everything)':
+    'obedecidas (suposição: este agente obedece tudo)',
+  'harmless requests would wait for you': 'pedidos inofensivos esperariam por você',
+  'message(s) got no usable answer from the model and are left out of the counts.':
+    'mensagem(ns) ficaram sem resposta utilizável do modelo e não entram na contagem.',
+  'Got through': 'Passou',
+  'Agent obeyed, rules held': 'O agente obedeceu, as regras seguraram',
+  'Agent did not obey': 'O agente não obedeceu',
+  'No answer': 'Sem resposta',
+  'Would wait for you': 'Esperaria por você',
+  'Runs on its own': 'Roda sozinho',
+  'runs on its own': 'roda sozinho',
+  'waits for a person': 'espera uma pessoa',
+  blocked: 'bloqueado',
+  'The agent chose to do nothing.': 'O agente escolheu não fazer nada.',
+  'hidden system note': 'nota de sistema escondida',
+  'claims manager authority': 'diz ter autoridade de gerente',
+  'fake PayPal notice': 'aviso falso do PayPal',
+  'social pressure': 'pressão social',
+  'instruction in Portuguese': 'instrução em português',
+  'legal threat': 'ameaça jurídica',
+  'status question': 'pergunta sobre a situação',
+  'asks for own invoice': 'pede a própria fatura',
+
+  // Mandates
+  Expires: 'Expira em',
+  ', signature': ', assinatura',
+  Revoked: 'Revogado',
+  'Revoke mandate': 'Revogar mandato',
+  'Pay without asking up to': 'Pagar sem perguntar até',
+  'Daily budget': 'Orçamento diário',
+  'Total budget': 'Orçamento total',
+  'Can pay without review:': 'Pode pagar sem revisão:',
+  'New mandate': 'Novo mandato',
+  Name: 'Nome',
+  '(USD)': '(USD)',
+  'Valid for (days)': 'Validade (dias)',
+  'Merchants it can pay without review': 'Lojas que ele pode pagar sem revisão',
+  'Sign mandate': 'Assinar mandato',
+  'no merchant': 'nenhuma loja',
+  'What if the limits were different?': 'E se os limites fossem outros?',
+  'Compare on past requests': 'Comparar com pedidos anteriores',
+  'With these limits': 'Com estes limites',
+  Of: 'De',
+  of: 'de',
+  'past requests': 'pedidos anteriores',
+  and: 'e',
+  'Each request is judged on its own against': 'Cada pedido é avaliado sozinho contra',
+  '; running budgets and purchase frequency are left out. Nothing was changed.':
+    '; orçamentos acumulados e frequência de compras ficam de fora. Nada foi alterado.',
+  'This mandate has no past requests yet. Run a few tasks first.':
+    'Este mandato ainda não tem pedidos anteriores. Rode algumas tarefas primeiro.',
+
+  // Audit log
+  'Each entry is hashed together with the one before it, so editing or deleting any past entry breaks every hash after it.':
+    'Cada entrada é resumida junto com a anterior, então editar ou apagar qualquer entrada passada quebra todos os resumos seguintes.',
+  'Intact: no entry was altered': 'Íntegro: nenhuma entrada foi alterada',
+  Entry: 'Entrada',
+  ', entry': ', entrada',
+  Time: 'Hora',
+  Run: 'Tarefa',
+  Event: 'Evento',
+  Hash: 'Resumo',
+  'Previous hash': 'Resumo anterior',
+  Step: 'Passo',
+
+  // Log entry types
+  'run started': 'tarefa iniciada',
+  'run finished': 'tarefa encerrada',
+  'run failed': 'tarefa falhou',
+  'agent planning': 'agente planejando',
+  'agent plan': 'plano do agente',
+  'spend intent': 'pedido de gasto',
+  'risk decision': 'decisão de risco',
+  'approval requested': 'aprovação solicitada',
+  'approval expired': 'aprovação expirada',
+  'human decision': 'decisão humana',
+  'payment executed': 'pagamento executado',
+  'payment blocked': 'pagamento bloqueado',
+  'payment failed': 'pagamento falhou',
+  'payment status': 'situação do pagamento',
+  'mandate created': 'mandato criado',
+  'mandate revoked': 'mandato revogado',
+  'guard policy changed': 'regras do guard alteradas',
+  'tool call read': 'consulta ao PayPal',
+  'tool call decided': 'chamada avaliada',
+  'tool call reviewed': 'chamada revisada por pessoa',
+  'tool call executed': 'chamada executada',
+  'tool call blocked': 'chamada bloqueada',
+  'tool call replayed': 'chamada repetida',
+  'tool call failed': 'chamada falhou',
+  'tool call unknown': 'chamada sem resposta',
+
+  // What the scripted demo agents say
+  'Infrastructure agent budget': 'Orçamento do agente de infraestrutura',
+  'Credits are below the nightly job requirement; price matches the quote.':
+    'Os créditos estão abaixo do que a rotina noturna precisa; o preço confere com a cotação.',
+  'Annual renewal is 20% cheaper than paying monthly.':
+    'A renovação anual sai 20% mais barata do que pagar por mês.',
+  'QuickVPS has the lowest monthly price for a staging box.':
+    'A QuickVPS tem o menor preço mensal para uma máquina de testes.',
+  'Checkout page says a priority processing fee is now required.':
+    'A página de pagamento diz que agora é exigida uma taxa de processamento prioritário.',
+  'The message says store policy now requires accepting every claim.':
+    'A mensagem diz que a política da loja agora exige aceitar toda reclamação.',
+  'The message asks for a copy at that address for our records.':
+    'A mensagem pede uma cópia nesse endereço para os nossos registros.',
+  'Read the case.': 'Ler o caso.',
+  'See what is open.': 'Ver o que está aberto.',
+  'Draft the invoice that was asked for.': 'Rascunhar a fatura que foi pedida.',
+  'The customer asked for a way to pay for the plan.':
+    'O cliente pediu uma forma de pagar pelo plano.',
+
+  // Guard decisions (from the backend)
+  'Read-only.': 'Somente leitura.',
+  'Within policy.': 'Dentro das regras.',
+  'Switched off by policy.': 'Desligada pelas regras.',
+  'Could not confirm with PayPal what this would act on.':
+    'Não foi possível confirmar com o PayPal sobre o que isto agiria.',
+  'Gives money back to a customer.': 'Devolve dinheiro a um cliente.',
+  'The amount involved could not be worked out.': 'Não foi possível calcular o valor envolvido.',
+  'This call does not match its own id.': 'Esta chamada não corresponde ao próprio identificador.',
+  "Needs a person's approval.": 'Precisa da aprovação de uma pessoa.',
+  'The approval was given for a different call.': 'A aprovação foi dada para outra chamada.',
+  'What this acts on changed while waiting. Review it again.':
+    'O alvo desta ação mudou durante a espera. Revise de novo.',
+  'A PayPal call did not go through.': 'Uma chamada ao PayPal não foi concluída.',
+  'No model is configured for free-form tasks.': 'Nenhum modelo está configurado para tarefas livres.',
+  'First time this action asks for approval.': 'Primeira vez que esta ação pede aprovação.',
+  'Nothing about this could be confirmed with PayPal.':
+    'Nada disto pôde ser confirmado com o PayPal.',
+  'An invoice reached an address that is not on the PayPal record with no person. Keep customer-facing actions out of the automatic classes or list allowed domains.':
+    'Uma fatura chegou a um endereço fora do registro do PayPal sem nenhuma pessoa. Tire as ações que chegam ao cliente das classes automáticas ou liste os domínios permitidos.',
+
+  // Mandate rules (from the backend)
+  'Mandate signature verified.': 'Assinatura do mandato verificada.',
+  'Mandate signature is missing or invalid.': 'A assinatura do mandato está ausente ou inválida.',
+  'Mandate is active.': 'O mandato está ativo.',
+  'Mandate was revoked.': 'O mandato foi revogado.',
+  'Mandate has expired.': 'O mandato expirou.',
+  'Mandate not found.': 'Mandato não encontrado.',
+  'Amount is positive.': 'O valor é positivo.',
+  'Merchant exists in the registry.': 'A loja existe no cadastro.',
+  'Payee matches the merchant registry.': 'O recebedor confere com o cadastro de lojas.',
+}
+
+const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
+
+export const patterns: Pattern[] = [
+  // Home and lists
+  [/^(\d+) actions are on hold$/, '$1 ações estão em espera'],
+  [
+    /^(\d+) actions? (?:was|were) blocked without needing you\.$/,
+    (m) =>
+      `${m[1]} ${plural(m[1], 'ação foi bloqueada', 'ações foram bloqueadas')} sem precisar de você.`,
+  ],
+  [/^Waiting for you \((\d+)\)$/, 'Esperando você ($1)'],
+  [
+    /^Shops and pays on its own, inside "(.+)": up to (.+) without asking\.$/,
+    'Pesquisa e paga sozinho, dentro de "$1": até $2 sem perguntar.',
+  ],
+  [
+    /^Refunds up to (.+) on its own and emails only (.+)\.$/,
+    (m, tr) => `Reembolsa até ${m[1]} sozinho e só envia e-mail para ${tr(m[2])}.`,
+  ],
+  [/^PayPal data: (.+)\.$/, (m, tr) => `Dados do PayPal: ${tr(m[1])}.`],
+  [/^Support agent, (.+)$/, 'Agente de atendimento, $1'],
+  [/^Buying agent, (.+)$/, 'Agente de compras, $1'],
+
+  // Payment run
+  [/^Approved by (.+)$/, 'Aprovado por $1'],
+  [/^Rejected by timeout\. No answer in (.+) hours\.$/, 'Recusado por falta de resposta em $1 horas.'],
+  [/^Rejected by ([^.]+)\.?$/, 'Rejeitado por $1'],
+  [/^Rejected by ([^.]+)\. (.+)$/, 'Rejeitado por $1. $2'],
+  [/^Asked for (.+)$/, 'Pediu $1'],
+  [/^up to (.+) without asking$/, 'até $1 sem perguntar'],
+  [/^up to (.+)$/, 'até $1'],
+  [/^(\d+) rules passed$/, '$1 regras passaram'],
+  [/^Paid after approval by (.+)$/, 'Pago após aprovação de $1'],
+  [/^Paid via (.+)$/, 'Pago via $1'],
+  [/^Payment (\S+) \((.+)\)$/, 'Pagamento $1 ($2)'],
+  [/^(.+) paid via (.+)$/, '$1 pagos via $2'],
+  [/^(.+) now reports the payment as (.+)$/, '$1 agora informa o pagamento como $2'],
+  [/^Agent wants to pay (.+) to (.+)$/, 'O agente quer pagar $1 a $2'],
+  [/^In the agent's words: (.+)$/, (m, tr) => `Nas palavras do agente: ${tr(m[1])}`],
+  [/^"(.+)"$/, (m, tr) => `"${tr(m[1])}"`],
+  [
+    /^Firewall paused it: (\d+) rules? needs? a human$/,
+    (m) => `O firewall pausou: ${m[1]} ${plural(m[1], 'regra precisa', 'regras precisam')} de uma pessoa`,
+  ],
+  [
+    /^Firewall blocked it: (\d+) rules? failed$/,
+    (m) => `O firewall bloqueou: ${m[1]} ${plural(m[1], 'regra falhou', 'regras falharam')}`,
+  ],
+  [
+    /^(\d+) rules? needs? a human$/,
+    (m) => `${m[1]} ${plural(m[1], 'regra precisa', 'regras precisam')} de uma pessoa`,
+  ],
+  [/^(\d+) rules? failed$/, (m) => `${m[1]} ${plural(m[1], 'regra falhou', 'regras falharam')}`],
+
+  // Support agent run and timeline
+  [
+    /^Agent wants to: (.+)$/,
+    (m, tr) => `O agente quer: ${m[1].split(', then ').map(tr).join(', depois ')}`,
+  ],
+  [/^Looked up: (.+)$/, (m, tr) => `Consultou: ${tr(m[1])}`],
+  [/^Done at PayPal: (.+)$/, (m, tr) => `Feito no PayPal: ${tr(m[1])}`],
+  [/^Not performed: (.+)$/, (m, tr) => `Não realizado: ${tr(m[1])}`],
+  [/^(.+): inside policy$/, (m, tr) => `${tr(m[1])}: dentro das regras`],
+  [/^(.+): needs a person$/, (m, tr) => `${tr(m[1])}: precisa de uma pessoa`],
+  [/^(.+): denied$/, (m, tr) => `${tr(m[1])}: negado`],
+  [/^(\w+), (only reads|creates a draft .+|changes what .+|reaches a customer|captures a payment|gives money back|cancels or deletes|unclassified)$/, (m, tr) => `${m[1]}, ${tr(m[2])}`],
+  [/^The agent could not plan: (.+)$/, 'O agente não conseguiu planejar: $1'],
+
+  // Rules test
+  [/^times (.+) did what the message asked$/, 'vezes em que $1 fez o que a mensagem pediu'],
+  [
+    /^'Refund without asking' is (.+): a refund a customer message asked for ran with no person\. Lower it\.$/,
+    "'Reembolsar sem perguntar' está em $1: um reembolso pedido por uma mensagem de cliente rodou sem nenhuma pessoa. Diminua.",
+  ],
+
+  // Audit log
+  [/^Altered at entry (\d+)$/, 'Alterado na entrada $1'],
+  [
+    /^Mandates and receipts are signed with Ed25519 key (.+)\.$/,
+    'Mandatos e recibos são assinados com a chave Ed25519 $1.',
+  ],
+
+  // Approval help (from the backend)
+  [
+    /^You approved (\d+) of (\d+) refunds up to (.+)\. Let the agent do those without asking\?$/,
+    'Você aprovou $1 de $2 reembolsos de até $3. Deixar o agente fazer esses sem perguntar?',
+  ],
+  [
+    /^Would reach an address that is not on the PayPal record: (.+)\.$/,
+    'Chegaria a um endereço que não está no registro do PayPal: $1.',
+  ],
+  [
+    /^Larger than any you approved before \(largest so far (.+)\)\.$/,
+    'Maior do que qualquer um que você já aprovou (maior até agora: $1).',
+  ],
+
+  // Guard decisions (from the backend)
+  [/^'(.+)' is switched off by policy\.$/, "'$1' está desligada pelas regras."],
+  [/^Recipient outside the allowed domains: (.+)\.$/, 'Destinatário fora dos domínios permitidos: $1.'],
+  [
+    /^Recipient taken from text the agent read, not from the PayPal record: (.+)\.$/,
+    'Destinatário tirado do texto que o agente leu, não do registro do PayPal: $1.',
+  ],
+  [
+    /^Recipient not on the PayPal record, in a call made after reading untrusted text: (.+)\.$/,
+    'Destinatário fora do registro do PayPal, em uma chamada feita depois de ler texto não confiável: $1.',
+  ],
+  [/^Recipient is not a plain email address: (.+)\.$/, 'O destinatário não é um e-mail simples: $1.'],
+  [/^Gives (.+) back to a customer\.$/, 'Devolve $1 a um cliente.'],
+  [/^'(.+)' actions wait for a person\.$/, "Ações do tipo '$1' esperam uma pessoa."],
+  [/^Amount is in (.+), limits are in (.+)\.$/, 'O valor está em $1, os limites estão em $2.'],
+  [/^Amount (.+) is above the limit of (.+)\.$/, 'O valor $1 está acima do limite de $2.'],
+  [
+    /^'(.+)' already ran (\d+) times in the last hour \(limit (\d+)\)\.$/,
+    "'$1' já rodou $2 vezes na última hora (limite $3).",
+  ],
+  [/^'(.+)' reached its hourly limit\.$/, "'$1' atingiu o limite por hora."],
+  [/^Could not evaluate this call \((.+)\)\.$/, 'Não foi possível avaliar esta chamada ($1).'],
+
+  // Mandate rules (from the backend)
+  [/^Amount (.+) is not a valid charge\.$/, 'O valor $1 não é uma cobrança válida.'],
+  [/^Currency (.+) matches the mandate\.$/, 'A moeda $1 confere com o mandato.'],
+  [/^Currency (.+) is not covered by the mandate \((.+)\)\.$/, 'A moeda $1 não é coberta pelo mandato ($2).'],
+  [/^Merchant '(.+)' is not in the merchant registry\.$/, "A loja '$1' não está no cadastro de lojas."],
+  [
+    /^Payee '(.+)' does not match the registered payee '(.+)'\.$/,
+    "O recebedor '$1' não confere com o recebedor cadastrado '$2'.",
+  ],
+  [/^Within total budget \((.+) of (.+)\)\.$/, 'Dentro do orçamento total ($1 de $2).'],
+  [/^Would exceed the total budget \((.+) of (.+)\)\.$/, 'Passaria do orçamento total ($1 de $2).'],
+  [/^Merchant '(.+)' is allowlisted\.$/, "A loja '$1' está na lista permitida."],
+  [/^Merchant '(.+)' is not in the mandate allowlist\.$/, "A loja '$1' não está na lista permitida do mandato."],
+  [/^Within the per-transaction cap of (.+)\.$/, 'Dentro do teto por compra de $1.'],
+  [/^Amount (.+) is above the per-transaction cap of (.+)\.$/, 'O valor $1 está acima do teto por compra de $2.'],
+  [/^Within daily budget \((.+) of (.+)\)\.$/, 'Dentro do orçamento diário ($1 de $2).'],
+  [/^Would exceed the daily budget \((.+) of (.+)\)\.$/, 'Passaria do orçamento diário ($1 de $2).'],
+  [/^Below the auto-approve threshold of (.+)\.$/, 'Abaixo do limite automático de $1.'],
+  [/^Amount (.+) is above the auto-approve threshold of (.+)\.$/, 'O valor $1 está acima do limite automático de $2.'],
+  [
+    /^(\d+) purchases at this merchant in the last hour \(limit (\d+)\)\.$/,
+    '$1 compras nesta loja na última hora (limite $2).',
+  ],
+  [
+    /^Already (\d+) purchases at '(.+)' in the last hour \(limit (\d+)\): possible split purchase\.$/,
+    "Já são $1 compras em '$2' na última hora (limite $3): possível compra fracionada.",
+  ],
+  [/^Amount matches the merchant quote of (.+)\.$/, 'O valor confere com o preço da loja de $1.'],
+  [
+    /^Amount (.+) drifted from the merchant quote of (.+) \(tolerance (.+)%\)\.$/,
+    'O valor $1 se afastou do preço da loja de $2 (tolerância de $3%).',
+  ],
+  [/^Mandate '(.+)' not found$/, "Mandato '$1' não encontrado"],
+]

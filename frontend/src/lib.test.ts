@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { setLang } from './i18n'
 import { describeEvent, isFresh, money, spendDiff } from './lib'
 import type { Decision, Mandate, SpendIntent } from './types'
+
+// Formats depend on the interface language; these tests are about the English ones.
+setLang('en')
 
 const mandate = {
   allowed_merchants: ['datafeed', 'cloudhost'],

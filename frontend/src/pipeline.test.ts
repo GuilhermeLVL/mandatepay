@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { setLang } from './i18n'
 import { budgetUsage, pipeline, pipelineProgress, spendDiff } from './lib'
 import type { Decision, Mandate, Run, SpendIntent, Verdict } from './types'
+
+// Formats depend on the interface language; these tests are about the English ones.
+setLang('en')
 
 const intent = {
   merchant_id: 'cloudhost',

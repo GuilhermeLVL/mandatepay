@@ -4,6 +4,7 @@ import { money, pipeline, type Tone } from './lib'
 import { Pipeline } from './RunDetail'
 import type { Decision, Run, Verdict } from './types'
 import { Button, Pill } from './ui'
+import { LangSwitch } from './LangSwitch'
 
 interface Story {
   amount: string
@@ -102,10 +103,13 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
   return (
     <div className="min-h-screen bg-sheet">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
-        <p className="text-xl font-extrabold tracking-tight text-brand-deep">
-          Mandate<span className="text-brand">Pay</span>
+        <p translate="no" className="text-xl font-extrabold tracking-tight text-brand-deep">
+          Mandate<span translate="no" className="text-brand">Pay</span>
         </p>
-        <Button onClick={onEnter}>Open the console</Button>
+        <div className="flex items-center gap-4">
+          <LangSwitch />
+          <Button onClick={onEnter}>Open the console</Button>
+        </div>
       </header>
 
       <main>

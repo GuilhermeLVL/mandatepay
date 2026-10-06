@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { numberLocale } from './i18n'
 import { api } from './api'
 import { money } from './lib'
 import type { Catalog, Mandate } from './types'
@@ -66,7 +67,7 @@ export function MandatesView({ mandates, catalog, onChange, onError }: Props) {
               <div>
                 <h3 className="text-lg font-semibold">{m.name}</h3>
                 <p className="text-sm text-muted">
-                  Expires {new Date(m.expires_at).toLocaleDateString('en-US')}, signature{' '}
+                  Expires {new Date(m.expires_at).toLocaleDateString(numberLocale())}, signature{' '}
                   {short(m.signature, 16)}
                 </p>
               </div>

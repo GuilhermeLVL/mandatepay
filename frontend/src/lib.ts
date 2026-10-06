@@ -1,11 +1,12 @@
+import { numberLocale } from './i18n'
 import type { AuditEvent, Decision, Mandate, Run, RunStatus, SpendIntent } from './types'
 
 export function money(amount: string | number, currency = 'USD'): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(Number(amount))
+  return new Intl.NumberFormat(numberLocale(), { style: 'currency', currency }).format(Number(amount))
 }
 
 export function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-US', { hour12: false })
+  return new Date(iso).toLocaleTimeString(numberLocale(), { hour12: false })
 }
 
 /** True for things that just happened, so only live arrivals animate, not history. */

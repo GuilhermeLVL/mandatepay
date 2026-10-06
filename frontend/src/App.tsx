@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type Me } from './api'
 import { AuditView } from './AuditView'
 import { HomeView } from './HomeView'
+import { useLang } from './i18n'
+import { LangSwitch } from './LangSwitch'
 import { Landing } from './Landing'
 import { RulesView } from './RulesView'
 import { RunsView } from './RunsView'
@@ -26,6 +28,8 @@ export default function App() {
   const [gateway, setGateway] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [me, setMe] = useState<Me | null>(null)
+  // Read here so the whole console re-renders when the language changes.
+  useLang()
 
   useEffect(() => {
     const sync = () => setInConsole(window.location.hash === '#console')
@@ -108,9 +112,10 @@ export default function App() {
           <button
             onClick={() => go(false)}
             aria-label="MandatePay, back to the start page"
+            translate="no"
             className="py-4 text-xl font-extrabold tracking-tight text-brand-deep"
           >
-            Mandate<span className="text-brand">Pay</span>
+            Mandate<span translate="no" className="text-brand">Pay</span>
           </button>
           <nav className="flex gap-6 self-stretch" aria-label="Sections">
             {TABS.map((t) => (
@@ -128,6 +133,7 @@ export default function App() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-4 py-3">
+            <LangSwitch />
             {gateway && (
               <span className="rounded-full bg-paper px-3 py-1 text-xs font-semibold text-muted">
                 {gateway === 'paypal' ? 'PayPal Sandbox' : 'Simulated payments'}
