@@ -2,6 +2,7 @@
 
 import asyncio
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Literal, TypedDict
@@ -25,6 +26,9 @@ class RunState(TypedDict, total=False):
     scenario: str | None
     custom: dict[str, Any] | None
     intent: dict[str, Any]
+    # What the conditional rules made of the decision, and the answers collected so far.
+    routing: dict[str, Any]
+    approvals: list[dict[str, Any]]
     decision: dict[str, Any]
     approval: dict[str, Any]
     receipt: dict[str, Any]
@@ -39,6 +43,8 @@ class Deps:
     gateway: PaymentGateway
     scripted_planner: Planner
     llm_planner: Planner | None = None
+    # Conditional rules on top of the mandate: (intent, decision) -> routing outcome.
+    route_payment: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]] | None = None
     # One payment at a time per mandate, so two runs cannot both spend the same budget.
     mandate_locks: defaultdict[str, asyncio.Lock] = field(
         default_factory=lambda: defaultdict(asyncio.Lock)
@@ -120,13 +126,32 @@ def build_graph(deps: Deps, checkpointer=None):
         decision = assess(deps, SpendIntent.model_validate(state["intent"]))
         payload = decision.model_dump(mode="json")
         store.emit("risk_decision", payload, state["run_id"])
-        return {"decision": payload}
+        routed = {"verdict": payload["verdict"], "rule": None, "route": [], "reasons": []}
+        if deps.route_payment:
+            routed = deps.route_payment(state["intent"], payload)
+            would = routed.get("observed")
+            if would and (would["verdict"] != payload["verdict"] or would["route"]):
+                seen = {"action": "pay", "base": payload["verdict"], "would": would["verdict"]}
+                store.emit("rule_observed", seen | {"rule": would["rule"]}, state["run_id"])
+            elif routed["rule"]:
+                store.emit(
+                    "rule_applied",
+                    {k: routed[k] for k in ("verdict", "rule", "route")},
+                    state["run_id"],
+                )
+        return {"decision": payload, "routing": routed, "approvals": []}
 
     def human_approval(state: RunState) -> RunState:
         # Everything before interrupt() re-runs on resume, so keep it free of side effects.
         answer = interrupt({"intent": state["intent"], "decision": state["decision"]})
         store.emit("human_decision", answer, state["run_id"])
-        return {"approval": answer}
+        approvals = [*state.get("approvals", []), answer]
+        names = [a.get("approver", "operator") for a in approvals if a["approved"]]
+        # The receipt names everyone who approved.
+        return {
+            "approval": answer | {"approver": ", ".join(names) or answer.get("approver")},
+            "approvals": approvals,
+        }
 
     async def payment_executor(state: RunState) -> RunState:
         intent = SpendIntent.model_validate(state["intent"])
@@ -186,6 +211,10 @@ def build_graph(deps: Deps, checkpointer=None):
         approval = state.get("approval")
         if approval:
             reason = f"Rejected by {approval['approver']}. {approval.get('note', '')}".strip()
+        elif (state.get("routing") or {}).get("verdict") == Verdict.DENY and (
+            state["decision"]["verdict"] != Verdict.DENY
+        ):
+            reason = " ".join(state["routing"]["reasons"])
         else:
             reason = _reason(Decision.model_validate(state["decision"]), Verdict.DENY)
         store.emit("payment_blocked", {"reason": reason}, state["run_id"])
@@ -199,10 +228,16 @@ def build_graph(deps: Deps, checkpointer=None):
             Verdict.ALLOW: "payment_executor",
             Verdict.REVIEW: "human_approval",
             Verdict.DENY: "deny",
-        }[Verdict(state["decision"]["verdict"])]
+        }[Verdict((state.get("routing") or state["decision"])["verdict"])]
 
-    def after_human(state: RunState) -> Literal["payment_executor", "deny"]:
-        return "payment_executor" if state["approval"]["approved"] else "deny"
+    def after_human(state: RunState) -> Literal["payment_executor", "human_approval", "deny"]:
+        answers = state.get("approvals") or [state["approval"]]
+        if not answers[-1]["approved"]:
+            return "deny"
+        route = (state.get("routing") or {}).get("route") or []
+        needed = sum(stage["approvals"] for stage in route)
+        # Keep asking until every step of the route has its people.
+        return "human_approval" if len(answers) < needed else "payment_executor"
 
     graph = StateGraph(RunState)
     graph.add_node("agent_planner", agent_planner)

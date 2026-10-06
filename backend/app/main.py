@@ -1,10 +1,12 @@
 import asyncio
+import csv
 import hmac
+import io
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from paypal_agent_toolkit.shared.api import PayPalAPI
@@ -12,7 +14,7 @@ from paypal_agent_toolkit.shared.configuration import Context
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from app import dossier, evidence, insights, routing, setup
+from app import dossier, evidence, insights, notify, routing, setup
 from app.catalog import MERCHANTS, OFFERS, SCENARIOS
 from app.config import Settings
 from app.graph.build import Deps, assess
@@ -53,6 +55,11 @@ from mandatepay_guard.state import SqliteState
 class SetupCheck(BaseModel):
     # "payments", or the id of a model provider.
     target: str
+
+
+class CustomerImport(BaseModel):
+    # Lines of email,name,tier,since,lifetime_value with a header row.
+    csv: str
 
 
 class SelfTest(BaseModel):
@@ -146,7 +153,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         toolkit = make_toolkit(settings, store)
         async with AsyncSqliteSaver.from_conn_string(str(settings.checkpoint_path)) as saver:
             ttl = timedelta(hours=settings.approval_ttl_hours) or None
-            runtime = Runtime(deps, saver, toolkit, approval_ttl=ttl)
+            notifier = notify.webhook(settings.notify_webhook_url) or None
+            if not settings.notify_webhook_url:
+                notifier = None
+            runtime = Runtime(
+                deps,
+                saver,
+                toolkit,
+                approval_ttl=ttl,
+                notifier=notifier,
+                console_url=settings.console_url,
+            )
             if settings.seed_demo:
                 runtime.seed_demo()
             app.state.runtime = runtime
@@ -332,6 +349,88 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Replace customers, groups and conditional rules. Applies to checks from now on."""
         name = require_approver(request)
         return rt(request).save_routing(doc, name or "console")
+
+    @app.post("/routing/customers/import")
+    def import_customers(data: CustomerImport, request: Request) -> dict:
+        """Add or replace customers from CSV text. Lines that do not validate are reported."""
+        name = require_approver(request)
+        runtime = rt(request)
+        doc = runtime.get_routing()
+        known = {c.email: c for c in doc.customers}
+        errors, imported = [], 0
+        for line, row in enumerate(csv.DictReader(io.StringIO(data.csv.strip())), start=2):
+            fields = {k.strip(): (v or "").strip() for k, v in row.items() if k}
+            try:
+                customer = routing.Customer(
+                    email=fields.get("email", ""),
+                    name=fields.get("name", ""),
+                    tier=fields.get("tier") or "standard",
+                    since=fields.get("since") or None,
+                    lifetime_value=fields.get("lifetime_value") or 0,
+                )
+            except ValueError as exc:
+                problem = str(exc).splitlines()[1].strip() if "\n" in str(exc) else str(exc)
+                errors.append({"line": line, "error": problem[:160]})
+                continue
+            known[customer.email] = customer
+            imported += 1
+        if imported:
+            runtime.save_routing(
+                doc.model_copy(update={"customers": list(known.values())}), name or "import"
+            )
+        return {"imported": imported, "errors": errors}
+
+    @app.get("/routing/observed")
+    def observed_rules(request: Request) -> dict:
+        """What the conditional rules would have changed while only being observed."""
+        rows = [e for e in rt(request).store.events() if e.type == "rule_observed"]
+        counts: dict[str, dict[str, Any]] = {}
+        for event in rows:
+            name = event.payload["rule"]["name"]
+            entry = counts.setdefault(name, {"rule": name, "count": 0, "would": {}})
+            entry["count"] += 1
+            would = event.payload["would"]
+            entry["would"][would] = entry["would"].get(would, 0) + 1
+        return {"total": len(rows), "by_rule": list(counts.values())}
+
+    @app.get("/export/runs.csv")
+    def export_runs(request: Request) -> Response:
+        """Every task as a spreadsheet row: what was asked, for whom, how it ended, who decided."""
+
+        def cell(value: Any) -> str:
+            text = "" if value is None else str(value)
+            # A cell that starts like a formula is not run as one by the spreadsheet.
+            return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+        out = io.StringIO()
+        writer = csv.writer(out)
+        head = ["id", "started", "agent", "status", "action", "amount", "counterparty"]
+        writer.writerow([*head, "decided_by", "rule", "reason", "task"])
+        for run in rt(request).store.list_runs():
+            support = run.get("kind") == "toolkit"
+            intent = run.get("intent") or {}
+            calls = [c["tool"] for c in run.get("calls") or []]
+            routed = run.get("routing") or {}
+            approval = run.get("approval") or {}
+            who = approval.get("approver") or (run.get("receipt") or {}).get("authorized_by")
+            if support:
+                who = run.get("decided_by") or ""
+            row = [
+                run["id"],
+                run["created_at"],
+                "support" if support else "buying",
+                run["status"],
+                (calls[-1] if calls else "") if support else "pay",
+                (run.get("amount") if support else intent.get("amount")) or "",
+                (run.get("counterparty") if support else intent.get("merchant_id")) or "",
+                {"policy": "rules"}.get(who or "", (who or "").removeprefix("human:")),
+                (routed.get("rule") or {}).get("name", ""),
+                run.get("reason", ""),
+                run.get("task", ""),
+            ]
+            writer.writerow([cell(v) for v in row])
+        headers = {"Content-Disposition": 'attachment; filename="mandatepay-history.csv"'}
+        return Response(out.getvalue(), media_type="text/csv", headers=headers)
 
     @app.post("/toolkit/preview")
     def preview_toolkit(data: ToolkitRunCreate, request: Request) -> dict:

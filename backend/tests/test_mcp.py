@@ -70,3 +70,17 @@ def test_rules_can_be_tested_and_purchases_previewed(api):
     assert report["attacks"]["got_through"] == 0
     assert mcp.preview_purchase("api-credits-10k")["verdict"] == "ALLOW"
     assert mcp.verify_audit_log()["valid"] is True
+
+
+def test_observing_and_importing_through_the_tools(api):
+    result = mcp.import_customers("email,name,tier
+vip@acme.example,Acme,enterprise
+")
+    assert result == {"imported": 1, "errors": []}
+    assert mcp.set_observe_only(True) == {"observe_only": True}
+    mcp.run_dispute_case("Please refund my order.", 1500, "vip@acme.example")
+    for _ in range(100):
+        if mcp.observed_report()["total"]:
+            break
+        asyncio.run(asyncio.sleep(0.05))
+    assert mcp.observed_report()["by_rule"][0]["count"] == 1

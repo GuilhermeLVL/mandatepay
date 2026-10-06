@@ -88,6 +88,7 @@ def _past_calls(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any]]
                 "action": body["tool"],
                 "amount": facts.get("amount"),
                 "subject": _toolkit_subject(facts),
+                "note": "",
                 "outcome": {"ALLOW": "allowed", "DENY": "blocked"}.get(verdict, "unanswered"),
             }
         elif event.type == "tool_call_reviewed" and body["id"] in calls:
@@ -191,6 +192,7 @@ def _for_payment(run: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, A
             "action": "pay",
             "amount": other["intent"]["amount"],
             "subject": other["intent"]["merchant_id"],
+            "note": (approval or {}).get("note") or "",
             "outcome": outcome,
         }
 

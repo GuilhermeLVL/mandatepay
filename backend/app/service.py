@@ -10,7 +10,7 @@ from typing import Any
 
 from langgraph.types import Command
 
-from app import routing
+from app import notify, routing
 from app.graph.build import Deps, build_graph, judge_alone
 from app.payments.gateway import SETTLED, PaymentError
 from app.schemas import (
@@ -51,8 +51,15 @@ class Runtime:
         checkpointer,
         toolkit: ToolkitDeps | None = None,
         approval_ttl: timedelta | None = None,
+        notifier: notify.Notifier | None = None,
+        console_url: str = "",
     ) -> None:
         self.deps = deps
+        self.notifier = notifier
+        self.console_url = console_url
+        deps.route_payment = lambda intent, decision: routing.assess_payment(
+            intent, decision, self.get_routing()
+        )
         self.approval_ttl = approval_ttl
         self.store = deps.store
         self.graph = build_graph(deps, checkpointer)
@@ -206,7 +213,8 @@ class Runtime:
 
     def resolve(self, run_id: str, answer: ApprovalRequest, *, system: bool = False) -> None:
         run = self.store.get_run(run_id) or {}
-        route = ((run.get("current") or {}).get("routing") or {}).get("route") or []
+        routed = (run.get("current") or {}).get("routing") or run.get("routing") or {}
+        route = routed.get("route") or []
         needed = routing.slots(route)
         if needed and not system:
             # A routed request is answered step by step, each by a different member of the
@@ -272,6 +280,9 @@ class Runtime:
                 else {"tool": state["current"]["tool"]}
             )
             self.store.emit("approval_requested", waiting, run_id)
+            # Announce it once per request, not once per step of a route.
+            if self.notifier and not state.get("approvals"):
+                self._spawn(self._announce(run_id))
             return
         status = snapshot.values.get("status", RunStatus.FAILED)
         self.store.update_run(run_id, status, **state)
@@ -279,6 +290,15 @@ class Runtime:
         receipt = state.get("receipt")
         if receipt and receipt["provider_status"] not in SETTLED:
             self._spawn(self.settle(run_id, receipt["intent_id"]))
+
+    async def _announce(self, run_id: str) -> None:
+        payload = notify.notice(self.store.get_run(run_id), self.console_url)
+        try:
+            ok = await self.notifier(payload)
+        except Exception as exc:
+            ok = False
+            log.warning("notice for %s failed: %s", run_id, exc)
+        self.store.emit("notification_sent" if ok else "notification_failed", {}, run_id)
 
     async def settle(self, run_id: str, intent_id: str) -> None:
         """Follow a payment the provider accepted but has not finished processing."""

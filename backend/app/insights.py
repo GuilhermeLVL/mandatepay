@@ -104,7 +104,9 @@ def stands_out(call: dict[str, Any], history: list[dict[str, Any]]) -> dict[str,
         if largest is not None and amount > largest:
             notes.append(f"Larger than any you approved before (largest so far {largest}).")
     serious = len(off_record) * 3 + (0 if facts.get("verified") else 2)
-    return {"notes": notes, "score": serious + len(notes)}
+    # PayPal's own deadline for answering, when the record has one. The queue puts these first.
+    due = (facts.get("detail") or {}).get("answer_due")
+    return {"notes": notes, "score": serious + len(notes), "answer_due": due}
 
 
 def build(

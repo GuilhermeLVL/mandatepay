@@ -62,6 +62,7 @@ def status(settings: Settings) -> dict[str, Any]:
             }
             for name, label in PROVIDERS.items()
         ],
+        "notifications": {"webhook": bool(settings.notify_webhook_url)},
         "people": {
             "sign_in": bool(settings.approver_codes),
             "approvers": len(settings.approver_codes),

@@ -28,6 +28,7 @@ _DISPUTE = {
     "dispute_amount": {"value": "185.00", "currency_code": "USD"},
     "buyer": "marco@client.com",
     "tracking": "Delivered and signed for on 2026-09-28",
+    "seller_response_due_date": "2026-10-15",
 }
 _INVOICE = {
     "id": INVOICE_ID,

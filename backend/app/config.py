@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     # Offer "start over" in the console. Only ever available while sign-in is off. Turn it off
     # for anything that is not a demonstration.
     demo_reset: bool = True
+    # When a request stops for a person, POST a short notice here (a chat webhook, an internal
+    # service). The notice carries no customer text. Empty = no notices.
+    notify_webhook_url: str = ""
+    # Where the console is reached, for the link in a notice.
+    console_url: str = "http://127.0.0.1:5500/#console"
 
     payment_gateway: Literal["mock", "paypal"] = "mock"
     paypal_client_id: str = ""

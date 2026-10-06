@@ -224,6 +224,26 @@ def remove_rule(rule_id: str) -> dict[str, Any]:
 
 
 @server.tool()
+def import_customers(csv_text: str) -> dict[str, Any]:
+    """Add or replace customers from CSV text with the header
+    email,name,tier,since,lifetime_value. Returns how many went in and which lines did not."""
+    return _call("POST", "/routing/customers/import", {"csv": csv_text})
+
+
+@server.tool()
+def set_observe_only(on: bool) -> dict[str, Any]:
+    """Switch observe-only mode. While on, conditional rules are worked out and recorded but
+    not applied: only the base limits decide. Use it to see what new rules would change."""
+    return {"observe_only": _edit(lambda doc: doc.update(observe_only=on))["observe_only"]}
+
+
+@server.tool()
+def observed_report() -> dict[str, Any]:
+    """What the conditional rules would have changed while they were only being observed."""
+    return _call("GET", "/routing/observed")
+
+
+@server.tool()
 def set_base_limits(
     auto_refund_below: float | None = None,
     max_amount: float | None = None,

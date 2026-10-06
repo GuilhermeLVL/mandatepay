@@ -18,7 +18,7 @@ from app import routing
 from app.schemas import RunStatus
 from app.store import Store
 from app.toolkit.demo import SCENARIOS, custom_calls
-from mandatepay_guard import Approval, Guard, GuardPolicy, ToolCall, Verdict
+from mandatepay_guard import Approval, Guard, GuardPolicy, Risk, ToolCall, Verdict
 from mandatepay_guard.guard import Runner
 from mandatepay_guard.state import GuardState
 
@@ -39,6 +39,10 @@ class ToolkitState(TypedDict, total=False):
     approval: dict[str, Any] | None
     # Answers collected so far for the call that is waiting, when its route asks for several.
     approvals: list[dict[str, Any]]
+    # For the record of the run: who or what decided its last action, and its amount.
+    decided_by: str
+    amount: str | None
+    counterparty: str | None
     results: list[dict[str, Any]]
     status: str
     reason: str
@@ -128,6 +132,11 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
         current["routing"] = routing.assess(
             current, dict(state), store.events(), deps.get_routing()
         )
+        would = current["routing"].get("observed")
+        if would and (would["verdict"] != current["decision"]["verdict"] or would["route"]):
+            seen = {"action": call.tool, "base": current["decision"]["verdict"]}
+            seen |= {"would": would["verdict"], "rule": would["rule"]}
+            store.emit("rule_observed", seen, state["run_id"])
         return {"current": current, "approvals": []}
 
     def human_approval(state: ToolkitState) -> ToolkitState:
@@ -186,12 +195,21 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
             raw = deps.guard(state["run_id"]).execute(call, approval)
         planned = state["calls"][state["index"]]
         result = {"tool": call.tool, "why": planned.get("why", ""), **_outcome(raw)}
+        decided: ToolkitState = {}
+        if call.risk is not Risk.READ:
+            people = ", ".join(a.get("approver", "") for a in answers)
+            decided = {
+                "decided_by": people or "rules",
+                "amount": None if call.facts.amount is None else f"{call.facts.amount:.2f}",
+                "counterparty": route.get("subject"),
+            }
         return {
             "results": [*state.get("results", []), result],
             "index": state["index"] + 1,
             "approval": None,
             "approvals": [],
             "current": None,
+            **decided,
         }
 
     def finish(state: ToolkitState) -> ToolkitState:

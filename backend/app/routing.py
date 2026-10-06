@@ -50,7 +50,8 @@ class Stage(BaseModel):
 class Condition(BaseModel):
     """Every field that is set must hold. A field left out is not checked."""
 
-    actions: list[Risk] | None = None
+    # Guard classes ("money_out", "customer_facing"...) or "payment" for the buying agent.
+    actions: list[str] | None = None
     amount_min: Decimal | None = None
     amount_max: Decimal | None = None
     tiers: list[Tier] | None = None
@@ -77,6 +78,8 @@ class Routing(BaseModel):
     customers: list[Customer] = Field(default_factory=list)
     # Tried in order; the first one that matches decides.
     rules: list[Rule] = Field(default_factory=list)
+    # Work out and record what the rules would do, but apply only the base limits.
+    observe_only: bool = False
 
     @model_validator(mode="after")
     def _consistent(self) -> "Routing":
@@ -269,7 +272,68 @@ def assess(
                 "exception": True,
                 "reasons": [f"Allowed by rule '{rule.name}'."],
             }
-    return outcome
+    return _observed(outcome, call["decision"], routing)
+
+
+def _observed(outcome: dict[str, Any], base: dict[str, Any], routing: Routing) -> dict[str, Any]:
+    """In observe-only mode, keep what a rule would have done on the side and apply the base."""
+    if not routing.observe_only or outcome["rule"] is None:
+        return outcome
+    would = {k: outcome[k] for k in ("verdict", "rule", "route", "exception")}
+    return outcome | {
+        "verdict": base["verdict"],
+        "rule": None,
+        "route": [],
+        "exception": False,
+        "reasons": list(base.get("reasons") or []),
+        "observed": would,
+    }
+
+
+def assess_payment(
+    intent: dict[str, Any], decision: dict[str, Any], routing: Routing
+) -> dict[str, Any]:
+    """What the conditional rules make of a purchase the signed budget has already judged.
+
+    A rule can refuse a payment or send it to people, even one the budget allows. It cannot let
+    one through: the budget someone signed stays the limit, so "allow" rules are skipped.
+    """
+    base = decision["verdict"]
+    failed = [r["message"] for r in decision.get("rules", []) if r["outcome"] != "ALLOW"]
+    outcome: dict[str, Any] = {
+        "verdict": base,
+        "rule": None,
+        "route": [],
+        "reasons": failed,
+        "exception": False,
+    }
+    if base == "DENY":
+        return outcome
+    ctx = {
+        "risk": "payment",
+        "amount": _amount(intent.get("amount")),
+        "customer": None,
+        "tenure_months": None,
+        "refunds_30d": 0,
+        "signals": dossier.text_signals(intent.get("justification") or ""),
+    }
+    rule = next(
+        (r for r in routing.rules if r.enabled and r.then != "allow" and _matches(r.when, ctx)),
+        None,
+    )
+    if rule is None:
+        return outcome
+    outcome["rule"] = {"id": rule.id, "name": rule.name}
+    if rule.then == "deny":
+        outcome |= {"verdict": "DENY", "reasons": [f"Rule '{rule.name}' never allows this."]}
+    else:
+        who = ", then ".join(s.group for s in rule.route) or "a person"
+        outcome |= {
+            "verdict": "REVIEW",
+            "route": [s.model_dump() for s in rule.route],
+            "reasons": [*failed, f"Rule '{rule.name}' sends it to {who}."],
+        }
+    return _observed(outcome, {"verdict": base, "reasons": failed}, routing)
 
 
 def slots(route: list[dict[str, Any]]) -> list[str]:
