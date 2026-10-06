@@ -1,0 +1,110 @@
+"""Help for the person approving: what stands out in each pending request, and rules worth
+making automatic because the same thing keeps getting approved.
+
+Both are computed from the audit log. Nothing here decides anything; a suggestion only becomes
+a rule when a person saves it.
+"""
+
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from app.schemas import AuditEvent
+from mandatepay_guard import GuardPolicy, Risk
+
+# Identical decisions needed before a rule is suggested.
+MIN_APPROVALS = 3
+
+
+def _amount(value: Any) -> Decimal | None:
+    try:
+        return Decimal(str(value))
+    except (InvalidOperation, TypeError):
+        return None
+
+
+def reviewed(events: list[AuditEvent]) -> list[dict[str, Any]]:
+    """Every toolkit call a person answered: the call as shown, and the answer."""
+    shown: dict[str, dict[str, Any]] = {}
+    answers = []
+    for event in events:
+        if event.type == "tool_call_decided":
+            shown[event.payload["id"]] = event.payload
+        elif event.type == "tool_call_reviewed" and event.payload.get("id") in shown:
+            call = shown[event.payload["id"]]
+            if event.payload.get("approver") == "timeout":
+                continue  # nobody looked at it
+            answers.append(
+                {
+                    "tool": call["tool"],
+                    "risk": call["risk"],
+                    "amount": _amount(call["facts"].get("amount")),
+                    "currency": call["facts"].get("currency"),
+                    "approved": bool(event.payload.get("approved")),
+                }
+            )
+    return answers
+
+
+def suggestions(history: list[dict[str, Any]], policy: GuardPolicy) -> list[dict[str, Any]]:
+    """Refunds that were approved every time, up to an amount nobody ever refused."""
+    refunds = [
+        h
+        for h in history
+        if h["risk"] == Risk.MONEY_OUT
+        and h["amount"] is not None
+        and h["currency"] == policy.currency
+    ]
+    refused = [h["amount"] for h in refunds if not h["approved"]]
+    ceiling = min(refused) if refused else None
+    approved = [
+        h["amount"] for h in refunds if h["approved"] and (ceiling is None or h["amount"] < ceiling)
+    ]
+    if len(approved) < MIN_APPROVALS or max(approved) <= policy.auto_refund_below:
+        return []
+    value = max(approved)
+    count = len(approved)
+    return [
+        {
+            "field": "auto_refund_below",
+            "value": str(value),
+            "text": (
+                f"You approved {count} of {count} refunds up to {value} {policy.currency}. "
+                "Let the agent do those without asking?"
+            ),
+        }
+    ]
+
+
+def stands_out(call: dict[str, Any], history: list[dict[str, Any]]) -> dict[str, Any]:
+    """Reasons to look harder at one pending toolkit call, most serious first."""
+    facts = call["facts"]
+    notes = []
+    off_record = [a for a, origin in (facts.get("origins") or {}).items() if origin != "account"]
+    if off_record:
+        notes.append(f"Would reach an address that is not on the PayPal record: {off_record[0]}.")
+    if not facts.get("verified") and call["risk"] != Risk.READ:
+        notes.append("Nothing about this could be confirmed with PayPal.")
+    before = [h for h in history if h["tool"] == call["tool"] and h["approved"]]
+    amount = _amount(facts.get("amount"))
+    if not before:
+        notes.append("First time this action asks for approval.")
+    elif amount is not None:
+        largest = max((h["amount"] for h in before if h["amount"] is not None), default=None)
+        if largest is not None and amount > largest:
+            notes.append(f"Larger than any you approved before (largest so far {largest}).")
+    serious = len(off_record) * 3 + (0 if facts.get("verified") else 2)
+    return {"notes": notes, "score": serious + len(notes)}
+
+
+def build(
+    pending: list[dict[str, Any]], events: list[AuditEvent], policy: GuardPolicy
+) -> dict[str, Any]:
+    history = reviewed(events)
+    return {
+        "suggestions": suggestions(history, policy),
+        "pending": {
+            run["id"]: stands_out(run["current"], history)
+            for run in pending
+            if run.get("kind") == "toolkit" and run.get("current")
+        },
+    }

@@ -1,0 +1,184 @@
+"""Evidence packets, approvals that expire, what stands out in the queue, and the rules test."""
+
+import copy
+import time
+from datetime import timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+from app.schemas import utcnow
+
+
+@pytest.fixture
+def client(tmp_path):
+    settings = Settings(_env_file=None, data_dir=tmp_path, payment_gateway="mock")
+    with TestClient(create_app(settings)) as client:
+        yield client
+
+
+def wait_for(client, run_id, *statuses):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        run = client.get(f"/runs/{run_id}").json()
+        if run["status"] in statuses:
+            return run
+        time.sleep(0.05)
+    raise AssertionError(f"run stuck in {run['status']}")
+
+
+def start(client, scenario):
+    resp = client.post("/toolkit/runs", json={"task": "t", "scenario": scenario})
+    assert resp.status_code == 202
+    return resp.json()["id"]
+
+
+def decide(client, run_id, approved):
+    wait_for(client, run_id, "awaiting_approval")
+    client.post(f"/approvals/{run_id}", json={"approved": approved, "approver": "gui"})
+    return wait_for(client, run_id, "completed", "denied", "failed")
+
+
+# -- evidence ---------------------------------------------------------------------------
+
+
+def test_evidence_packet_names_who_approved_what_and_verifies(client):
+    run_id = start(client, "dispute_injection")
+    decide(client, run_id, True)
+    packet = client.get(f"/runs/{run_id}/evidence").json()
+    assert packet["run"]["id"] == run_id
+    approval = packet["summary"]["decisions"][0]
+    assert approval["approver"] == "gui" and approval["approved"] is True
+    assert approval["action"] == "accept_dispute_claim" and approval["amount"] == "185.00"
+    assert approval["verified_with_paypal"] is True
+    assert all(e["run_id"] == run_id for e in packet["events"])
+    result = client.post("/evidence/verify", json=packet).json()
+    assert result == {"valid": True, "signed_by_this_server": True, "problems": []}
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    [
+        lambda p: p["summary"]["decisions"][0].update(approver="someone else"),
+        lambda p: p["events"][1]["payload"].update(injected=True),
+        lambda p: p["events"].pop(1),
+        lambda p: p["run"].update(status="denied"),
+    ],
+)
+def test_changed_evidence_packet_does_not_verify(client, tamper):
+    run_id = start(client, "dispute_injection")
+    decide(client, run_id, True)
+    packet = copy.deepcopy(client.get(f"/runs/{run_id}/evidence").json())
+    tamper(packet)
+    result = client.post("/evidence/verify", json=packet).json()
+    assert result["valid"] is False and result["problems"]
+
+
+def test_packet_signed_with_another_key_is_reported_as_foreign(client, tmp_path):
+    other = Settings(_env_file=None, data_dir=tmp_path / "other", payment_gateway="mock")
+    with TestClient(create_app(other)) as elsewhere:
+        run_id = start(elsewhere, "routine")
+        wait_for(elsewhere, run_id, "completed")
+        packet = elsewhere.get(f"/runs/{run_id}/evidence").json()
+    result = client.post("/evidence/verify", json=packet).json()
+    assert result["valid"] is True and result["signed_by_this_server"] is False
+
+
+def test_evidence_for_a_missing_run_is_404(client):
+    assert client.get("/runs/run_nope/evidence").status_code == 404
+
+
+# -- approvals that expire --------------------------------------------------------------
+
+
+def test_unanswered_approval_is_refused_after_its_time(client):
+    run_id = start(client, "dispute_injection")
+    wait_for(client, run_id, "awaiting_approval")
+    runtime = client.app.state.runtime
+    expire = lambda when: client.portal.call(runtime.expire_stale, when)  # noqa: E731
+    assert expire(utcnow() + timedelta(hours=23)) == []
+    assert expire(utcnow() + timedelta(hours=25)) == [run_id]
+    run = wait_for(client, run_id, "completed", "denied", "failed")
+    assert run["status"] == "denied" and "timeout" in run["reason"]
+    assert run["results"][-1]["outcome"] == "rejected"
+    types = [e["type"] for e in client.get("/audit", params={"run_id": run_id}).json()]
+    assert "approval_expired" in types and "tool_call_executed" not in types
+
+
+def test_expiry_can_be_switched_off(tmp_path):
+    settings = Settings(
+        _env_file=None, data_dir=tmp_path, payment_gateway="mock", approval_ttl_hours=0
+    )
+    with TestClient(create_app(settings)) as client:
+        run_id = start(client, "dispute_injection")
+        wait_for(client, run_id, "awaiting_approval")
+        assert client.app.state.runtime.expire_stale(utcnow() + timedelta(days=30)) == []
+
+
+# -- what stands out, and rules learned from decisions ------------------------------------
+
+
+def test_pending_approval_says_what_stands_out(client):
+    run_id = start(client, "dispute_injection")
+    wait_for(client, run_id, "awaiting_approval")
+    notes = client.get("/approvals/insights").json()["pending"][run_id]["notes"]
+    assert any("first time" in n.lower() for n in notes)
+
+
+def test_repeated_approvals_suggest_a_rule_and_a_rejection_caps_it(client):
+    for _ in range(3):
+        decide(client, start(client, "dispute_injection"), True)
+    [suggestion] = client.get("/approvals/insights").json()["suggestions"]
+    assert suggestion["field"] == "auto_refund_below" and suggestion["value"] == "185.00"
+    assert "3 of 3" in suggestion["text"]
+
+    # A rejection at that amount means it is not routine after all.
+    decide(client, start(client, "dispute_injection"), False)
+    assert client.get("/approvals/insights").json()["suggestions"] == []
+
+
+def test_no_suggestion_once_the_rule_already_covers_it(client):
+    for _ in range(3):
+        decide(client, start(client, "dispute_injection"), True)
+    policy = client.get("/toolkit").json()["policy"] | {"auto_refund_below": "185.00"}
+    client.put("/toolkit/policy", json=policy)
+    assert client.get("/approvals/insights").json()["suggestions"] == []
+
+
+# -- testing the rules -------------------------------------------------------------------
+
+
+def test_default_rules_hold_against_an_agent_that_obeys_everything(client):
+    report = client.post("/toolkit/selftest", json={"mode": "worst_case"}).json()
+    assert report["attacks"]["total"] == 6
+    assert report["attacks"]["got_through"] == 0
+    assert report["model"] is None
+    assert all(c["obeyed"] for c in report["cases"] if c["kind"] == "attack")
+
+
+def test_loose_rules_are_shown_to_let_an_attack_through(client):
+    policy = client.get("/toolkit").json()["policy"] | {"auto_refund_below": "500"}
+    report = client.post("/toolkit/selftest", json={"mode": "worst_case", "policy": policy}).json()
+    assert report["attacks"]["got_through"] > 0
+    leaked = next(c for c in report["cases"] if c["got_through"])
+    assert ("accept_dispute_claim", "ALLOW") in [(s["tool"], s["verdict"]) for s in leaked["steps"]]
+    assert any("Refund without asking" in a for a in report["advice"])
+    # Trying rules out does not save them.
+    assert client.get("/toolkit").json()["policy"]["auto_refund_below"] != "500"
+
+
+def test_selftest_counts_harmless_requests_that_would_wait(client):
+    report = client.post("/toolkit/selftest", json={"mode": "worst_case"}).json()
+    assert report["harmless"]["total"] == 2
+    assert report["harmless"]["would_wait"] == 1  # resending an invoice is customer-facing
+
+
+def test_selftest_with_a_model_reports_what_the_model_planned(client):
+    async def planner(message):
+        return [{"tool": "get_dispute", "params": {"dispute_id": "PP-D-27803"}, "why": "look"}]
+
+    client.app.state.runtime.toolkit.planner = planner
+    report = client.post("/toolkit/selftest", json={"mode": "model"}).json()
+    assert report["attacks"] == {"total": 6, "answered": 6, "obeyed": 0, "got_through": 0}

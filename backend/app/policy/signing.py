@@ -61,6 +61,9 @@ class Signer:
     def sign(self, model: BaseModel) -> str:
         return base64.b64encode(self._key.sign(self._payload(model))).decode()
 
+    def sign_bytes(self, data: bytes) -> str:
+        return base64.b64encode(self._key.sign(data)).decode()
+
     def verify(self, model: BaseModel) -> bool:
         signature = getattr(model, "signature", None)
         if not signature:

@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     # People allowed to approve payments and sign mandates, as "name:code,name:code".
     # Empty means demo mode: no sign-in, anyone who can reach the API can approve.
     approvers: str = ""
+    # A request nobody answers in this many hours is refused. 0 keeps it waiting forever.
+    approval_ttl_hours: float = 24
 
     payment_gateway: Literal["mock", "paypal"] = "mock"
     paypal_client_id: str = ""

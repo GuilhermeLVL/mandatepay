@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -38,8 +38,15 @@ class Runtime:
     settle_interval = 3.0
     settle_attempts = 20
 
-    def __init__(self, deps: Deps, checkpointer, toolkit: ToolkitDeps | None = None) -> None:
+    def __init__(
+        self,
+        deps: Deps,
+        checkpointer,
+        toolkit: ToolkitDeps | None = None,
+        approval_ttl: timedelta | None = None,
+    ) -> None:
         self.deps = deps
+        self.approval_ttl = approval_ttl
         self.store = deps.store
         self.graph = build_graph(deps, checkpointer)
         self.toolkit = toolkit
@@ -136,6 +143,33 @@ class Runtime:
             raise RunConflict(f"Run '{run_id}' is not awaiting approval")
         self._spawn(self.drive(run_id, Command(resume=answer.model_dump())))
 
+    def expire_stale(self, now: datetime | None = None) -> list[str]:
+        """Refuse every request that has waited longer than allowed. Returns the run ids."""
+        if not self.approval_ttl:
+            return []
+        now = now or utcnow()
+        hours = self.approval_ttl.total_seconds() / 3600
+        expired = []
+        for run in self.store.list_runs(RunStatus.AWAITING_APPROVAL):
+            since = datetime.fromisoformat(run.get("waiting_since") or run["created_at"])
+            if now - since <= self.approval_ttl:
+                continue
+            answer = ApprovalRequest(
+                approved=False, approver="timeout", note=f"No answer in {hours:g} hours."
+            )
+            try:
+                self.resolve(run["id"], answer)
+            except RunConflict:
+                continue  # someone answered in the meantime
+            self.store.emit("approval_expired", {"waited_since": since.isoformat()}, run["id"])
+            expired.append(run["id"])
+        return expired
+
+    async def expire_loop(self, every: float = 60) -> None:
+        while True:
+            self.expire_stale()
+            await asyncio.sleep(every)
+
     async def drive(self, run_id: str, graph_input: Any) -> None:
         """Run the graph until it finishes or pauses on a human approval."""
         config = {"configurable": {"thread_id": run_id}}
@@ -152,6 +186,7 @@ class Runtime:
 
         state = {k: v for k, v in snapshot.values.items() if k not in ("run_id", "status")}
         if snapshot.next:
+            state["waiting_since"] = utcnow().isoformat()
             self.store.update_run(run_id, RunStatus.AWAITING_APPROVAL, **state)
             waiting = (
                 {"intent_id": state["intent"]["id"]}

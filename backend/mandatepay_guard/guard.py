@@ -218,10 +218,12 @@ class Guard:
             if now.decision.verdict is Verdict.DENY:
                 return self._blocked(now, "denied", now.decision.reasons)
             if now.decision.verdict is Verdict.REVIEW:
+                if approval is not None:
+                    # Recorded whichever way it went: a refusal is a decision too.
+                    self.audit("tool_call_reviewed", {"id": now.id, **approval.model_dump()})
                 refusal = self._refusal(now, approval)
                 if refusal:
                     return self._blocked(now, "rejected", [refusal])
-                self.audit("tool_call_reviewed", {"id": now.id, **approval.model_dump()})
 
             with self._rate_lock:
                 # Counted and claimed together, so parallel calls cannot all slip under the

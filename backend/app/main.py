@@ -1,14 +1,18 @@
 import asyncio
 import hmac
 from contextlib import asynccontextmanager
+from datetime import timedelta
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from paypal_agent_toolkit.shared.api import PayPalAPI
 from paypal_agent_toolkit.shared.configuration import Context
+from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
+from app import evidence, insights
 from app.catalog import MERCHANTS, OFFERS, SCENARIOS
 from app.config import Settings
 from app.graph.build import Deps
@@ -36,12 +40,20 @@ from app.schemas import (
 )
 from app.service import RunConflict, Runtime
 from app.store import Store
+from app.toolkit import selftest
 from app.toolkit.demo import POLICY, DemoPayPalAPI, HybridAPI
 from app.toolkit.demo import SCENARIOS as TOOLKIT_SCENARIOS
 from app.toolkit.graph import ToolkitDeps
 from app.toolkit.planner import ToolkitPlanner
 from mandatepay_guard import RISK, GuardPolicy
 from mandatepay_guard.state import SqliteState
+
+
+class SelfTest(BaseModel):
+    # worst_case: an agent that does whatever each message asks. model: the configured model.
+    mode: Literal["worst_case", "model"] = "worst_case"
+    # Rules to try. Left out, the saved ones are used. Never saved by the test.
+    policy: GuardPolicy | None = None
 
 
 def make_gateway(settings: Settings) -> PaymentGateway:
@@ -120,11 +132,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         toolkit = make_toolkit(settings, store)
         async with AsyncSqliteSaver.from_conn_string(str(settings.checkpoint_path)) as saver:
-            runtime = Runtime(deps, saver, toolkit)
+            ttl = timedelta(hours=settings.approval_ttl_hours) or None
+            runtime = Runtime(deps, saver, toolkit, approval_ttl=ttl)
             if settings.seed_demo:
                 runtime.seed_demo()
             app.state.runtime = runtime
+            sweeper = asyncio.create_task(runtime.expire_loop())
             yield
+            sweeper.cancel()
             await runtime.wait_idle()
         if isinstance(gateway, PayPalGateway):
             await gateway.aclose()
@@ -237,6 +252,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rt(request).store.emit("guard_policy_changed", policy.model_dump(mode="json"))
         return policy.model_dump(mode="json")
 
+    @app.post("/toolkit/selftest")
+    async def toolkit_selftest(data: SelfTest, request: Request) -> dict:
+        toolkit = rt(request).toolkit
+        policy = data.policy or toolkit.policy
+        if data.mode == "worst_case":
+            return await selftest.run(policy)
+        names = [n.strip() for n in settings.llm_provider.split(",")]
+        model = next(
+            (getattr(settings, f"{n}_model") for n in names if n in ("groq", "openrouter")), None
+        )
+        return await selftest.run(policy, toolkit.planner, model or "configured model")
+
     @app.post("/toolkit/runs", status_code=202)
     async def start_toolkit_run(data: ToolkitRunCreate, request: Request) -> dict:
         if data.scenario is not None and data.scenario not in TOOLKIT_SCENARIOS:
@@ -253,6 +280,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if run is None:
             raise HTTPException(404, "Run not found")
         return run
+
+    @app.get("/runs/{run_id}/evidence")
+    def run_evidence(run_id: str, request: Request) -> dict:
+        runtime = rt(request)
+        run = runtime.store.get_run(run_id)
+        if run is None:
+            raise HTTPException(404, "Run not found")
+        return evidence.build(run, runtime.store.events(run_id=run_id), runtime.deps.signer)
+
+    @app.post("/evidence/verify")
+    def verify_evidence(packet: dict[str, Any], request: Request) -> dict:
+        return evidence.verify(packet, rt(request).deps.signer.public_key_b64)
+
+    @app.get("/approvals/insights")
+    def approval_insights(request: Request) -> dict:
+        runtime = rt(request)
+        pending = runtime.store.list_runs(RunStatus.AWAITING_APPROVAL)
+        return insights.build(pending, runtime.store.events(), runtime.toolkit.policy)
 
     @app.get("/approvals")
     def list_approvals(request: Request) -> list[dict]:
