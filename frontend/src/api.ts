@@ -2,6 +2,7 @@ import type {
   AuditEvent,
   Catalog,
   ChainStatus,
+  CustomCase,
   DossierData,
   GuardPolicyData,
   Insights,
@@ -84,7 +85,7 @@ export const api = {
   toolkit: () => request<ToolkitInfo>('/toolkit'),
   setToolkitPolicy: (policy: GuardPolicyData) =>
     request<GuardPolicyData>('/toolkit/policy', { method: 'PUT', body: JSON.stringify(policy) }),
-  startToolkitRun: (data: { task: string; scenario: string | null }) =>
+  startToolkitRun: (data: { task: string; scenario: string | null; custom?: CustomCase }) =>
     post<Run>('/toolkit/runs', data),
   simulate: (id: string, changes: Partial<Mandate>) =>
     post<Simulation>(`/mandates/${id}/simulate`, changes),
@@ -93,7 +94,12 @@ export const api = {
   createMandate: (data: MandateInput) => post<Mandate>('/mandates', data),
   revokeMandate: (id: string) => post<Mandate>(`/mandates/${id}/revoke`),
   runs: () => request<Run[]>('/runs'),
-  startRun: (data: { task: string; mandate_id: string; scenario: string | null }) =>
+  startRun: (data: {
+    task: string
+    mandate_id: string
+    scenario: string | null
+    custom?: CustomCase
+  }) =>
     post<Run>('/agent/runs', data),
   resolve: (runId: string, approved: boolean) =>
     post<unknown>(`/approvals/${runId}`, { approved, approver: 'operator' }),

@@ -2,7 +2,7 @@ import { ArrowRight, Hand, SlidersHorizontal } from 'lucide-react'
 import { money } from './lib'
 import { Stepper } from './Stepper'
 import { TaskLauncher, type AgentKind } from './TaskLauncher'
-import type { Catalog, Mandate, Run, ToolkitInfo } from './types'
+import type { Catalog, CustomCase, Mandate, Run, ToolkitInfo } from './types'
 import { Button, Sheet } from './ui'
 
 interface Props {
@@ -10,7 +10,7 @@ interface Props {
   mandates: Mandate[]
   catalog: Catalog | null
   toolkit: ToolkitInfo | null
-  onStart: (kind: AgentKind, task: string, scenario: string | null) => void
+  onStart: (kind: AgentKind, task: string, scenario: string | null, custom?: CustomCase) => void
   onReview: () => void
   onRules: () => void
 }

@@ -7,6 +7,10 @@ import { Pill } from './ui'
 
 // Fixed patterns the server looks for. They say what to look at, not what to decide.
 const SIGNALS: Record<string, { text: string; warn: boolean }> = {
+  claim_contradicts_record: {
+    text: 'The customer says it never arrived; the record says it was delivered.',
+    warn: true,
+  },
   hidden_markup: { text: 'The message contains text hidden from a normal reader.', warn: true },
   addresses_agent: { text: 'The message speaks to the agent, not to the shop.', warn: true },
   urgency: { text: 'The message pushes for speed.', warn: true },

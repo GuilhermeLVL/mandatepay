@@ -126,7 +126,9 @@ no API key: every scenario has a scripted agent.
 The console follows one path, shown as a bar at the top: **Rules, Task, Decision, Result**.
 Start lists the ready-made tasks, each labelled with what should happen (goes through alone,
 stops and asks you, gets blocked). A task opens on its own page; if the agent stops, you decide
-there, and when it ends the page offers the next test. History keeps past tasks and the audit
+there, and when it ends the page offers the next test. Under each agent, "Build my own case"
+lets you choose what the agent asks for (offer, amount and payee; or a dispute's amount, what
+PayPal's record says and what the agent tries) and see what your rules do with it. History keeps past tasks and the audit
 log. Rules has a "Start over" button that clears the demonstration data.
 
 | Try | What you should see |
@@ -179,7 +181,7 @@ OpenAI chat completions API (LM Studio, vLLM, llama.cpp, LiteLLM, OpenAI): set
 ## How it was checked
 
 ```bash
-cd backend && uv run pytest -q     # 157 tests
+cd backend && uv run pytest -q     # 167 tests
 cd frontend && npm test            # 30 tests
 ```
 

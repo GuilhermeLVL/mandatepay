@@ -1,7 +1,8 @@
 import { Headset, Play, ShoppingCart } from 'lucide-react'
-import { useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { DisputeBuilder, PurchaseBuilder } from './CaseBuilder'
 import { EXPECT, EXPECT_LABEL } from './lib'
-import type { Catalog, Mandate, ToolkitInfo } from './types'
+import type { Catalog, CustomCase, Mandate, ToolkitInfo } from './types'
 import { Button, Pill, Sheet } from './ui'
 
 export type AgentKind = 'buyer' | 'merchant'
@@ -29,7 +30,7 @@ interface Props {
   toolkit: ToolkitInfo | null
   // Marks the task a first-time visitor should try first.
   startHere: boolean
-  onStart: (kind: AgentKind, task: string, scenario: string | null) => void
+  onStart: (kind: AgentKind, task: string, scenario: string | null, custom?: CustomCase) => void
 }
 
 /** The two demo agents side by side, each with ready-made tasks that say what to expect. */
@@ -42,14 +43,21 @@ export function TaskLauncher({ mandate, catalog, toolkit, startHere, onStart }: 
         unavailable={mandate ? null : 'This agent has no budget yet. Add one under Rules.'}
         recommended={startHere ? 'auto_approve' : null}
         onStart={onStart}
-      />
+      >
+        <PurchaseBuilder
+          catalog={catalog}
+          onStart={(task, custom) => onStart('buyer', task, null, custom)}
+        />
+      </AgentColumn>
       <AgentColumn
         kind="merchant"
         scenarios={toolkit?.scenarios ?? []}
         unavailable={null}
         recommended={null}
         onStart={onStart}
-      />
+      >
+        <DisputeBuilder onStart={(task, custom) => onStart('merchant', task, null, custom)} />
+      </AgentColumn>
     </div>
   )
 }
@@ -60,8 +68,11 @@ function AgentColumn({
   unavailable,
   recommended,
   onStart,
+  children,
 }: {
   kind: AgentKind
+  // The form for building a case by hand.
+  children: ReactNode
   scenarios: { id: string; label: string; task: string }[]
   unavailable: string | null
   recommended: string | null
@@ -117,7 +128,17 @@ function AgentColumn({
 
           <details className="mt-auto pt-4">
             <summary className="cursor-pointer text-sm font-semibold text-brand-deep">
-              Write my own
+              Build my own case
+            </summary>
+            <p className="mt-2 text-xs text-muted">
+              You choose what the agent asks for. Your rules decide what happens to it.
+            </p>
+            {children}
+          </details>
+
+          <details className="pt-3">
+            <summary className="cursor-pointer text-sm font-semibold text-brand-deep">
+              Let a real model decide
             </summary>
             <form
               className="mt-3 flex flex-wrap gap-2"

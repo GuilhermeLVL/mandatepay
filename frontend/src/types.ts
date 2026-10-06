@@ -132,8 +132,19 @@ export interface Merchant {
   payee: string
 }
 
+// A case built by hand in the console, for either agent.
+export type CustomCase =
+  | { offer_id: string; amount: string | null; payee: string | null }
+  | {
+      dispute_amount: string
+      delivered: boolean
+      accept_dispute: boolean
+      send_invoice_to: string | null
+    }
+
 export interface Catalog {
   merchants: Merchant[]
+  offers: { id: string; merchant_id: string; title: string; price: string; currency: string }[]
   scenarios: { id: string; label: string; task: string }[]
 }
 

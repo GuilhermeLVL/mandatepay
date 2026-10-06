@@ -13,7 +13,15 @@ import { SetupView } from './SetupView'
 import { SignIn } from './SignIn'
 import type { AgentKind } from './TaskLauncher'
 import { firstVisit, Welcome } from './Welcome'
-import type { AuditEvent, Catalog, ChainStatus, Mandate, Run, ToolkitInfo } from './types'
+import type {
+  AuditEvent,
+  Catalog,
+  ChainStatus,
+  CustomCase,
+  Mandate,
+  Run,
+  ToolkitInfo,
+} from './types'
 
 // The three places in the top bar. A running task, the approval queue and the audit log are
 // reached from inside them.
@@ -98,6 +106,15 @@ export default function App() {
     }
   }, [refresh])
 
+  // The live feed normally says when something changed. While an agent is working, also ask
+  // directly, so a feed that went quiet (a proxy, a dropped connection) cannot freeze the page.
+  const working = runs.some((r) => r.status === 'running' || r.status === 'resuming')
+  useEffect(() => {
+    if (!working) return
+    const timer = window.setInterval(refresh, 1500)
+    return () => window.clearInterval(timer)
+  }, [working, refresh])
+
   const waiting = runs.filter((r) => r.status === 'awaiting_approval').length
 
   function go(console: boolean) {
@@ -111,13 +128,18 @@ export default function App() {
     document.querySelector('[data-scroll]')?.scrollTo(0, 0)
   }
 
-  async function start(kind: AgentKind, task: string, scenario: string | null) {
+  async function start(
+    kind: AgentKind,
+    task: string,
+    scenario: string | null,
+    custom?: CustomCase,
+  ) {
     const mandate = mandates.find((m) => !m.revoked)
     try {
       const run =
         kind === 'buyer'
-          ? await api.startRun({ task, mandate_id: mandate!.id, scenario })
-          : await api.startToolkitRun({ task, scenario })
+          ? await api.startRun({ task, mandate_id: mandate!.id, scenario, custom })
+          : await api.startToolkitRun({ task, scenario, custom })
       // The task gets a page of its own; if it stops for approval, the decision is made there.
       setRuns((prev) => (prev.some((r) => r.id === run.id) ? prev : [run, ...prev]))
       setFocusId(run.id)

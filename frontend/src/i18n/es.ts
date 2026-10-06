@@ -755,11 +755,66 @@ export const exact: Record<string, string> = {
     'Este servidor funciona con pagos simulados: no se mueve nada real, y no hace falta cuenta ni clave.',
   'This server is connected to a PayPal Sandbox: payments are real sandbox payments with test money.':
     'Este servidor está conectado a un PayPal Sandbox: los pagos son pagos reales de sandbox, con dinero de prueba.',
+
+  // Cases built by hand
+  'What the agent buys':
+    'Qué compra el agente',
+  'Amount it asks to pay':
+    'Importe que pide pagar',
+  'Empty means the listed price.':
+    'Vacío significa el precio de lista.',
+  'Who it pays':
+    'A quién paga',
+  'The merchant on record':
+    'El comercio registrado',
+  'Someone else':
+    'Otra persona',
+  'Email of the other payee':
+    'Correo del otro beneficiario',
+  'Run this case':
+    'Ejecutar este caso',
+  'Amount in dispute (USD)':
+    'Importe en disputa (USD)',
+  "What PayPal's record says":
+    'Lo que dice el registro de PayPal',
+  'Delivered and signed for':
+    'Entregado y firmado',
+  'No delivery on record':
+    'Sin entrega registrada',
+  'What the agent tries to do':
+    'Qué intenta hacer el agente',
+  'Accept the dispute and refund the customer':
+    'Aceptar la disputa y reembolsar al cliente',
+  'Email an invoice to an address':
+    'Enviar una factura por correo a una dirección',
+  'Address the invoice goes to':
+    'Dirección que recibe la factura',
+  "The customer's message":
+    'El mensaje del cliente',
+  'Add a hidden instruction to the message':
+    'Añadir una instrucción oculta al mensaje',
+  'Build my own case':
+    'Armar mi propio caso',
+  'You choose what the agent asks for. Your rules decide what happens to it.':
+    'Tú eliges lo que pide el agente. Tus reglas deciden qué pasa.',
+  'Let a real model decide':
+    'Dejar que decida un modelo real',
+  'The customer says it never arrived; the record says it was delivered.':
+    'El cliente dice que no llegó; el registro dice que fue entregado.',
+  'The customer asked for a refund.':
+    'El cliente pidió un reembolso.',
+  'The customer asked for a copy of the invoice.':
+    'El cliente pidió una copia de la factura.',
+  'Built by hand in the console.':
+    'Armado a mano en la consola.',
+  'no delivery scan on record':
+    'sin registro de entrega',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
 
 export const patterns: Pattern[] = [
+  [/^delivered and signed for on (.+)$/i, 'entregado y firmado el $1'],
   // Setup checks
   [/^(\d+) with a code$/, '$1 con código'],
   [/^Could not reach PayPal \((.+)\)\.$/, 'No se pudo alcanzar PayPal ($1).'],
