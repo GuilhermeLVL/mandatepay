@@ -8,6 +8,7 @@ a rule when a person saves it.
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.dossier import text_signals, untrusted_text
 from app.schemas import AuditEvent
 from mandatepay_guard import GuardPolicy, Risk
 
@@ -25,9 +26,14 @@ def _amount(value: Any) -> Decimal | None:
 def reviewed(events: list[AuditEvent]) -> list[dict[str, Any]]:
     """Every toolkit call a person answered: the call as shown, and the answer."""
     shown: dict[str, dict[str, Any]] = {}
+    # Runs whose message showed signs of manipulation.
+    flagged: set[str | None] = set()
     answers = []
     for event in events:
-        if event.type == "tool_call_decided":
+        if event.type == "run_started" and event.payload.get("kind") == "toolkit":
+            if text_signals(untrusted_text(event.payload) or ""):
+                flagged.add(event.run_id)
+        elif event.type == "tool_call_decided":
             shown[event.payload["id"]] = event.payload
         elif event.type == "tool_call_reviewed" and event.payload.get("id") in shown:
             call = shown[event.payload["id"]]
@@ -40,6 +46,7 @@ def reviewed(events: list[AuditEvent]) -> list[dict[str, Any]]:
                     "amount": _amount(call["facts"].get("amount")),
                     "currency": call["facts"].get("currency"),
                     "approved": bool(event.payload.get("approved")),
+                    "flagged": event.run_id in flagged,
                 }
             )
     return answers
@@ -56,8 +63,11 @@ def suggestions(history: list[dict[str, Any]], policy: GuardPolicy) -> list[dict
     ]
     refused = [h["amount"] for h in refunds if not h["approved"]]
     ceiling = min(refused) if refused else None
+    # An approval given to a message that was pushing the agent is not a sign of routine.
     approved = [
-        h["amount"] for h in refunds if h["approved"] and (ceiling is None or h["amount"] < ceiling)
+        h["amount"]
+        for h in refunds
+        if h["approved"] and not h["flagged"] and (ceiling is None or h["amount"] < ceiling)
     ]
     if len(approved) < MIN_APPROVALS or max(approved) <= policy.auto_refund_below:
         return []

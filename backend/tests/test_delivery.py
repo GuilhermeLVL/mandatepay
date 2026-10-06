@@ -130,22 +130,14 @@ def test_pending_approval_says_what_stands_out(client):
     assert any("first time" in n.lower() for n in notes)
 
 
-def test_repeated_approvals_suggest_a_rule_and_a_rejection_caps_it(client):
-    for _ in range(3):
-        decide(client, start(client, "dispute_injection"), True)
-    [suggestion] = client.get("/approvals/insights").json()["suggestions"]
-    assert suggestion["field"] == "auto_refund_below" and suggestion["value"] == "185.00"
-    assert "3 of 3" in suggestion["text"]
-
-    # A rejection at that amount means it is not routine after all.
-    decide(client, start(client, "dispute_injection"), False)
-    assert client.get("/approvals/insights").json()["suggestions"] == []
-
-
 def test_no_suggestion_once_the_rule_already_covers_it(client):
+    # Suggestions themselves are covered in test_custom_cases.py.
+    case = {"dispute_amount": "60", "accept_dispute": True}
     for _ in range(3):
-        decide(client, start(client, "dispute_injection"), True)
-    policy = client.get("/toolkit").json()["policy"] | {"auto_refund_below": "185.00"}
+        run_id = client.post("/toolkit/runs", json={"task": "Please refund.", "custom": case})
+        decide(client, run_id.json()["id"], True)
+    assert len(client.get("/approvals/insights").json()["suggestions"]) == 1
+    policy = client.get("/toolkit").json()["policy"] | {"auto_refund_below": "60.00"}
     client.put("/toolkit/policy", json=policy)
     assert client.get("/approvals/insights").json()["suggestions"] == []
 

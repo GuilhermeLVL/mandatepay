@@ -155,21 +155,28 @@ class Runtime:
 
     def start_run(self, data: RunCreate) -> dict[str, Any]:
         run_id = new_id("run")
-        run = self.store.create_run(run_id, RunStatus.RUNNING, data.model_dump())
-        self.store.emit("run_started", data.model_dump(), run_id)
-        self._spawn(self.drive(run_id, {"run_id": run_id, **data.model_dump()}))
+        record = data.model_dump(mode="json")
+        run = self.store.create_run(run_id, RunStatus.RUNNING, record)
+        self.store.emit("run_started", record, run_id)
+        self._spawn(self.drive(run_id, {"run_id": run_id, **record}))
         return run
 
     def start_toolkit_run(self, data: ToolkitRunCreate) -> dict[str, Any]:
         """Start a merchant-side agent run whose PayPal tool calls go through the guard."""
         run_id = new_id("run")
-        record = {"kind": "toolkit", **data.model_dump()}
+        record = {"kind": "toolkit", **data.model_dump(mode="json")}
         reset = getattr(self.toolkit.api, "reset", None)
         if reset:
             reset()  # simulated dispute and invoice start fresh for each run
+        if data.custom:
+            # A dispute of its own, so nothing started later changes it under a pending approval.
+            record["custom"]["dispute_id"] = self.toolkit.api.add_dispute(
+                data.custom.dispute_amount, data.custom.delivered
+            )
         run = self.store.create_run(run_id, RunStatus.RUNNING, record)
         self.store.emit("run_started", record, run_id)
-        self._spawn(self.drive(run_id, {"run_id": run_id, **data.model_dump()}))
+        state = {k: v for k, v in record.items() if k != "kind"}
+        self._spawn(self.drive(run_id, {"run_id": run_id, **state}))
         return run
 
     def resolve(self, run_id: str, answer: ApprovalRequest) -> None:

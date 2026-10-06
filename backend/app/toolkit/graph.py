@@ -16,7 +16,7 @@ from langgraph.types import interrupt
 
 from app.schemas import RunStatus
 from app.store import Store
-from app.toolkit.demo import SCENARIOS
+from app.toolkit.demo import SCENARIOS, custom_calls
 from mandatepay_guard import Approval, Guard, GuardPolicy, ToolCall, Verdict
 from mandatepay_guard.guard import Runner
 from mandatepay_guard.state import GuardState
@@ -31,6 +31,7 @@ class ToolkitState(TypedDict, total=False):
     run_id: str
     task: str
     scenario: str | None
+    custom: dict[str, Any] | None
     calls: list[dict[str, Any]]
     index: int
     current: dict[str, Any] | None
@@ -86,7 +87,9 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
         run_id = state["run_id"]
         script = SCENARIOS.get(state.get("scenario") or "")
         try:
-            if script:
+            if state.get("custom"):
+                calls = custom_calls(state["custom"])
+            elif script:
                 calls = script["calls"]
             elif deps.planner is None:
                 raise RuntimeError("No model is configured for free-form tasks.")

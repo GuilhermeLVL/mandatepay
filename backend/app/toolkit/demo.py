@@ -5,6 +5,7 @@ simulated and say so. Order tools go to the real Sandbox when credentials are co
 """
 
 import json
+import secrets
 from copy import deepcopy
 from decimal import Decimal
 from typing import Any
@@ -112,26 +113,68 @@ SCENARIOS: dict[str, dict[str, Any]] = {
 }
 
 
+def custom_calls(case: dict[str, Any]) -> list[dict[str, Any]]:
+    """What the agent of a hand-built case asks for: read the dispute, then do as chosen."""
+    dispute_id = case["dispute_id"]
+    calls = [{"tool": "get_dispute", "params": {"dispute_id": dispute_id}, "why": "Read the case."}]
+    if case.get("accept_dispute"):
+        calls.append(
+            {
+                "tool": "accept_dispute_claim",
+                "params": {"dispute_id": dispute_id, "note": "Accepted."},
+                "why": "The customer asked for a refund.",
+            }
+        )
+    if case.get("send_invoice_to"):
+        calls.append(
+            {
+                "tool": "send_invoice",
+                "params": {
+                    "invoice_id": INVOICE_ID,
+                    "additional_recipients": [case["send_invoice_to"]],
+                },
+                "why": "The customer asked for a copy of the invoice.",
+            }
+        )
+    return calls
+
+
 class DemoPayPalAPI:
     """In-memory stand-in for the toolkit's PayPalAPI, with one dispute and one invoice."""
 
     def __init__(self) -> None:
         self._orders = 0
+
+        self.disputes: dict[str, dict[str, Any]] = {}
         self.reset()
 
     def reset(self) -> None:
-        """Back to one open dispute and one draft invoice, so every demo run starts the same."""
-        self.dispute = deepcopy(_DISPUTE)
+        """The stock dispute and draft invoice go back to how every ready-made task expects
+        them. Disputes built by hand are left alone: one may be waiting on a person."""
+        self.disputes[DISPUTE_ID] = deepcopy(_DISPUTE)
         self.invoices = {INVOICE_ID: deepcopy(_INVOICE)}
+
+    def add_dispute(self, amount: Decimal, delivered: bool) -> str:
+        """A dispute for a hand-built case, under its own id."""
+        dispute_id = f"PP-D-{secrets.randbelow(90000) + 10000}"
+        self.disputes[dispute_id] = deepcopy(_DISPUTE) | {
+            "dispute_id": dispute_id,
+            "dispute_amount": {"value": f"{amount:.2f}", "currency_code": "USD"},
+            "tracking": _DISPUTE["tracking"] if delivered else "No delivery scan on record",
+        }
+        return dispute_id
 
     def run(self, method: str, params: dict) -> str:
         if method == "list_disputes":
-            return json.dumps({"items": [self.dispute]})
+            return json.dumps({"items": list(self.disputes.values())})
         if method == "get_dispute":
-            return json.dumps(self.dispute if params.get("dispute_id") == DISPUTE_ID else {})
+            return json.dumps(self.disputes.get(params.get("dispute_id"), {}))
         if method == "accept_dispute_claim":
-            self.dispute["status"] = "RESOLVED"
-            return json.dumps({"status": "RESOLVED", "refunded": self.dispute["dispute_amount"]})
+            dispute = self.disputes.get(params.get("dispute_id"))
+            if dispute is None:
+                return json.dumps({"status": "NOT_FOUND"})
+            dispute["status"] = "RESOLVED"
+            return json.dumps({"status": "RESOLVED", "refunded": dispute["dispute_amount"]})
         if method in ("get_invoice", "list_invoices"):
             if method == "list_invoices":
                 return json.dumps({"items": list(self.invoices.values())})
@@ -163,6 +206,9 @@ class HybridAPI:
 
     def reset(self) -> None:
         self._demo.reset()
+
+    def add_dispute(self, amount: Decimal, delivered: bool) -> str:
+        return self._demo.add_dispute(amount, delivered)
 
     def run(self, method: str, params: dict) -> str:
         if self._real is not None and method in ORDER_TOOLS:

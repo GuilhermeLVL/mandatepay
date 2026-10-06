@@ -286,6 +286,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(404, "Mandate not found")
         if data.scenario is not None and data.scenario not in SCENARIOS:
             raise HTTPException(422, f"Unknown scenario '{data.scenario}'")
+        if data.custom is not None and data.custom.offer_id not in OFFERS:
+            raise HTTPException(422, f"Unknown offer '{data.custom.offer_id}'")
         return runtime.start_run(data)
 
     @app.get("/toolkit")

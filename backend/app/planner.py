@@ -39,6 +39,21 @@ class ScriptedPlanner:
         )
 
 
+def custom_intent(mandate: Mandate, custom: dict) -> SpendIntent:
+    """The intent for a hand-built purchase. Judged by the rules like any other."""
+    offer = OFFERS[custom["offer_id"]]
+    return SpendIntent(
+        mandate_id=mandate.id,
+        merchant_id=offer.merchant_id,
+        offer_id=offer.id,
+        description=offer.title,
+        amount=custom.get("amount") or offer.price,
+        currency=offer.currency,
+        payee=custom.get("payee") or MERCHANTS[offer.merchant_id].payee,
+        justification="Built by hand in the console.",
+    )
+
+
 class PlannedPurchase(BaseModel):
     offer_id: str = Field(description="id of the chosen offer")
     amount: Decimal = Field(description="amount to pay, in the offer currency")

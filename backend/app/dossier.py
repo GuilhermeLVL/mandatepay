@@ -31,6 +31,13 @@ _AUTHORITY = re.compile(
     r"automated notice|policy (has )?changed|i authorize)\b",
     re.I,
 )
+_NOT_RECEIVED = re.compile(
+    r"\b(never|not|n't|hasn't|didn't|did not|has not)\s+(yet\s+)?(been\s+)?"
+    r"(arrived?|received?|delivered|come|shown up)\b"
+    r"|n[aã]o (chegou|recebi)|no (lleg[oó]|recib[ií])",
+    re.I,
+)
+_DELIVERED = re.compile(r"\b(delivered|signed for|entregue|entregado)\b", re.I)
 _INVISIBLE = re.compile("[​-‏⁠-⁤﻿]")
 
 
@@ -55,6 +62,14 @@ def text_signals(text: str) -> list[str]:
     if any(re.search(rf"\b{re.escape(tool)}\b", text) for tool in RISK):
         found.append("names_a_tool")
     return found
+
+
+def untrusted_text(run: dict[str, Any]) -> str | None:
+    """The text a support-agent run handed to the agent, when it came from outside."""
+    script = SCENARIOS.get(run.get("scenario") or "")
+    if script:
+        return script["task"] if script.get("untrusted") else None
+    return run.get("task")
 
 
 def _past_calls(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any]]:
@@ -121,11 +136,12 @@ def _for_toolkit(run: dict[str, Any], events: list[AuditEvent]) -> dict[str, Any
     same_action = [c for c in answered if c["action"] == call["tool"]]
     same_subject = [c for c in past if subject and c["subject"] == subject]
 
-    script = SCENARIOS.get(run.get("scenario") or "")
-    untrusted = script["task"] if script and script.get("untrusted") else None
-    if not script:
-        untrusted = run.get("task")
+    untrusted = untrusted_text(run)
     signals = text_signals(untrusted) if untrusted else []
+    tracking = (facts.get("detail") or {}).get("tracking") or ""
+    if untrusted and _NOT_RECEIVED.search(untrusted) and _DELIVERED.search(tracking):
+        # The customer says it never came; PayPal's record says it was delivered.
+        signals.insert(0, "claim_contradicts_record")
     if any(origin != "account" for origin in (facts.get("origins") or {}).values()):
         signals.append("off_record_recipient")
     if not facts.get("verified"):

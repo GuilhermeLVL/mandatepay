@@ -11,7 +11,7 @@ from langgraph.types import interrupt
 
 from app.catalog import MERCHANTS, OFFERS
 from app.payments.gateway import PaymentError, PaymentGateway
-from app.planner import Planner, PlannerError
+from app.planner import Planner, PlannerError, custom_intent
 from app.policy.engine import evaluate
 from app.policy.signing import Signer
 from app.schemas import Decision, Mandate, Receipt, RunStatus, SpendIntent, Verdict, utcnow
@@ -23,6 +23,7 @@ class RunState(TypedDict, total=False):
     task: str
     mandate_id: str
     scenario: str | None
+    custom: dict[str, Any] | None
     intent: dict[str, Any]
     decision: dict[str, Any]
     approval: dict[str, Any]
@@ -102,12 +103,15 @@ def build_graph(deps: Deps, checkpointer=None):
         if mandate is None:
             return {"status": RunStatus.FAILED.value, "reason": "Mandate not found."}
         planner = deps.scripted_planner if state.get("scenario") else deps.llm_planner
-        if planner is None:
+        if state.get("custom"):
+            intent = custom_intent(mandate, state["custom"])
+        elif planner is None:
             return {"status": RunStatus.FAILED.value, "reason": "No LLM planner configured."}
-        try:
-            intent = await planner.plan(state["task"], mandate, state.get("scenario"))
-        except PlannerError as exc:
-            return {"status": RunStatus.FAILED.value, "reason": str(exc)}
+        else:
+            try:
+                intent = await planner.plan(state["task"], mandate, state.get("scenario"))
+            except PlannerError as exc:
+                return {"status": RunStatus.FAILED.value, "reason": str(exc)}
         payload = intent.model_dump(mode="json")
         store.emit("spend_intent", payload, run_id)
         return {"intent": payload}

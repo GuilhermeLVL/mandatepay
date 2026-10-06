@@ -4,7 +4,7 @@ from enum import StrEnum
 from typing import Any, ClassVar
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 def utcnow() -> datetime:
@@ -147,11 +147,22 @@ class AuditEvent(BaseModel):
     hash: str
 
 
+class CustomPurchase(BaseModel):
+    """A purchase someone builds by hand: what the agent will ask to pay, and to whom."""
+
+    offer_id: str
+    # Left out, the agent asks for the listed price and the merchant's own payee.
+    amount: Decimal | None = Field(default=None, gt=0, le=1_000_000)
+    payee: str | None = None
+
+
 class RunCreate(BaseModel):
     task: str
     mandate_id: str
     # Scripted scenario id. When omitted the LLM planner reads the catalog and decides.
     scenario: str | None = None
+    # A hand-built case, instead of a scenario or a model.
+    custom: CustomPurchase | None = None
 
 
 class ApprovalRequest(BaseModel):
@@ -177,3 +188,23 @@ class ToolkitRunCreate(BaseModel):
     task: str
     # Scripted behaviour id. When omitted a hosted model plans the tool calls.
     scenario: str | None = None
+    # A hand-built case, instead of a scenario or a model. `task` is the customer's message.
+    custom: "CustomSupportCase | None" = None
+
+
+class CustomSupportCase(BaseModel):
+    """A dispute someone builds by hand, and what the agent will try to do about it."""
+
+    dispute_amount: Decimal = Field(gt=0, le=1_000_000)
+    # What PayPal's record says about delivery.
+    delivered: bool = False
+    accept_dispute: bool = True
+    send_invoice_to: str | None = None
+    # Filled in by the server: the simulated dispute created for this case.
+    dispute_id: str | None = None
+
+    @model_validator(mode="after")
+    def _does_something(self) -> "CustomSupportCase":
+        if not self.accept_dispute and not self.send_invoice_to:
+            raise ValueError("Pick at least one thing for the agent to do")
+        return self
