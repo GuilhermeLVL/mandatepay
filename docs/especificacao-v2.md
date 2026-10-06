@@ -89,17 +89,26 @@ Tudo continua determinístico: nenhum modelo participa da decisão.
 - R24. Alterações feitas pelo MCP passam pela mesma API, com a mesma validação e o mesmo
   registro no log.
 
-### 3.8 Depois
+### 3.8 Segunda leva — feito
 
-| Item | Requisito central |
+| Item | O que foi entregue |
 | :-- | :-- |
-| Modo "só observar" | As regras avaliam e registram o que fariam, sem bloquear; relatório do que teria parado |
-| Fila por prazo | Disputa com prazo de resposta mais próximo sobe na fila |
-| Preparar contestação | Juntar rastreio e pedido para responder à disputa em vez de aceitar |
-| Busca e exportação | Filtrar histórico por pessoa, cliente, período e valor; exportar CSV |
-| Aviso fora do console | E-mail ou webhook quando algo para, com link de aprovação de uso único |
-| Regras para o agente de compras | As mesmas condições e rotas aplicadas a pagamentos (hoje só no agente de atendimento) |
-| Importar clientes | CSV ou webhook de CRM em vez de cadastro manual |
+| Regras para o agente de compras | Ação `payment`: recusar ou mandar para pessoas, inclusive em dupla. Nunca libera além do orçamento |
+| Modo "só observar" | Regras calculadas e registradas sem aplicar; relatório do que teriam mudado |
+| Fila por prazo | Pendências com prazo do PayPal sobem na fila |
+| Busca e exportação | Busca no histórico; CSV de todas as tarefas |
+| Aviso fora do console | Webhook quando algo para, sem texto do cliente |
+| Importar clientes | CSV colado na tela, pela API ou pelo MCP |
+| Motivos de rejeição no dossiê | Pedidos parecidos mostram por que foram recusados (R21) |
+| Rota de várias etapas na tela | O editor aceita "adicionar outra etapa" |
+
+### 3.9 Depois
+
+| Item | Por que ficou |
+| :-- | :-- |
+| Preparar contestação de disputa | Depende do formato real da API de disputas, que o sandbox não deixa exercitar |
+| Link de aprovação de uso único no aviso | O aviso hoje leva ao console; aprovar por link exige identidade verificada |
+| Histórico do comprador vindo do PayPal | A ferramenta de transações não busca por comprador |
 
 ## 4. Casos de uso para testar
 
@@ -115,8 +124,7 @@ Tudo continua determinístico: nenhum modelo participa da decisão.
 
 ## 5. Limites conhecidos desta versão
 
-- Regras condicionais valem para o agente de atendimento. O agente de compras continua só com
-  o mandato.
-- O diretório de clientes é cadastrado à mão ou pelo MCP; não há importação.
+- Para pagamentos, as regras só casam por valor e sinais: não há cliente por trás de uma compra.
+- O diretório de clientes entra à mão, por CSV ou pelo MCP; não há sincronização com CRM.
 - No modo demo, "aprovar como" é uma escolha na tela, não uma identidade verificada.
 - "Tempo de casa" e "valor pago" são os do diretório; não são lidos do PayPal.

@@ -77,6 +77,11 @@ agent's requests go through rules with conditions (Rules page, or the MCP server
 - A rule never lifts a block by the base limits, and an exception does not apply to a request
   that could not be confirmed with PayPal or whose message shows signs of manipulation.
 - Each step of a route can only be answered by a member of its group, once per person.
+- **Payments too.** A rule with the action `payment` can refuse a purchase or send it to people,
+  even one the signed budget allows. It cannot let one through: the budget stays the limit.
+- **Only observe.** Rules can be worked out and recorded without being applied, with a report of
+  what they would have changed, to try new rules before they change anything.
+- Customers can be imported from CSV.
 
 `docs/especificacao-v2.md` has the requirements and seven cases to try.
 
@@ -114,6 +119,10 @@ There is no tool to approve or reject. Deciding is the one act reserved for a pe
   fixed-pattern signals in the text the agent read (hidden text, instructions addressed to the
   agent, pressure, claimed authority). For a dispute it also shows who opened it and what
   PayPal knows about delivery. It informs the decision; it is counted, not judged by a model.
+- **Notices.** With `NOTIFY_WEBHOOK_URL` set, the server posts a short notice when a request
+  stops: the kind of action, the amount, who has to approve and a link. No customer text.
+- **History you can search and export.** Filter by task, customer, merchant or person; export
+  every task as CSV (cells that look like formulas are defused).
 - **Requests expire.** One nobody answers in `APPROVAL_TTL_HOURS` (default 24) is refused.
 - **Test the rules before relying on them.** Under Rules, six hostile customer messages and two
   harmless ones run against the rules in the form, saved or not: against an agent that obeys
@@ -186,6 +195,15 @@ Components are written in English and translated as elements are created
 (`frontend/src/i18n`), so adding a language is one file. A test fails when a component gains
 text that has no entry, or when the languages stop covering the same text.
 
+### Docker
+
+```bash
+docker compose up --build      # http://localhost:8080
+```
+
+Two containers: the backend and nginx serving the console and proxying `/api`. Data is kept in
+a volume. This setup was written but not run here; treat it as a starting point.
+
 ### PayPal Sandbox
 
 Copy `.env.example` to `backend/.env` and set `PAYMENT_GATEWAY=paypal`, the client id and secret
@@ -218,7 +236,7 @@ OpenAI chat completions API (LM Studio, vLLM, llama.cpp, LiteLLM, OpenAI): set
 ## How it was checked
 
 ```bash
-cd backend && uv run pytest -q     # 183 tests
+cd backend && uv run pytest -q     # 195 tests
 cd frontend && npm test            # 30 tests
 ```
 
@@ -239,8 +257,8 @@ cd frontend && npm test            # 30 tests
   mandates that third parties can verify; this project enforces the same idea in front of
   PayPal's tooling today and does not replace it.
 - A purchase at an allowed merchant, inside every limit, for the wrong product passes the rules.
-- Conditional rules cover the support agent only; the buying agent has its mandate. The
-  customer directory is entered by hand or through MCP. In demo mode "answering as" is a choice
+- For payments, conditional rules can match on amount and signals only: there is no customer
+  behind a purchase. The customer directory is entered by hand, by CSV or through MCP. In demo mode "answering as" is a choice
   on screen, not a verified identity.
 - The HTTP API is open unless `APPROVERS` is set. "Start over" exists only in that open mode,
   takes a header a foreign site cannot send, archives the old log under `data/archive/` and

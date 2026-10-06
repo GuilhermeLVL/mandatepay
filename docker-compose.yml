@@ -1,0 +1,24 @@
+# The whole app on http://localhost:8080, on simulated payments unless backend/.env says otherwise.
+#   docker compose up --build
+services:
+  backend:
+    build: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      # The address people open, so the server accepts the console's own requests.
+      CORS_ORIGINS: '["http://localhost:8080"]'
+      CONSOLE_URL: http://localhost:8080/#console
+    volumes:
+      - mandatepay-data:/data
+
+  web:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  mandatepay-data:
