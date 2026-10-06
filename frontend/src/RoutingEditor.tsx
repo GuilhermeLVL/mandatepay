@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
 import { money, type Tone } from './lib'
 import type { RoutingDoc, RoutingRule } from './types'
-import { Button, Pill, Sheet } from './ui'
+import { Button, Pill, Segmented, Sheet } from './ui'
 
 const input = 'mt-1 w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-sm text-ink'
 const TIERS = ['standard', 'premium', 'enterprise'] as const
@@ -32,6 +32,8 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
   const [draft, setDraft] = useState<RoutingRule>(EMPTY)
   const [observed, setObserved] = useState<Awaited<ReturnType<typeof api.observed>> | null>(null)
   const [sheet, setSheet] = useState('')
+  // One subject on screen at a time; the others keep what was typed in them.
+  const [part, setPart] = useState<'rules' | 'groups' | 'customers'>('rules')
   const [imported, setImported] = useState<string | null>(null)
 
   useEffect(() => {
@@ -88,10 +90,19 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
   const flag = (value: string) => (value === '' ? null : value === 'yes')
 
   return (
-    <div className="space-y-6">
-      <Sheet className="p-5">
-        <h3 className="font-bold text-ink">Conditional rules</h3>
-        <p className="mt-1 max-w-[75ch] text-sm text-muted">
+    <div className="space-y-5">
+      <Segmented
+        label="Who decides"
+        value={part}
+        onChange={setPart}
+        options={[
+          { id: 'rules', label: `Conditional rules (${doc.rules.length})` },
+          { id: 'groups', label: `Groups (${doc.groups.length})` },
+          { id: 'customers', label: `Customers (${doc.customers.length})` },
+        ]}
+      />
+      <Sheet className={part === 'rules' ? 'p-5' : 'hidden'}>
+        <p className="max-w-[75ch] text-sm text-muted">
           Tried from top to bottom; the first one that matches decides. When none matches, the
           limits above apply. A rule never lifts a block, and "goes through alone" does not
           apply to a request that looks manipulated or could not be confirmed with PayPal.
@@ -381,10 +392,9 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
         </details>
       </Sheet>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Sheet className="p-5">
-          <h3 className="font-bold text-ink">Groups</h3>
-          <p className="mt-1 text-sm text-muted">
+      <div>
+        <Sheet className={part === 'groups' ? 'p-5' : 'hidden'}>
+          <p className="text-sm text-muted">
             People who decide on a subject. Members are approver names, separated by commas.
           </p>
           <ul className="mt-3 space-y-2">
@@ -431,9 +441,8 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
           </Button>
         </Sheet>
 
-        <Sheet className="p-5">
-          <h3 className="font-bold text-ink">Customers</h3>
-          <p className="mt-1 text-sm text-muted">
+        <Sheet className={part === 'customers' ? 'p-5' : 'hidden'}>
+          <p className="text-sm text-muted">
             Who is on the other side. Matched by the email PayPal reports, never by what a
             message claims.
           </p>
@@ -540,7 +549,9 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
         </Sheet>
       </div>
 
-      <div className="sticky bottom-3 flex items-center gap-3 rounded-full border border-line bg-sheet px-4 py-2 shadow-lg">
+      <div
+        className={`sticky bottom-3 items-center gap-3 rounded-full border border-line bg-sheet px-4 py-2 shadow-lg ${dirty || saved ? 'enter flex' : 'hidden'}`}
+      >
         <Button variant="primary" disabled={!dirty} onClick={save}>
           Save customers, groups and rules
         </Button>

@@ -1271,11 +1271,39 @@ export const exact: Record<string, string> = {
     "El contenido no coincide con el resumen del archivo.",
   "The signature does not match.":
     "La firma no coincide.",
+
+  // Start page and setup
+  "Eight ready-made tasks, including a customer message with a hidden instruction to refund. Or write your own and let a real model try.":
+    "Ocho tareas listas, incluido un mensaje de cliente con una instrucción oculta para reembolsar. O escribe la tuya y deja que un modelo real lo intente.",
+  "You set the rules":
+    "Tú defines las reglas",
+  "A signed budget for the agent that buys, and limits for the agent that answers customers: how much each may move without asking, and to whom.":
+    "Un presupuesto firmado para el agente que compra y límites para el agente que atiende clientes: cuánto puede mover cada uno sin preguntar, y a quién.",
+  "The agent never touches PayPal directly. It asks, and fixed rules answer. No AI takes part in that decision, so no prompt can talk its way through.":
+    "El agente nunca toca PayPal directamente. Pide, y reglas fijas responden. Ninguna IA participa en esa decisión, así que ningún prompt puede convencerla.",
+  "Routine requests go through at once. Unusual ones stop and show you the amount and the reasons. Every step lands in a log that reveals any later edit.":
+    "Las peticiones de rutina pasan al momento. Las inusuales se detienen y te muestran el importe y los motivos. Cada paso va a un registro que delata cualquier edición posterior.",
+  "How to connect your PayPal Sandbox, step by step":
+    "Cómo conectar tu PayPal Sandbox, paso a paso",
+  "How to connect a model, step by step":
+    "Cómo conectar un modelo, paso a paso",
+  "Click to see how to connect one.":
+    "Haz clic para ver cómo conectar uno.",
+  "Real API calls, test money.":
+    "Llamadas de API reales, dinero de prueba.",
+  "Click to see how to connect a sandbox.":
+    "Haz clic para ver cómo conectar un sandbox.",
+  "Click to see or change them.":
+    "Haz clic para verlas o cambiarlas.",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
 
 export const patterns: Pattern[] = [
+  // Parts of the routing editor
+  [/^Conditional rules \((\d+)\)$/, 'Reglas condicionales ($1)'],
+  [/^Groups \((\d+)\)$/, 'Grupos ($1)'],
+  [/^Customers \((\d+)\)$/, 'Clientes ($1)'],
   // Proof check
   [/^Log entry (\d+) was changed\.$/, 'La entrada $1 del registro fue cambiada.'],
   [/^Log entry (\d+) is out of order\.$/, 'La entrada $1 del registro está fuera de orden.'],

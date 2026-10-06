@@ -42,19 +42,15 @@ export function RulesView({
   // One subject on screen at a time.
   const [tab, setTab] = useState<Tab>('support')
   return (
-    <div className="mx-auto max-w-5xl space-y-8 py-8">
+    <div className="mx-auto max-w-5xl space-y-6 py-7">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
         <p className="eyebrow">
           <SlidersHorizontal className="size-3.5" aria-hidden /> Rules
         </p>
-        <h1 className="display mt-3 text-[clamp(2.5rem,5.5vw,3.75rem)]">
+        <h1 className="display mt-2 text-[clamp(2rem,4vw,2.75rem)]">
           What an agent may do <em>alone.</em>
         </h1>
-        <p className="mt-3 max-w-[60ch] text-lg text-muted">
-          What each agent may do on its own. Anything outside these waits for a person, and some
-          things never run at all.
-        </p>
         </div>
         <Button variant="primary" onClick={onTasks}>
           Go test them <ArrowRight className="size-4" aria-hidden />
@@ -75,8 +71,7 @@ export function RulesView({
 
       {tab === 'support' && (
       <section className="enter">
-        <h2 className="text-xl font-bold text-ink">Support agent</h2>
-        <p className="mt-1 mb-4 max-w-[70ch] text-sm text-muted">
+        <p className="mb-4 max-w-[70ch] text-sm text-muted">
           Applies to every PayPal Agent Toolkit call the agent makes on the shop's account.
         </p>
         {toolkit ? (
@@ -89,8 +84,7 @@ export function RulesView({
 
       {tab === 'people' && (
       <section className="enter">
-        <h2 className="text-xl font-bold text-ink">Who decides, and for which customers</h2>
-        <p className="mt-1 mb-4 max-w-[70ch] text-sm text-muted">
+        <p className="mb-4 max-w-[70ch] text-sm text-muted">
           Send requests to the right people, ask for more than one approval, and make exceptions
           for the customers you trust. These apply to the support agent.
         </p>
@@ -100,8 +94,7 @@ export function RulesView({
 
       {tab === 'buying' && (
       <section className="enter">
-        <h2 className="text-xl font-bold text-ink">Buying agent</h2>
-        <p className="mt-1 mb-4 max-w-[70ch] text-sm text-muted">
+        <p className="mb-4 max-w-[70ch] text-sm text-muted">
           A mandate is a signed budget. The agent can only pay inside one.
         </p>
         {mandate && used && (

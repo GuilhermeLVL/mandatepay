@@ -56,7 +56,7 @@ export function RealTest({ setup, mandate, catalog, onStart, onGo }: Props) {
             models.length > 0 ? (
               <span translate="no">{models.map((m) => m.label).join(', ')}</span>
             ) : (
-              'You can still build a case field by field.'
+              'Click to see how to connect one.'
             )
           }
           action={models.length > 0 ? 'Change' : 'How to connect one'}
@@ -68,8 +68,8 @@ export function RealTest({ setup, mandate, catalog, onStart, onGo }: Props) {
           title={sandbox ? 'Payments go to the PayPal Sandbox' : 'Payments are simulated'}
           detail={
             sandbox
-              ? 'Real API calls, test money. Each payment comes back with a PayPal ID.'
-              : 'Nothing leaves this server. Connect a sandbox to see real API calls.'
+              ? 'Real API calls, test money.'
+              : 'Click to see how to connect a sandbox.'
           }
           action={sandbox ? 'See the connection' : 'How to connect it'}
           onAction={() => (sandbox ? onGo('setup') : onGo('learn', 'paypal'))}
@@ -78,7 +78,7 @@ export function RealTest({ setup, mandate, catalog, onStart, onGo }: Props) {
           icon={<SlidersHorizontal aria-hidden />}
           ok
           title="Your rules decide"
-          detail="The same check runs on every request, whoever wrote it."
+          detail="Click to see or change them."
           action="See the rules"
           onAction={() => onGo('rules')}
         />
@@ -157,19 +157,22 @@ function Status({
   onAction: () => void
 }) {
   return (
-    <li className="flex gap-3 rounded-2xl bg-paper p-4">
-      <span
-        className={`grid size-10 shrink-0 place-items-center rounded-xl text-lg ${ok ? 'bg-mint-soft text-mint' : 'bg-line/70 text-muted'}`}
+    <li>
+      <button
+        onClick={onAction}
+        title={action}
+        className="pressable group flex h-full w-full items-center gap-3 rounded-2xl bg-paper px-4 py-3 text-left hover:bg-brand-soft"
       >
-        {icon}
-      </span>
-      <div className="min-w-0 text-sm">
-        <p className="font-bold text-ink">{title}</p>
-        <p className="mt-0.5 text-muted">{detail}</p>
-        <button onClick={onAction} className="mt-1.5 font-semibold text-brand-deep hover:text-brand">
-          {action}
-        </button>
-      </div>
+        <span
+          className={`grid size-9 shrink-0 place-items-center rounded-xl text-base ${ok ? 'bg-mint-soft text-mint' : 'bg-line/70 text-muted'}`}
+        >
+          {icon}
+        </span>
+        <span className="min-w-0 text-sm">
+          <span className="block font-bold text-ink">{title}</span>
+          <span className="block truncate text-xs text-muted">{detail}</span>
+        </span>
+      </button>
     </li>
   )
 }

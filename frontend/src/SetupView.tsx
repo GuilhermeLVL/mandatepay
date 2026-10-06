@@ -6,25 +6,6 @@ import type { Tone } from './lib'
 import type { SetupStatus } from './types'
 import { Button, Pill, Sheet } from './ui'
 
-const PAYPAL_ENV = `PAYMENT_GATEWAY=paypal
-PAYPAL_CLIENT_ID=the client id of your sandbox app
-PAYPAL_CLIENT_SECRET=its secret
-PAYPAL_SANDBOX_RECEIVER=the email of your sandbox personal account`
-
-const MODEL_ENV = `# One or more, tried in order: groq, openrouter, gemini, ollama, custom
-LLM_PROVIDER=groq
-GROQ_API_KEY=your key from console.groq.com
-
-# A model on your own machine with Ollama:
-LLM_PROVIDER=ollama
-OLLAMA_MODEL=qwen2.5:7b
-
-# Any server that speaks the OpenAI API (LM Studio, vLLM, llama.cpp, LiteLLM, OpenAI):
-LLM_PROVIDER=custom
-CUSTOM_BASE_URL=http://localhost:1234/v1
-CUSTOM_MODEL=the model name the server expects
-CUSTOM_API_KEY=only if the server asks for one`
-
 const NOTIFY_ENV = `# A URL that accepts a JSON POST: a chat tool's incoming webhook, or your own service.
 NOTIFY_WEBHOOK_URL=https://hooks.example.com/your-webhook
 # Where people open the console, for the link in the notice.
@@ -39,11 +20,9 @@ type Check = { ok: boolean; detail: string } | 'busy' | undefined
 
 /** What this server is connected to, how to test it, and how to connect your own accounts. */
 export function SetupView({
-  onTasks,
   onGo,
   onError,
 }: {
-  onTasks: () => void
   onGo: Navigate
   onError: (message: string) => void
 }) {
@@ -71,22 +50,13 @@ export function SetupView({
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">
-            <Settings className="size-3.5" aria-hidden /> Setup
-          </p>
-          <h1 className="display mt-3 text-[clamp(2.5rem,5.5vw,3.75rem)]">
-            It works right away. <em>Connect</em> when you want.
-          </h1>
-          <p className="mt-3 max-w-[60ch] text-lg text-muted">
-            Everything works out of the box with simulated data. Connect your own accounts when
-            you want to see real PayPal Sandbox payments or try your own model.
-          </p>
-        </div>
-        <Button variant="primary" onClick={onTasks}>
-          Go to the tasks
-        </Button>
+      <header>
+        <p className="eyebrow">
+          <Settings className="size-3.5" aria-hidden /> Setup
+        </p>
+        <h1 className="display mt-2 text-[clamp(2rem,4vw,2.75rem)]">
+          It works right away. <em>Connect</em> when you want.
+        </h1>
       </header>
 
       <Card
@@ -106,25 +76,10 @@ export function SetupView({
         }
         check={checks.payments}
         onCheck={() => check('payments')}
-        guide="Connect your own PayPal Sandbox"
+        guide="How to connect your PayPal Sandbox, step by step"
         onLearn={() => onGo('learn', 'paypal')}
       >
-        <ol className="list-decimal space-y-1.5 pl-5">
-          <li>Sign in at developer.paypal.com and open Testing tools, then Sandbox accounts.</li>
-          <li>Create a Business account with country United States. It pays the suppliers.</li>
-          <li>Create a Personal account with country United States. It receives the payments.</li>
-          <li>
-            Under Apps and Credentials, create an app linked to that business account and copy its
-            client ID and secret.
-          </li>
-          <li>Add these lines to the file backend/.env and restart the backend.</li>
-        </ol>
-        <pre className="mt-3 overflow-x-auto rounded-lg bg-ink p-3 text-xs text-white">{PAYPAL_ENV}</pre>
-        <p className="mt-2 text-muted">
-          Sandbox accounts from other countries hold no US dollars, so payouts fail or stay on
-          hold. Disputes and invoices stay simulated either way: the sandbox cannot open a dispute
-          through the API.
-        </p>
+        {null}
       </Card>
 
       <Card
@@ -136,15 +91,10 @@ export function SetupView({
             : { label: 'Only needed for your own tasks', tone: 'neutral' }
         }
         summary="Ready-made tasks follow a script and need no model. A model reads the task only when you write your own."
-        guide="Use a hosted model, a local one, or any OpenAI-compatible server"
+        guide="How to connect a model, step by step"
         onLearn={() => onGo('learn', 'models')}
       >
-        <p>Add the lines for the option you want to backend/.env and restart the backend.</p>
-        <pre className="mt-3 overflow-x-auto rounded-lg bg-ink p-3 text-xs text-white">{MODEL_ENV}</pre>
-        <p className="mt-2 text-muted">
-          The model is never trusted: whatever it plans goes through the same rules. A weaker
-          model only means more requests are stopped.
-        </p>
+        {null}
       </Card>
       <Sheet className="-mt-3 divide-y divide-line">
         {setup.models.map((m) => {
@@ -266,17 +216,18 @@ function Card({
           {check.detail}
         </p>
       )}
-      <details className="mt-4 text-sm">
-        <summary className="cursor-pointer font-semibold text-brand-deep">{guide}</summary>
-        <div className="mt-3">{children}</div>
-      </details>
-      {onLearn && (
+      {onLearn ? (
         <button
           onClick={onLearn}
-          className="mt-3 flex items-center gap-2 text-sm font-semibold text-brand-deep hover:text-brand"
+          className="mt-4 flex items-center gap-2 text-sm font-semibold text-brand-deep hover:text-brand"
         >
-          <BookOpen className="size-4" aria-hidden /> Step-by-step guide, with links
+          <BookOpen className="size-4" aria-hidden /> {guide}
         </button>
+      ) : (
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer font-semibold text-brand-deep">{guide}</summary>
+          <div className="mt-3">{children}</div>
+        </details>
       )}
     </Sheet>
   )

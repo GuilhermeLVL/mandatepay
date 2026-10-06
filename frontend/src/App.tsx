@@ -366,7 +366,6 @@ export default function App() {
                   toolkit={toolkit}
                   setup={setup}
                   onStart={start}
-                  onReview={() => waiting[0] && navigate('run', waiting[0].id)}
                   onGo={navigate}
                 />
               )}
@@ -401,7 +400,7 @@ export default function App() {
                 />
               )}
               {view === 'setup' && (
-                <SetupView onTasks={() => navigate('home')} onGo={navigate} onError={setError} />
+                <SetupView onGo={navigate} onError={setError} />
               )}
               {view === 'learn' && <LearnView topic={route.id} setup={setup} onGo={navigate} />}
               {view === 'audit' && (

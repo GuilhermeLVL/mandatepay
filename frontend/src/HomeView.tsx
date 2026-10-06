@@ -1,11 +1,11 @@
-import { ArrowRight, BookOpen, FlaskConical, Hand, LayoutGrid } from 'lucide-react'
+import { BookOpen, FlaskConical, LayoutGrid } from 'lucide-react'
 import { useState } from 'react'
 import { money } from './lib'
 import { RealTest } from './RealTest'
 import type { Navigate } from './route'
 import { TaskLauncher, type AgentKind } from './TaskLauncher'
 import type { Catalog, CustomCase, Mandate, Run, SetupStatus, ToolkitInfo } from './types'
-import { Button, Segmented } from './ui'
+import { Segmented } from './ui'
 
 type Mode = 'examples' | 'real'
 const KEY = 'mandatepay.mode'
@@ -25,7 +25,6 @@ interface Props {
   toolkit: ToolkitInfo | null
   setup: SetupStatus | null
   onStart: (kind: AgentKind, task: string, scenario: string | null, custom?: CustomCase) => void
-  onReview: () => void
   onGo: Navigate
 }
 
@@ -37,11 +36,9 @@ export function HomeView({
   toolkit,
   setup,
   onStart,
-  onReview,
   onGo,
 }: Props) {
   const [mode, setMode] = useState<Mode>(savedMode)
-  const pending = runs.filter((r) => r.status === 'awaiting_approval')
   const mandate = mandates.find((m) => !m.revoked)
   const policy = toolkit?.policy
   const sandbox = setup?.payments.mode === 'paypal' && setup.payments.credentials
@@ -57,20 +54,6 @@ export function HomeView({
 
   return (
     <section className="screen mx-auto flex max-w-6xl flex-col items-center px-5 pt-10 pb-20 text-center">
-      {pending.length > 0 && (
-        <div className="enter mb-8 flex flex-wrap items-center justify-center gap-4 rounded-full bg-hold-soft py-2 pr-2 pl-5">
-          <p className="flex items-center gap-2 font-semibold text-ink">
-            <Hand className="size-5 text-hold" aria-hidden />
-            {pending.length === 1
-              ? 'An agent stopped and is waiting for your decision.'
-              : `${pending.length} agents stopped and are waiting for your decision.`}
-          </p>
-          <Button variant="approve" onClick={onReview}>
-            Review now <ArrowRight className="size-4" aria-hidden />
-          </Button>
-        </div>
-      )}
-
       <h1 className="display max-w-[16ch] text-[clamp(2.6rem,6vw,4.75rem)]">
         What do you want to <em>see happen?</em>
       </h1>

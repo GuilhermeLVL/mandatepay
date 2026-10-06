@@ -42,11 +42,14 @@ type Filter = keyof typeof FILTERS
 /** One line of a run list: which agent, what it was asked, how it stands. */
 export function RunRow({
   run,
+  title,
   current = false,
   status = true,
   onClick,
 }: {
   run: Run
+  // The name of the ready-made task, when it is one.
+  title?: string
   current?: boolean
   // Off where every row has the same status, so the title gets the room.
   status?: boolean
@@ -66,7 +69,7 @@ export function RunRow({
     >
       <Icon className="size-4 shrink-0 text-muted" aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-ink">{runTitle(run)}</span>
+        <span className="block truncate text-sm font-medium text-ink">{title ?? runTitle(run)}</span>
         <span className="text-xs text-muted">
           {run.kind === 'toolkit' ? 'Support agent' : 'Buying agent'}, {clock(run.created_at)}
           {status && amount && `, ${amount}`}
@@ -97,6 +100,10 @@ export function RunsView({
   onError,
 }: Props) {
   const [filter, setFilter] = useState<Filter>('All')
+  // A ready-made task goes by its name, which reads better than the text handed to the agent.
+  const names: Record<string, string> = Object.fromEntries(
+    [...(catalog?.scenarios ?? []), ...(toolkit?.scenarios ?? [])].map((s) => [s.id, s.label]),
+  )
   const [insights, setInsights] = useState<Insights | null>(null)
   const approvals = mode === 'approvals'
   // Changes whenever a run starts waiting or gets an answer, which is when insights move.
@@ -249,6 +256,7 @@ export function RunsView({
                 <li key={r.id}>
                   <RunRow
                     run={r}
+                    title={names[r.scenario ?? '']}
                     current={r.id === selected?.id}
                     status={!approvals}
                     onClick={() => onSelect(r.id)}

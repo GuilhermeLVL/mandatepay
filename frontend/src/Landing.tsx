@@ -103,8 +103,19 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
   return (
     <div className="min-h-screen bg-sheet">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
-        <p translate="no" className="text-xl font-extrabold tracking-tight text-brand-deep">
-          Mandate<span translate="no" className="text-brand">Pay</span>
+        <p
+          translate="no"
+          className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-brand-deep"
+        >
+          <span className="grid size-7 place-items-center rounded-lg bg-linear-to-br from-brand to-brand-deep text-white">
+            <ShieldCheck className="size-4" aria-hidden />
+          </span>
+          <span translate="no">
+            Mandate
+            <span translate="no" className="text-brand">
+              Pay
+            </span>
+          </span>
         </p>
         <div className="flex items-center gap-4">
           <LangSwitch />
@@ -117,10 +128,10 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
           <div>
             <h1
               {...rise(0)}
-              className="rise text-4xl leading-[1.05] font-extrabold tracking-tight text-brand-deep sm:text-5xl"
+              className="rise display text-[clamp(3rem,6.2vw,4.75rem)]"
             >
               <span className="block">Let your AI agent pay.</span>
-              <span className="block text-brand">Keep the final say.</span>
+              <span className="block text-brand italic">Keep the final say.</span>
             </h1>
             <p {...rise(1)} className="rise mt-6 max-w-[52ch] text-lg text-muted">
               MandatePay stands between an AI agent and your money. Purchases inside the budget you
@@ -146,25 +157,25 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
 
         <section id="how" className="border-y border-line bg-paper">
           <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
-            <h2 className="text-3xl font-extrabold tracking-tight text-brand-deep">How it works</h2>
+            <h2 className="display text-5xl">How it works</h2>
             <ol className="mt-10 grid gap-10 md:grid-cols-3">
               <Step
                 n={1}
                 icon={FileSignature}
-                title="You sign a mandate"
-                text="A budget for the agent: how much it can spend without asking, the cap per purchase, daily and total limits, and which merchants it may pay."
+                title="You set the rules"
+                text="A signed budget for the agent that buys, and limits for the agent that answers customers: how much each may move without asking, and to whom."
               />
               <Step
                 n={2}
                 icon={ShieldCheck}
                 title="The agent proposes, rules decide"
-                text="The agent never touches the payment API. It asks, and thirteen fixed rules answer. No AI takes part in that decision, so no prompt can talk its way through."
+                text="The agent never touches PayPal directly. It asks, and fixed rules answer. No AI takes part in that decision, so no prompt can talk its way through."
               />
               <Step
                 n={3}
                 icon={ScrollText}
                 title="You approve the exceptions"
-                text="Routine purchases are paid at once. Unusual ones show you what was asked next to what you allow. Every step lands in a log that reveals any later edit."
+                text="Routine requests go through at once. Unusual ones stop and show you the amount and the reasons. Every step lands in a log that reveals any later edit."
               />
             </ol>
           </div>
@@ -173,10 +184,10 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
         <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-brand-deep px-8 py-10 text-white">
             <div>
-              <h2 className="text-3xl font-extrabold tracking-tight">See it stop a real attack</h2>
+              <h2 className="display text-5xl">See it stop a real attack</h2>
               <p className="mt-2 max-w-[56ch] text-white/75">
-                Four ready-made tasks, including a merchant page with a hidden instruction to pay
-                someone else. No account or API key needed.
+                Eight ready-made tasks, including a customer message with a hidden instruction
+                to refund. Or write your own and let a real model try.
               </p>
             </div>
             <Button variant="approve" className="px-6 py-3 text-base" onClick={onEnter}>
