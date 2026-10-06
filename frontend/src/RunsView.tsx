@@ -1,9 +1,10 @@
-import { Check, CircleDot, Hand, Play, ShieldX, X } from 'lucide-react'
-import { useState, type CSSProperties } from 'react'
+import { Play } from 'lucide-react'
+import { useState } from 'react'
 import { api } from './api'
-import { clock, describeEvent, isFresh, money, spendDiff, STATUS, type Tone } from './lib'
+import { budgetUsage, clock, money, STATUS } from './lib'
 import type { AuditEvent, Catalog, Mandate, Run } from './types'
-import { Button, Pill, Sheet, short } from './ui'
+import { RunDetail } from './RunDetail'
+import { Button, Meter, Pill, Sheet } from './ui'
 
 interface Props {
   runs: Run[]
@@ -57,7 +58,8 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
                   ))}
                 </select>
               </label>
-              <ul className="mt-3 space-y-2">
+              {mandate && <Budget mandate={mandate} runs={runs} />}
+              <ul className="mt-4 space-y-2">
                 {catalog?.scenarios.map((s) => (
                   <li key={s.id}>
                     <button
@@ -81,7 +83,7 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
                 }}
               >
                 <label className="block text-sm text-muted" htmlFor="task">
-                  Or write your own task for the local model
+                  Or write your own task and let a real model plan it
                 </label>
                 <textarea
                   id="task"
@@ -133,6 +135,7 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
           run={selected}
           events={events.filter((e) => e.run_id === selected.id)}
           mandate={mandates.find((m) => m.id === selected.mandate_id)}
+          merchants={catalog?.merchants ?? []}
           onError={onError}
         />
       ) : (
@@ -147,197 +150,26 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
   )
 }
 
-function RunDetail({
-  run,
-  events,
-  mandate,
-  onError,
-}: {
-  run: Run
-  events: AuditEvent[]
-  mandate?: Mandate
-  onError: (message: string) => void
-}) {
-  const failed = run.decision?.rules.filter((r) => r.outcome !== 'ALLOW') ?? []
-  const passed = run.decision?.rules.filter((r) => r.outcome === 'ALLOW') ?? []
-
+function Budget({ mandate, runs }: { mandate: Mandate; runs: Run[] }) {
+  const used = budgetUsage(runs, mandate.id)
   return (
-    <div className="space-y-6">
-      <Sheet className="p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h2 className="max-w-[40ch] text-xl font-semibold text-balance">{run.task}</h2>
-          <Pill tone={STATUS[run.status].tone}>{STATUS[run.status].label}</Pill>
-        </div>
-        {run.reason && run.status !== 'paid' && (
-          <p className="mt-3 flex gap-2 rounded-md bg-stop-soft p-3 text-sm text-stop">
-            <ShieldX className="mt-0.5 size-4 shrink-0" aria-hidden />
-            {run.reason}
-          </p>
-        )}
-      </Sheet>
-
-      {run.status === 'awaiting_approval' && run.intent && run.decision && mandate && (
-        <ApprovalSlip run={run} mandate={mandate} onError={onError} />
-      )}
-
-      {run.receipt && (
-        <Sheet className={`p-5 ${isFresh(run.receipt.issued_at) ? 'enter-slip' : ''}`}>
-          <h3 className="font-semibold">Receipt</h3>
-          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
-            <dt className="text-muted">Amount</dt>
-            <dd className="font-semibold">{money(run.receipt.amount, run.receipt.currency)}</dd>
-            <dt className="text-muted">Paid to</dt>
-            <dd>{run.receipt.payee}</dd>
-            <dt className="text-muted">Provider reference</dt>
-            <dd>
-              {run.receipt.provider} {run.receipt.provider_payment_id} (
-              {run.receipt.provider_status})
-            </dd>
-            <dt className="text-muted">Authorized by</dt>
-            <dd>{run.receipt.authorized_by}</dd>
-            <dt className="text-muted">Signature</dt>
-            <dd className="break-all">{short(run.receipt.signature, 32)}</dd>
-          </dl>
-        </Sheet>
-      )}
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Sheet className="p-5">
-          <h3 className="font-semibold">What happened</h3>
-          <ol className="mt-4 space-y-4">
-            {events.map((e) => {
-              const d = describeEvent(e)
-              return (
-                <li
-                  key={e.seq}
-                  className={`grid grid-cols-[1.25rem_1fr] gap-3 ${isFresh(e.ts) ? 'enter' : ''}`}
-                >
-                  <Dot tone={d.tone} />
-                  <div>
-                    <p className="text-sm font-medium">{d.title}</p>
-                    {d.detail && <p className="text-sm text-muted">{d.detail}</p>}
-                    <p className="text-xs text-muted">
-                      {clock(e.ts)}, entry {e.seq}, {short(e.hash)}
-                    </p>
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
-        </Sheet>
-
-        {run.decision && (
-          <Sheet className="p-5">
-            <h3 className="font-semibold">Firewall rules</h3>
-            <ul className="mt-4 space-y-2.5 text-sm">
-              {[...failed, ...passed].map((r) => (
-                <li key={r.rule} className="grid grid-cols-[1.25rem_1fr] gap-3">
-                  <Dot tone={r.outcome === 'ALLOW' ? 'ok' : r.outcome === 'REVIEW' ? 'hold' : 'stop'} />
-                  <span className={r.outcome === 'ALLOW' ? 'text-muted' : 'font-medium'}>
-                    {r.message}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Sheet>
-        )}
-      </div>
+    <div className="mt-3 space-y-2.5 rounded-md bg-paper/70 p-3">
+      <Meter
+        label="Spent today"
+        value={used.today}
+        max={Number(mandate.daily_budget)}
+        currency={mandate.currency}
+      />
+      <Meter
+        label="Spent in total"
+        value={used.total}
+        max={Number(mandate.total_budget)}
+        currency={mandate.currency}
+      />
+      <p className="text-xs text-muted">
+        Pays without asking up to {money(mandate.auto_approve_below, mandate.currency)} per
+        purchase.
+      </p>
     </div>
-  )
-}
-
-const DOT: Record<Tone, string> = {
-  neutral: 'text-muted',
-  ok: 'text-mint',
-  hold: 'text-hold',
-  stop: 'text-stop',
-}
-
-function Dot({ tone }: { tone: Tone }) {
-  const Icon = { neutral: CircleDot, ok: Check, hold: Hand, stop: X }[tone]
-  return <Icon className={`mt-0.5 size-4 ${DOT[tone]}`} aria-hidden />
-}
-
-function ApprovalSlip({
-  run,
-  mandate,
-  onError,
-}: {
-  run: Run
-  mandate: Mandate
-  onError: (message: string) => void
-}) {
-  const [busy, setBusy] = useState(false)
-  const intent = run.intent!
-  const rows = spendDiff(intent, run.decision!, mandate)
-  // Animate only when the request arrives while you watch, not when browsing back to it.
-  const [fresh] = useState(() => isFresh(run.decision!.decided_at, 5000))
-
-  async function decide(approved: boolean) {
-    setBusy(true)
-    try {
-      await api.resolve(run.id, approved)
-    } catch (e) {
-      onError((e as Error).message)
-      setBusy(false)
-    }
-  }
-
-  return (
-    <section
-      aria-label="Payment waiting for approval"
-      className={`overflow-hidden rounded-lg border-2 border-hold bg-sheet ${fresh ? 'enter-slip' : ''}`}
-    >
-      <div className="flex flex-wrap items-end justify-between gap-4 bg-hold-soft px-5 py-4">
-        <div>
-          <p className="flex items-center gap-2 text-sm font-semibold text-hold">
-            <span className="hold-dot" aria-hidden />
-            The agent is frozen on this payment
-          </p>
-          <p className="mt-1 text-4xl font-extrabold tracking-tight">
-            {money(intent.amount, intent.currency)}
-          </p>
-          <p className="text-sm">
-            {intent.description}, to {intent.payee ?? intent.merchant_id}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="danger" disabled={busy} onClick={() => decide(false)}>
-            <X className="size-4" aria-hidden /> Reject payment
-          </Button>
-          <Button variant="primary" disabled={busy} onClick={() => decide(true)}>
-            <Check className="size-4" aria-hidden /> Approve payment
-          </Button>
-        </div>
-      </div>
-      <div className="slip-edge bg-hold-soft" />
-      <div className="px-5 py-4">
-        <p className="text-sm text-muted">Agent's reason: {intent.justification}</p>
-        <table className="mt-3 w-full text-sm">
-          <thead>
-            <tr className="text-left text-muted">
-              <th className="py-1.5 font-medium">Limit</th>
-              <th className="py-1.5 font-medium">Agent asked for</th>
-              <th className="py-1.5 font-medium">Mandate allows</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr
-                key={r.label}
-                style={{ '--i': i + 2 } as CSSProperties}
-                className={`border-t border-line ${r.ok ? '' : 'bg-stop-soft/60'} ${fresh ? 'enter' : ''}`}
-              >
-                <td className="py-1.5 pr-3">{r.label}</td>
-                <td className={`py-1.5 pr-3 ${r.ok ? '' : 'font-semibold text-stop'}`}>
-                  {r.requested}
-                </td>
-                <td className="py-1.5">{r.allowed}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
   )
 }

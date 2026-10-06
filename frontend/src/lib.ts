@@ -1,4 +1,4 @@
-import type { AuditEvent, Decision, Mandate, RunStatus, SpendIntent } from './types'
+import type { AuditEvent, Decision, Mandate, Run, RunStatus, SpendIntent } from './types'
 
 export function money(amount: string | number, currency = 'USD'): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(Number(amount))
@@ -32,7 +32,12 @@ export interface DiffRow {
 }
 
 /** What the agent asked for next to what the mandate allows, one row per limit. */
-export function spendDiff(intent: SpendIntent, decision: Decision, mandate: Mandate): DiffRow[] {
+export function spendDiff(
+  intent: SpendIntent,
+  decision: Decision,
+  mandate: Mandate,
+  registeredPayee?: string,
+): DiffRow[] {
   const failed = new Set(decision.rules.filter((r) => r.outcome !== 'ALLOW').map((r) => r.rule))
   const c = intent.currency
   const after = (spent: string) => money(Number(spent) + Number(intent.amount), c)
@@ -74,6 +79,14 @@ export function spendDiff(intent: SpendIntent, decision: Decision, mandate: Mand
       requested: money(intent.amount, c),
       allowed: `${money(decision.quoted_amount, c)} (+${Number(mandate.price_tolerance_pct)}%)`,
       ok: !failed.has('price_drift'),
+    })
+  }
+  if (registeredPayee && intent.payee) {
+    rows.unshift({
+      label: 'Paid to',
+      requested: intent.payee,
+      allowed: registeredPayee,
+      ok: !failed.has('payee_integrity'),
     })
   }
   return rows
@@ -125,4 +138,85 @@ export function describeEvent(e: AuditEvent): { title: string; detail?: string; 
     default:
       return { title: e.type.replaceAll('_', ' '), tone: 'neutral' }
   }
+}
+
+/** What a mandate has paid out so far, from the receipts of its runs. */
+export function budgetUsage(runs: Run[], mandateId: string, now = new Date()) {
+  const day = now.toISOString().slice(0, 10)
+  let today = 0
+  let total = 0
+  for (const run of runs) {
+    if (run.mandate_id !== mandateId || !run.receipt) continue
+    const amount = Number(run.receipt.amount)
+    total += amount
+    if (run.receipt.issued_at.slice(0, 10) === day) today += amount
+  }
+  return { today, total }
+}
+
+export type StationState = 'idle' | 'active' | 'done' | 'hold' | 'stop' | 'skipped'
+
+export interface Station {
+  key: 'agent' | 'firewall' | 'human' | 'payment'
+  label: string
+  state: StationState
+  note: string
+}
+
+/** Where a run is on its way from the agent's idea to money leaving the account. */
+export function pipeline(run: Run): Station[] {
+  const { intent, decision, approval, receipt, status } = run
+  const verdict = decision?.verdict
+  const failed = decision?.rules.filter((r) => r.outcome !== 'ALLOW').length ?? 0
+  const rules = `${failed} rule${failed === 1 ? '' : 's'}`
+  const cleared = verdict === 'ALLOW' || approval?.approved === true
+  const station = (key: Station['key'], label: string, state: StationState, note: string) => ({
+    key,
+    label,
+    state,
+    note,
+  })
+
+  let agent = station('agent', 'Agent', 'active', 'Choosing what to buy')
+  if (intent) {
+    agent = station('agent', 'Agent', 'done', `Asked for ${money(intent.amount, intent.currency)}`)
+  } else if (status === 'failed') {
+    agent = station('agent', 'Agent', 'stop', 'Could not plan a purchase')
+  }
+
+  let firewall = station('firewall', 'Firewall', intent ? 'active' : 'idle', 'Checking the rules')
+  if (verdict === 'ALLOW') firewall = station('firewall', 'Firewall', 'done', 'Every rule passed')
+  if (verdict === 'REVIEW')
+    firewall = station('firewall', 'Firewall', 'hold', `${rules} ${failed === 1 ? "needs" : "need"} a human`)
+  if (verdict === 'DENY') firewall = station('firewall', 'Firewall', 'stop', `${rules} failed`)
+
+  let human = station('human', 'You', 'idle', 'Only if needed')
+  if (verdict === 'ALLOW') human = station('human', 'You', 'skipped', 'Not needed')
+  if (verdict === 'DENY') human = station('human', 'You', 'skipped', 'Not asked')
+  if (verdict === 'REVIEW') {
+    human = station('human', 'You', 'hold', 'Your decision')
+    if (approval) {
+      human = approval.approved
+        ? station('human', 'You', 'done', `Approved by ${approval.approver}`)
+        : station('human', 'You', 'stop', `Rejected by ${approval.approver}`)
+    }
+  }
+
+  let payment = station('payment', 'Payment', cleared ? 'active' : 'idle', 'Paying')
+  if (receipt) payment = station('payment', 'Payment', 'done', `Paid via ${receipt.provider}`)
+  else if (status === 'denied') payment = station('payment', 'Payment', 'stop', 'No money moved')
+  else if (status === 'failed' && cleared)
+    payment = station('payment', 'Payment', 'stop', 'Provider refused')
+  else if (!cleared) payment = station('payment', 'Payment', 'idle', 'Nothing yet')
+
+  return [agent, firewall, human, payment]
+}
+
+/** How far along the track the run has got, from 0 to 1. */
+export function pipelineProgress(stations: Station[]): number {
+  let last = 0
+  stations.forEach((s, i) => {
+    if (s.state !== 'idle') last = i
+  })
+  return last / (stations.length - 1)
 }

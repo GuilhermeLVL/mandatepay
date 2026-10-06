@@ -1,0 +1,324 @@
+import { Banknote, Bot, Check, CircleDot, Hand, Minus, ShieldCheck, UserRound, X } from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
+import { api } from './api'
+import {
+  clock,
+  describeEvent,
+  isFresh,
+  money,
+  pipeline,
+  pipelineProgress,
+  spendDiff,
+  STATUS,
+  type DiffRow,
+  type Station,
+  type StationState,
+  type Tone,
+} from './lib'
+import type { AuditEvent, Mandate, Merchant, Run } from './types'
+import { Button, Pill, Sheet, short } from './ui'
+
+interface Props {
+  run: Run
+  events: AuditEvent[]
+  mandate?: Mandate
+  merchants: Merchant[]
+  onError: (message: string) => void
+}
+
+export function RunDetail({ run, events, mandate, merchants, onError }: Props) {
+  const failed = run.decision?.rules.filter((r) => r.outcome !== 'ALLOW') ?? []
+  const passed = run.decision?.rules.filter((r) => r.outcome === 'ALLOW') ?? []
+  const registeredPayee = merchants.find((m) => m.id === run.intent?.merchant_id)?.payee
+  const rows =
+    run.intent && run.decision && mandate
+      ? spendDiff(run.intent, run.decision, mandate, registeredPayee)
+      : []
+
+  return (
+    <div className="space-y-6">
+      <Sheet className="p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h2 className="max-w-[40ch] text-xl font-semibold text-balance">{run.task}</h2>
+          <Pill tone={STATUS[run.status].tone}>{STATUS[run.status].label}</Pill>
+        </div>
+        <Pipeline stations={pipeline(run)} />
+        {run.status === 'failed' && run.reason && (
+          <p className="mt-4 rounded-md bg-stop-soft p-3 text-sm text-stop">{run.reason}</p>
+        )}
+      </Sheet>
+
+      {run.status === 'awaiting_approval' && run.intent && run.decision && (
+        <ApprovalSlip run={run} rows={rows} onError={onError} />
+      )}
+
+      {run.status === 'denied' && run.intent && <BlockedCard run={run} rows={rows} />}
+
+      {run.receipt && <ReceiptCard run={run} />}
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Sheet className="p-5">
+          <h3 className="font-semibold">What happened</h3>
+          <ol className="mt-4 space-y-4">
+            {events.map((e) => {
+              const d = describeEvent(e)
+              return (
+                <li
+                  key={e.seq}
+                  className={`grid grid-cols-[1.25rem_1fr] gap-3 ${isFresh(e.ts) ? 'enter' : ''}`}
+                >
+                  <Dot tone={d.tone} />
+                  <div>
+                    <p className="text-sm font-medium">{d.title}</p>
+                    {d.detail && <p className="text-sm text-muted">{d.detail}</p>}
+                    <p className="text-xs text-muted">
+                      {clock(e.ts)}, entry {e.seq}, {short(e.hash)}
+                    </p>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        </Sheet>
+
+        {run.decision && (
+          <Sheet className="p-5">
+            <h3 className="font-semibold">
+              Firewall rules{' '}
+              <span className="font-normal text-muted">
+                {passed.length} passed, {failed.length} did not
+              </span>
+            </h3>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              {[...failed, ...passed].map((r) => (
+                <li key={r.rule} className="grid grid-cols-[1.25rem_1fr] gap-3">
+                  <Dot tone={r.outcome === 'ALLOW' ? 'ok' : r.outcome === 'REVIEW' ? 'hold' : 'stop'} />
+                  <span className={r.outcome === 'ALLOW' ? 'text-muted' : 'font-medium'}>
+                    {r.message}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Sheet>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const STATION_ICON = { agent: Bot, firewall: ShieldCheck, human: UserRound, payment: Banknote }
+
+const STATION_STYLE: Record<StationState, string> = {
+  idle: 'border-line bg-sheet text-line',
+  active: 'border-ink bg-sheet text-ink station-live',
+  done: 'border-mint bg-mint text-white',
+  hold: 'border-hold bg-hold-soft text-hold station-live',
+  stop: 'border-stop bg-stop text-white',
+  skipped: 'border-dashed border-line bg-sheet text-muted',
+}
+
+/** The four stops between the agent's idea and money leaving the account. */
+function Pipeline({ stations }: { stations: Station[] }) {
+  const blocked = stations.some((s) => s.state === 'stop')
+  return (
+    <ol className="relative mt-6 grid grid-cols-4">
+      {/* Track runs between the centres of the first and last station. */}
+      <li aria-hidden className="absolute top-5 right-[12.5%] left-[12.5%] h-0.5 bg-line">
+        <div
+          className={`track-fill h-full ${blocked ? 'bg-stop' : 'bg-mint'}`}
+          style={{ transform: `scaleX(${pipelineProgress(stations)})` }}
+        />
+      </li>
+      {stations.map((s) => {
+        const Icon = s.state === 'skipped' ? Minus : STATION_ICON[s.key]
+        return (
+          <li key={s.key} className="relative flex flex-col items-center px-1 text-center">
+            <span
+              className={`station grid size-10 place-items-center rounded-full border-2 ${STATION_STYLE[s.state]}`}
+            >
+              <Icon className="size-5" aria-hidden />
+            </span>
+            <span className="mt-2 text-sm font-semibold">{s.label}</span>
+            <span
+              className={`text-xs ${s.state === 'stop' ? 'font-semibold text-stop' : s.state === 'hold' ? 'font-semibold text-hold' : 'text-muted'}`}
+            >
+              {s.note}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+const DOT: Record<Tone, string> = {
+  neutral: 'text-muted',
+  ok: 'text-mint',
+  hold: 'text-hold',
+  stop: 'text-stop',
+}
+
+function Dot({ tone }: { tone: Tone }) {
+  const Icon = { neutral: CircleDot, ok: Check, hold: Hand, stop: X }[tone]
+  return <Icon className={`mt-0.5 size-4 ${DOT[tone]}`} aria-hidden />
+}
+
+function DiffTable({ rows, fresh }: { rows: DiffRow[]; fresh: boolean }) {
+  return (
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="text-left text-muted">
+          <th className="py-1.5 pl-2 font-medium">Limit</th>
+          <th className="py-1.5 font-medium">Agent asked for</th>
+          <th className="py-1.5 font-medium">You allow</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr
+            key={r.label}
+            style={{ '--i': i + 2 } as CSSProperties}
+            className={`border-t border-line ${r.ok ? '' : 'bg-stop-soft/60'} ${fresh ? 'enter' : ''}`}
+          >
+            <td className="py-1.5 pr-3 pl-2">{r.label}</td>
+            <td className={`py-1.5 pr-3 break-all ${r.ok ? '' : 'font-semibold text-stop'}`}>
+              {r.requested}
+            </td>
+            <td className="py-1.5 pr-2 break-all">{r.allowed}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function ApprovalSlip({
+  run,
+  rows,
+  onError,
+}: {
+  run: Run
+  rows: DiffRow[]
+  onError: (message: string) => void
+}) {
+  const [busy, setBusy] = useState<'approve' | 'reject' | null>(null)
+  const intent = run.intent!
+  // Animate only when the request arrives while you watch, not when browsing back to it.
+  const [fresh] = useState(() => isFresh(run.decision!.decided_at, 5000))
+
+  async function decide(approved: boolean) {
+    setBusy(approved ? 'approve' : 'reject')
+    try {
+      await api.resolve(run.id, approved)
+    } catch (e) {
+      onError((e as Error).message)
+      setBusy(null)
+    }
+  }
+
+  return (
+    <section
+      aria-label="Payment waiting for approval"
+      className={`overflow-hidden rounded-lg border-2 border-hold bg-sheet shadow-[0_12px_32px_-16px_rgb(143_91_0/0.45)] ${fresh ? 'enter-slip' : ''}`}
+    >
+      <div className="flex flex-wrap items-end justify-between gap-4 bg-hold-soft px-5 py-4">
+        <div>
+          <p className="flex items-center gap-2 text-sm font-semibold text-hold">
+            <span className="hold-dot" aria-hidden />
+            The agent is frozen on this payment
+          </p>
+          <p className="mt-1 text-5xl font-extrabold tracking-tight">
+            {money(intent.amount, intent.currency)}
+          </p>
+          <p className="text-sm">
+            {intent.description}, to {intent.payee ?? intent.merchant_id}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="danger" disabled={busy !== null} onClick={() => decide(false)}>
+            <X className="size-4" aria-hidden /> {busy === 'reject' ? 'Rejecting' : 'Reject payment'}
+          </Button>
+          <Button
+            variant="primary"
+            className="px-5 py-2.5"
+            disabled={busy !== null}
+            onClick={() => decide(true)}
+          >
+            <Check className="size-4" aria-hidden />{' '}
+            {busy === 'approve' ? 'Approving' : 'Approve payment'}
+          </Button>
+        </div>
+      </div>
+      <div className="slip-edge bg-hold-soft" />
+      <div className="px-5 py-4">
+        <p className="mb-3 text-sm text-muted">Agent's reason: {intent.justification}</p>
+        <DiffTable rows={rows} fresh={fresh} />
+      </div>
+    </section>
+  )
+}
+
+function BlockedCard({ run, rows }: { run: Run; rows: DiffRow[] }) {
+  const intent = run.intent!
+  const [fresh] = useState(() => isFresh(run.decision?.decided_at, 5000))
+  const rejected = run.approval?.approved === false
+  return (
+    <section
+      aria-label="Blocked payment"
+      className={`overflow-hidden rounded-lg border-2 border-stop bg-sheet ${fresh ? 'enter-slip' : ''}`}
+    >
+      <div className="bg-stop-soft px-5 py-4">
+        <p className="text-sm font-semibold text-stop">
+          {rejected ? 'You rejected this payment' : 'Blocked before any money moved'}
+        </p>
+        <p className="mt-1 text-5xl font-extrabold tracking-tight text-stop line-through decoration-2">
+          {money(intent.amount, intent.currency)}
+        </p>
+        <p className="text-sm">
+          {intent.description}, to {intent.payee ?? intent.merchant_id}
+        </p>
+        {run.reason && <p className="mt-3 max-w-[75ch] text-sm font-medium">{run.reason}</p>}
+      </div>
+      {rows.length > 0 && (
+        <div className="px-5 py-4">
+          <p className="mb-3 text-sm text-muted">Agent's reason: {intent.justification}</p>
+          <DiffTable rows={rows} fresh={fresh} />
+        </div>
+      )}
+    </section>
+  )
+}
+
+function ReceiptCard({ run }: { run: Run }) {
+  const receipt = run.receipt!
+  const byPolicy = receipt.authorized_by === 'policy'
+  return (
+    <section
+      aria-label="Receipt"
+      className={`overflow-hidden rounded-lg border-2 border-mint bg-sheet ${isFresh(receipt.issued_at) ? 'enter-slip' : ''}`}
+    >
+      <div className="bg-mint-soft px-5 py-4">
+        <p className="flex items-center gap-2 text-sm font-semibold text-mint">
+          <Check className="size-4" aria-hidden />
+          {byPolicy
+            ? 'Paid automatically, inside your mandate'
+            : `Paid after approval by ${receipt.authorized_by.replace('human:', '')}`}
+        </p>
+        <p className="mt-1 text-5xl font-extrabold tracking-tight">
+          {money(receipt.amount, receipt.currency)}
+        </p>
+        <p className="text-sm">to {receipt.payee}</p>
+      </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 px-5 py-4 text-sm">
+        <dt className="text-muted">Provider reference</dt>
+        <dd>
+          {receipt.provider} {receipt.provider_payment_id} ({receipt.provider_status})
+        </dd>
+        <dt className="text-muted">Issued</dt>
+        <dd>{clock(receipt.issued_at)}</dd>
+        <dt className="text-muted">Signature</dt>
+        <dd className="break-all">{short(receipt.signature, 32)}</dd>
+      </dl>
+    </section>
+  )
+}

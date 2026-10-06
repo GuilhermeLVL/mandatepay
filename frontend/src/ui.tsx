@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import type { Tone } from './lib'
+import { money, type Tone } from './lib'
 
 const PILL: Record<Tone, string> = {
   neutral: 'bg-line/60 text-ink',
@@ -43,4 +43,41 @@ export function Sheet({ className = '', children }: { className?: string; childr
 
 export function short(hash: string | null, size = 10): string {
   return hash ? `${hash.slice(0, size)}…` : 'none'
+}
+
+/** Budget bar. The fill is a transform so it animates without touching layout. */
+export function Meter({
+  label,
+  value,
+  max,
+  currency,
+}: {
+  label: string
+  value: number
+  max: number
+  currency: string
+}) {
+  const ratio = max > 0 ? Math.min(value / max, 1) : 0
+  const color = ratio >= 1 ? 'bg-stop' : ratio >= 0.8 ? 'bg-hold' : 'bg-mint'
+  return (
+    <div>
+      <div className="flex justify-between text-xs">
+        <span className="text-muted">{label}</span>
+        <span className="font-semibold">
+          {money(value, currency)}{' '}
+          <span className="font-normal text-muted">of {money(max, currency)}</span>
+        </span>
+      </div>
+      <div
+        className="mt-1 h-1.5 overflow-hidden rounded-full bg-line"
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={max}
+        aria-valuenow={value}
+      >
+        <div className={`meter-fill h-full ${color}`} style={{ transform: `scaleX(${ratio})` }} />
+      </div>
+    </div>
+  )
 }

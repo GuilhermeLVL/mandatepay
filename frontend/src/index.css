@@ -100,6 +100,31 @@ body {
   }
 }
 
+/* Budget bars and the pipeline track fill: on-screen movement, so ease-in-out. */
+.meter-fill,
+.track-fill {
+  transform-origin: left;
+  transition: transform 400ms var(--ease-in-out);
+}
+
+/* Pipeline stations change colour as the run reaches them. */
+.station {
+  position: relative;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+/* The station the run is standing on right now. */
+.station-live::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid currentColor;
+  animation: hold-ping 1.4s var(--ease-out) infinite;
+}
+
 /* Reduced motion keeps the fades that explain what changed and drops the movement. */
 @media (prefers-reduced-motion: reduce) {
   .enter,
@@ -110,7 +135,12 @@ body {
       transform: none;
     }
   }
-  .hold-dot::after {
+  .hold-dot::after,
+  .station-live::after {
     animation: none;
+  }
+  .meter-fill,
+  .track-fill {
+    transition: none;
   }
 }
