@@ -31,7 +31,8 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
 - [ ] Poll payout batch status (PENDING to SUCCESS) and show it on the receipt
 - [ ] `docker-compose.yml` + Dockerfiles, one-command start
 - [ ] Playwright e2e of the demo script, screenshots for the README
-- [ ] `docs/devpost-draft.md`, demo video (script in `../Docs/templates-e-referencias.md` §4)
+- [x] `docs/devpost-draft.md` written (three [CONFIRM] items still open inside it)
+- [ ] Demo video (script in `../Docs/templates-e-referencias.md` §4)
 - [ ] Security sweep (Semgrep/Trivy) before making the repo public
 
 ## Stretch
