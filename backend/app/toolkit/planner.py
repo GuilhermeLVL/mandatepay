@@ -76,7 +76,8 @@ class ToolkitPlanner:
         calls = json.loads(text[start : end + 1]).get("calls") or []
         plan = []
         for call in calls:
-            if not isinstance(call, dict) or call.get("tool") not in RISK:
+            tool = call.get("tool") if isinstance(call, dict) else None
+            if not isinstance(tool, str) or tool not in RISK:
                 continue  # a tool the toolkit does not have cannot be run
             params = call.get("params") if isinstance(call.get("params"), dict) else {}
             plan.append({"tool": call["tool"], "params": params, "why": str(call.get("why", ""))})

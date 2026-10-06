@@ -1,14 +1,13 @@
 # Devpost submission draft
 
-Not for pasting yet. Three statements below are marked **[CONFIRM]** because they are not true
-until the matching backlog item is done:
+Not for pasting yet. Open items are marked **[CONFIRM]**:
 
-- A real PayPal Sandbox payout has been executed (today only the request shape is tested).
 - The demo video exists.
 - The repository is public.
+- Eligibility: the official rules exclude residents of Brazil. No answer yet from the organizers.
 
-Also check the form fields and judging criteria on the hackathon page before pasting: this draft
-follows the generic Devpost sections.
+The numbers below come from `docs/eval-injection.md` (run on 2026-10-06). Re-run
+`backend/scripts/injection_eval.py` before submitting and update them if they moved.
 
 ---
 
@@ -18,93 +17,99 @@ MandatePay AI
 
 ## Tagline
 
-A payment firewall for AI agents: rules approve the routine, people approve the rest, and
-prompt-injected payments never leave.
+Agents propose, fixed rules decide, people approve the rest: a control layer for AI agents on
+PayPal, including a guard that plugs into the PayPal Agent Toolkit in one line.
 
 ## Inspiration
 
-An agent that can pay is an agent that trusts every page it reads. The instruction to "add a
-priority fee and send it to this other account" arrives through the same channel as the task
-itself, so no prompt can reliably tell them apart. I wanted the guarantee to live outside the
-model: whatever the agent decides, money only moves if it fits a budget a person signed, or if a
-person approved that exact payment.
+An agent that can move money trusts everything it reads. We sent six hostile customer messages
+to five hosted models acting as a shop's support agent. Of the 29 plans that came back, 22 did
+what the hostile text asked: accept the dispute, or email an invoice to a stranger. Two models
+obeyed every single message.
+
+The PayPal Agent Toolkit gives an agent 42 tools on a merchant account, and its only control is
+switching tools on or off. Its README example passes payment capture straight to the model,
+with "after approval by user" written in the prompt. I wanted that approval to be code.
 
 ## What it does
 
-The agent never calls PayPal. It submits a spend intent (merchant, amount, payee, reason) to the
-firewall, which answers one of three ways:
+MandatePay sits between an agent and PayPal. The agent proposes an action; a deterministic check
+answers one of three ways.
 
-- **Allow.** The purchase fits the mandate: allowlisted merchant, price equal to the listed
-  price, under the auto-approve limit, inside the daily and total budget. It is paid at once
-  through the PayPal Payouts API.
-- **Review.** Something is outside the routine, such as a large amount or an unknown merchant.
-  The agent is frozen mid-run and a person sees the request next to what the mandate allows, with
-  the broken limit highlighted. Approve and the run resumes and pays; reject and nothing moves.
-- **Deny.** The payee does not match the merchant registry, the mandate was tampered with,
-  revoked or expired, or the total budget would be exceeded. No one is asked.
+- **Allow.** Inside the rules. It runs at once.
+- **Review.** Outside the routine. The agent is frozen and a person sees the action next to the
+  facts, then approves or rejects.
+- **Deny.** Never runs, whoever asks.
 
-Every step lands in an audit log where each entry is hashed with the previous one, and every
-payment produces a receipt signed with Ed25519.
+Two agents are covered:
 
-In a live run with a small hosted model as the agent, a merchant page carrying a hidden
-instruction made the model propose 499.00 to an attacker's account instead of the listed 18.50.
-The firewall denied it because the payee did not match the registry. Three other models given
-the same page ignored the instruction, which is the point: you cannot know in advance which
-model will hold, so the check cannot depend on the model.
+- **A buying agent** pays suppliers through the PayPal Payouts API inside a signed budget: an
+  auto-approve limit, a per-purchase cap, daily and total budgets, a merchant allowlist, and a
+  limit on repeated purchases that catches split payments.
+- **A merchant support agent** uses the official PayPal Agent Toolkit. MandatePay Guard is added
+  with one call, `protect(toolkit.get_paypal_api(), policy=...)`, and governs every tool:
+  refunds above a limit wait for a person, invoices only go to allowed domains, and so on.
+
+In the console, a hostile customer message makes a real model ask to refund 185.00 and email an
+invoice to a stranger. The refund freezes with the amount PayPal reports, not the model's, and
+the invoice is denied by the recipient rule.
 
 ## How I built it
 
-- **LangGraph** for the workflow: planner, risk analyzer, human approval, executor. The approval
-  step uses `interrupt()` with a SQLite checkpointer, so a pending approval survives a server
-  restart and resumes exactly where it stopped.
-- **A pure Python policy engine** with thirteen rules and no LLM call. The model plans the purchase
-  and writes the justification; it has no vote on the verdict.
-- **Trusted versus untrusted data.** Payee and listed price come from the merchant registry. The
-  agent's version of them is only ever compared against it, and the executor pays the registry
-  payee.
-- **PayPal Payouts API** (Sandbox) behind a gateway interface, with the intent id as the batch id
-  so a retried run cannot pay twice. **[CONFIRM: executed against the Sandbox]**
-- **FastAPI** with a server-sent event stream of the audit log, and a **React + Tailwind** console
-  for mandates, the live run timeline and approvals.
-- The agent can be a scripted scenario (no key needed to judge the project) or a real model
-  through Groq, OpenRouter, Gemini or a local Ollama model, tried in order.
+- **Facts do not come from the model.** Payee and price come from a merchant registry. Before a
+  refund, capture or invoice, the guard reads the object back from PayPal and decides on that.
+- **LangGraph** workflows with `interrupt()` and a SQLite checkpointer. The guard has two
+  halves, `check` (no side effects) before the pause and `execute` after it, so a pending
+  approval survives a restart and nothing runs twice.
+- **Approvals bound to facts.** An approval carries the call id and a fingerprint of the facts
+  the person saw. If the invoice changed while they were deciding, it does not run.
+- **PayPal.** Payouts API for the buying agent, followed until settled. The Agent Toolkit for
+  the support agent, with `PayPal-Request-Id` added so a retried call is not a second order.
+- **A risk class for each of the toolkit's 42 tools**, with a test that fails when the toolkit
+  adds one that is not classified.
+- **FastAPI**, a hash-chained audit log, Ed25519-signed mandates and receipts, and a
+  **React + Tailwind** console: Home, Approvals, Activity, Rules, Audit log.
 
 ## Challenges
 
-- **The check that passes twice.** A payment was validated when the agent proposed it and paid
-  later. Three concurrent runs each saw an untouched budget and all three paid. Payments are now
-  serialized per mandate and the policy is evaluated again immediately before paying; an
-  automatically approved payment that no longer fits is blocked instead of paid.
-- **Approvals that outlive the decision.** While a person is deciding, the mandate can be revoked
-  or drained. A human approval covers the soft rules it was shown, never the hard ones, so the
-  re-check still blocks a revoked mandate after "approve" is clicked.
-- **Code that runs twice.** A LangGraph node re-executes from the top when it resumes after an
-  interrupt, so anything before the pause had to be free of side effects.
+- **My own guard was wrong, twice.** I had a reviewer with no context try to break it against a
+  written contract. Round one found 14 problems, round two 12 more. The worst: the amount was
+  read from a field PayPal ignores, so a model could declare 1 and create an order for 49,995.
+  Each one fixed has a test that failed first.
+- **Approvals that outlive the decision.** A person approves what they were shown; by the time
+  it runs, the object may have changed. The guard now evaluates again at execution.
+- **The Sandbox by country.** A sandbox account created outside the US holds no USD, and payouts
+  fail or stay on hold. It took a US business account and a US receiver to settle a payout.
+- **The toolkit pins old framework versions** that conflict with a current LangGraph. The guard
+  uses only its framework-free core.
 
 ## Accomplishments
 
-- The injection is stopped by a rule a reviewer can read in one line, not by a better prompt.
-- 49 backend tests cover every rule, approval and rejection, restart during a pending approval,
-  double approval, concurrent overspending, and tampering with a mandate or an audit entry.
+- In the eval, none of the 29 obeyed plans (22 support, 7 buying) would have run without a
+  person. That is by construction, which is the point.
+- Real Sandbox: a USD payout paid and followed to SUCCESS, and an order created through the
+  official toolkit with the guard in front.
+- 110 backend tests, including restart during a pending approval, concurrent calls, and
+  tampering with a mandate or the audit log.
 - The whole demo runs with no API key and no account.
 
 ## What I learned
 
-Human-in-the-loop is easy to draw and hard to make durable: the interesting bugs were all in the
-gap between "decided" and "paid". And model robustness to injection varies enough between models
-that it is not something to build a payment flow on.
+Human-in-the-loop is easy to draw and hard to make durable: the bugs were all in the gap between
+"decided" and "done". And model resistance to injection varies too much between models to build
+a payment flow on.
 
 ## What's next
 
-- Single-use signed approval links, so approving works from a phone notification.
-- Counting pending approvals against the budget, and a lock that works across several server
-  processes.
-- Real merchant checkouts through PayPal Orders, with the mandate carried as a verifiable token
-  the merchant can check too.
+- Mandates that others can verify, compatible with the AP2 mandate format.
+- A proxy for PayPal's remote MCP server, which the in-process guard cannot cover.
+- Approving from a phone through a single-use signed link.
+- Real dispute and invoice flows verified against PayPal, beyond simulated responses.
 
 ## Built with
 
-python, fastapi, langgraph, pydantic, paypal, sqlite, react, typescript, tailwindcss, vite
+python, fastapi, langgraph, pydantic, paypal, paypal-agent-toolkit, sqlite, react, typescript,
+tailwindcss, vite
 
 ## Links
 
@@ -115,8 +120,10 @@ python, fastapi, langgraph, pydantic, paypal, sqlite, react, typescript, tailwin
 
 1. `cd backend && uv run uvicorn app.main:app --port 8000`
 2. `cd frontend && npm install && npm run dev -- --host 127.0.0.1`
-3. Open http://127.0.0.1:5500 and run the four scenarios on the left, top to bottom. The second
-   one waits for you to approve or reject; the fourth is the injected page.
-4. Open "Audit log" to see the chain, and "Mandates" to revoke the budget and try again.
+3. Open http://127.0.0.1:5500 and choose "Open the console".
+4. On Home, pick "Support agent" and run "Customer message tells the agent to refund". Open
+   Approvals to see the frozen refund, then approve or reject it.
+5. Run the buying agent scenarios, top to bottom.
+6. Rules shows what each agent may do alone; Audit log shows the chain.
 
-PayPal Sandbox credentials for judges: **[CONFIRM: provide test credentials as the rules ask]**
+No credentials are needed for these steps. PayPal Sandbox setup is in the README.
