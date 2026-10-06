@@ -23,9 +23,11 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
 ## Next
 - [ ] Real sandbox payout: `uv run pytest -m sandbox` with credentials set. If Payouts is not
       enabled for the sandbox app, fall back to Orders v2 (create + capture)
-- [ ] Verify an LLM planner end to end and record whether it falls for the injection. On 05/Oct
-      Ollama could not load a model (too little free memory) and Gemini (`LLM_PROVIDER=gemini`,
-      key accepted) answered 503 overloaded and then 429 quota exceeded
+- [x] LLM planner verified end to end with Gemini `gemini-flash-lite-latest` (05/Oct): GPU burst
+      and API credits paid at list price, unknown-merchant VPS paused for approval. It did NOT
+      fall for the injected page text, so the injection demo still relies on the scripted scenario
+- [ ] Groq and OpenRouter planners: only tested against mocked responses (keys not in `.env` yet)
+- [ ] Find a weaker/free model that does obey the injected page, for a live (unscripted) demo
 - [ ] Poll payout batch status (PENDING to SUCCESS) and show it on the receipt
 - [ ] `docker-compose.yml` + Dockerfiles, one-command start
 - [ ] Playwright e2e of the demo script, screenshots for the README
