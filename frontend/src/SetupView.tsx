@@ -1,4 +1,4 @@
-import { Banknote, BellRing, Bot, PlugZap, UsersRound } from 'lucide-react'
+import { Banknote, BellRing, Bot, PlugZap, Settings, UsersRound } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
 import type { Tone } from './lib'
@@ -70,8 +70,13 @@ export function SetupView({
     <div className="mx-auto max-w-4xl space-y-6 py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-brand-deep">Setup</h1>
-          <p className="mt-2 max-w-[65ch] text-muted">
+          <p className="eyebrow">
+            <Settings className="size-3.5" aria-hidden /> Setup
+          </p>
+          <h1 className="display mt-3 text-[clamp(2.5rem,5.5vw,3.75rem)]">
+            It works right away. <em>Connect</em> when you want.
+          </h1>
+          <p className="mt-3 max-w-[60ch] text-lg text-muted">
             Everything works out of the box with simulated data. Connect your own accounts when
             you want to see real PayPal Sandbox payments or try your own model.
           </p>

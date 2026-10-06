@@ -6,7 +6,7 @@ import type { DossierData } from './types'
 import { Pill } from './ui'
 
 // Fixed patterns the server looks for. They say what to look at, not what to decide.
-const SIGNALS: Record<string, { text: string; warn: boolean }> = {
+export const SIGNALS: Record<string, { text: string; warn: boolean }> = {
   claim_contradicts_record: {
     text: 'The customer says it never arrived; the record says it was delivered.',
     warn: true,

@@ -1,9 +1,8 @@
-import { ArrowRight, Hand, SlidersHorizontal } from 'lucide-react'
+import { ArrowRight, Hand } from 'lucide-react'
 import { money } from './lib'
-import { Stepper } from './Stepper'
 import { TaskLauncher, type AgentKind } from './TaskLauncher'
 import type { Catalog, CustomCase, Mandate, Run, ToolkitInfo } from './types'
-import { Button, Sheet } from './ui'
+import { Button } from './ui'
 
 interface Props {
   runs: Run[]
@@ -15,67 +14,55 @@ interface Props {
   onRules: () => void
 }
 
-/** The starting point: the rules in force in one glance, then one thing to do, pick a task. */
+/** Step one of the guide: one question, and the tasks that answer it. */
 export function HomeView({ runs, mandates, catalog, toolkit, onStart, onReview, onRules }: Props) {
   const pending = runs.filter((r) => r.status === 'awaiting_approval')
   const mandate = mandates.find((m) => !m.revoked)
   const policy = toolkit?.policy
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 py-8">
-      <Stepper current={2} onStep={{ 1: onRules }} />
-
+    <section className="screen mx-auto flex max-w-6xl flex-col items-center px-5 pt-12 pb-20 text-center">
       {pending.length > 0 && (
-        <Sheet className="enter flex flex-wrap items-center justify-between gap-4 border-gold-deep bg-hold-soft px-5 py-4">
+        <div className="enter mb-10 flex flex-wrap items-center justify-center gap-4 rounded-full bg-hold-soft py-2 pr-2 pl-5">
           <p className="flex items-center gap-2 font-semibold text-ink">
             <Hand className="size-5 text-hold" aria-hidden />
             {pending.length === 1
               ? 'An agent stopped and is waiting for your decision.'
               : `${pending.length} agents stopped and are waiting for your decision.`}
           </p>
-          <Button variant="approve" className="px-6" onClick={onReview}>
+          <Button variant="approve" onClick={onReview}>
             Review now <ArrowRight className="size-4" aria-hidden />
           </Button>
-        </Sheet>
+        </div>
       )}
 
-      <header>
-        <h1 className="text-3xl font-extrabold tracking-tight text-brand-deep">
-          What do you want to test?
-        </h1>
-        <p className="mt-2 max-w-[70ch] text-muted">
-          Pick a task. You will watch the agent ask, your rules answer, and the result arrive. When
-          the agent stops, the decision is yours.
-        </p>
-      </header>
+      <h1 className="display max-w-[16ch] text-[clamp(2.6rem,6vw,4.75rem)]">
+        What do you want to <em>see happen?</em>
+      </h1>
+      <p className="mt-4 max-w-[46ch] text-lg text-muted">
+        Pick a request and follow its path to the end.
+      </p>
 
-      <Sheet className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
-        <SlidersHorizontal className="size-5 shrink-0 text-brand-deep" aria-hidden />
-        <div className="min-w-0 flex-1 text-sm">
-          <p className="font-semibold text-ink">The rules in force now</p>
-          <ul className="mt-1 space-y-0.5 text-muted">
-            <li>
-              {mandate
-                ? `Buying agent: pays on its own up to ${money(mandate.auto_approve_below, mandate.currency)}. Above that, it asks you.`
-                : 'Buying agent: no budget yet, so it cannot pay.'}
-            </li>
-            {policy && (
-              <li>
-                {`Support agent: refunds on its own up to ${money(policy.auto_refund_below, policy.currency)}. Invoices go only to ${policy.allowed_recipient_domains?.join(', ') ?? 'anyone'}.`}
-              </li>
-            )}
-          </ul>
-        </div>
-        <Button onClick={onRules}>Change rules</Button>
-      </Sheet>
+      <div className="mt-12 w-full">
+        <TaskLauncher
+          mandate={mandate}
+          catalog={catalog}
+          toolkit={toolkit}
+          startHere={runs.length === 0}
+          onStart={onStart}
+        />
+      </div>
 
-      <TaskLauncher
-        mandate={mandate}
-        catalog={catalog}
-        toolkit={toolkit}
-        startHere={runs.length === 0}
-        onStart={onStart}
-      />
-    </div>
+      <p className="mt-12 max-w-[80ch] text-sm text-muted">
+        {mandate
+          ? `Buying agent: pays on its own up to ${money(mandate.auto_approve_below, mandate.currency)}. Above that, it asks you.`
+          : 'Buying agent: no budget yet, so it cannot pay.'}{' '}
+        {policy &&
+          `Support agent: refunds on its own up to ${money(policy.auto_refund_below, policy.currency)}. Invoices go only to ${policy.allowed_recipient_domains?.join(', ') ?? 'anyone'}.`}{' '}
+        <button onClick={onRules} className="font-semibold text-brand-deep hover:text-brand">
+          Change rules
+        </button>
+      </p>
+    </section>
   )
 }

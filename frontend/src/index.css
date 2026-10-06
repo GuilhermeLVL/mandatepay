@@ -2,6 +2,10 @@
 
 @theme {
   --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
+  /* Three type roles, one family each: a serif for the moments, a sans to work in, a mono
+     for records. */
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   /* Palette follows PayPal's blues and gold so the console feels native to their tooling. */
   --color-paper: #f5f7fa;
@@ -42,6 +46,75 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
+}
+
+/* Headlines: the serif, with the key words in italic blue. */
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.display em {
+  font-style: italic;
+  color: var(--color-brand);
+}
+/* Small capitals above a headline: says where you are. */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+/* Money: heavy, tight, and aligned digit by digit. */
+.figure {
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* One full-screen step of the guide sliding in from the side it comes from. */
+.screen {
+  animation: screen-in 420ms var(--ease-out) both;
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+.medal {
+  animation: medal-in 560ms var(--ease-out) both;
+}
+@keyframes medal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+/* Sheet that rises from the bottom for whatever is one step away from the main path. */
+.drawer-veil {
+  animation: veil-in 260ms ease both;
+}
+.drawer {
+  animation: drawer-in 460ms var(--ease-out) both;
+}
+@keyframes veil-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateY(104%);
+  }
 }
 
 /* Panes that scroll on their own keep a quiet scrollbar. */
@@ -190,6 +263,12 @@ body {
   .hold-dot::after,
   .station-live::after,
   .start-here::after {
+    animation: none;
+  }
+  .screen,
+  .medal,
+  .drawer,
+  .drawer-veil {
     animation: none;
   }
   .meter-fill,

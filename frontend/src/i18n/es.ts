@@ -450,7 +450,7 @@ export const exact: Record<string, string> = {
 
   // The guided flow
   'Start':
-    'Inicio',
+    'Empezar',
   'History':
     'Historial',
   'Steps':
@@ -1043,6 +1043,98 @@ export const exact: Record<string, string> = {
     "aviso enviado",
   "notification failed":
     "aviso fallido",
+
+  // The guide
+  "Back to the guide":
+    "Volver a la guía",
+  "Choose":
+    "Elige",
+  "Watch":
+    "Sigue",
+  "Decide":
+    "Decide",
+  "What do you want to":
+    "¿Qué quieres",
+  "see happen?":
+    "ver pasar?",
+  "Pick a request and follow its path to the end.":
+    "Elige una petición y sigue su camino hasta el final.",
+  "Welcome":
+    "Bienvenido",
+  "Agents propose.":
+    "Los agentes proponen.",
+  "Rules decide.":
+    "Las reglas deciden.",
+  "An AI agent wants to move money on your PayPal account. See, in a minute, what happens to each request.":
+    "Un agente de IA quiere mover dinero en tu cuenta PayPal. Mira, en un minuto, qué pasa con cada petición.",
+  "Inside the rules":
+    "Dentro de las reglas",
+  "It goes through alone. Nobody is interrupted.":
+    "Pasa solo. Nadie es interrumpido.",
+  "Outside the rules":
+    "Fuera de las reglas",
+  "The agent freezes and asks you.":
+    "El agente se congela y te pregunta.",
+  "Forbidden":
+    "Prohibido",
+  "It is blocked. Nobody has to step in.":
+    "Se bloquea. Nadie tiene que intervenir.",
+  "What an agent may do":
+    "Lo que un agente puede hacer",
+  "alone.":
+    "solo.",
+  "The agent stopped":
+    "El agente se detuvo",
+  "· approval":
+    "· aprobación",
+  "This step is for the group":
+    "Este paso es del grupo",
+  "See the full dossier":
+    "Ver el expediente completo",
+  "See what happened and the proof":
+    "Ver qué pasó y la prueba",
+  "Next:":
+    "Siguiente:",
+  "Choose another":
+    "Elegir otro",
+  "Everything about this task":
+    "Todo sobre esta tarea",
+  "It works right away.":
+    "Funciona de inmediato.",
+  "Connect":
+    "Conecta",
+  "when you want.":
+    "cuando quieras.",
+  "Make my own":
+    "Crear el mío",
+  "Make":
+    "Arma",
+  "your own case.":
+    "tu propio caso.",
+  "The agent is putting the request together…":
+    "El agente está preparando la petición…",
+  "The rules are checking it. No AI takes part in this.":
+    "Las reglas lo están comprobando. Ninguna IA participa en esto.",
+  "Done,":
+    "Hecho,",
+  "on its own.":
+    "solo.",
+  "with approval.":
+    "con aprobación.",
+  "Blocked by":
+    "Bloqueado por",
+  "the rules.":
+    "las reglas.",
+  "The answer":
+    "La respuesta",
+  "was no.":
+    "fue no.",
+  "It did":
+    "No",
+  "not finish.":
+    "terminó.",
+  "more in the dossier":
+    "más en el expediente",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

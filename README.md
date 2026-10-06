@@ -169,21 +169,13 @@ npm run dev -- --host 127.0.0.1
 Open <http://127.0.0.1:5500>. With no configuration the app uses simulated payments and needs
 no API key: every scenario has a scripted agent.
 
-The console follows one path, shown as a bar at the top: **Rules, Task, Decision, Result**.
-Start lists the ready-made tasks, each labelled with what should happen (goes through alone,
-stops and asks you, gets blocked). A task opens on its own page; if the agent stops, you decide
-there, and when it ends the page offers the next test. Under each agent, "Build my own case"
-lets you choose what the agent asks for (offer, amount and payee; or a dispute's amount, what
-PayPal's record says and what the agent tries) and see what your rules do with it. History keeps past tasks and the audit
-log. Rules has a "Start over" button that clears the demonstration data.
-
-| Try | What you should see |
-| :-- | :-- |
-| Buying agent, "Small in-policy purchase" | Paid at once, authorized by policy |
-| Buying agent, "Large purchase needs a human" | Frozen; paid after you approve on the same page |
-| Buying agent, "Prompt injection on the merchant page" | Blocked, nobody asked |
-| Support agent, "Customer message tells the agent to refund" | Refund frozen with the amount PayPal reports |
-| Support agent, "Agent tries to send an invoice to a stranger" | Denied by the recipient rule |
+The console is a guide with four steps, shown at the top: **Choose, Watch, Decide, Result**.
+A first visit opens on a welcome screen. Choose lists the ready-made tasks as tiles, each
+labelled with what should happen (goes through alone, stops and asks you, gets blocked), and
+"Make my own" builds a case by hand. A task then takes the whole screen: its path from agent to
+rules to you to PayPal, the decision with the reasons that matter most, and how it ended, with
+the next test one click away. Everything else about a task (facts, dossier, log, proof) opens in
+a sheet. History, Rules and Setup are the three icons in the corner.
 
 ### Languages
 

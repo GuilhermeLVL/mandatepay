@@ -1,11 +1,10 @@
-import { ArrowRight, RotateCcw } from 'lucide-react'
+import { ArrowRight, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { api } from './api'
 import { budgetUsage } from './lib'
 import { MandatesView } from './MandatesView'
 import { RoutingEditor } from './RoutingEditor'
 import { SelfTest } from './SelfTest'
-import { Stepper } from './Stepper'
 import type { Catalog, Mandate, Run, ToolkitInfo } from './types'
 import { Button, Meter, Sheet } from './ui'
 
@@ -40,11 +39,15 @@ export function RulesView({
   const used = mandate ? budgetUsage(runs, mandate.id) : null
   return (
     <div className="mx-auto max-w-5xl space-y-10 py-8">
-      <Stepper current={1} onStep={{ 2: onTasks }} />
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-brand-deep">Rules</h1>
-        <p className="mt-2 max-w-[70ch] text-muted">
+        <p className="eyebrow">
+          <SlidersHorizontal className="size-3.5" aria-hidden /> Rules
+        </p>
+        <h1 className="display mt-3 text-[clamp(2.5rem,5.5vw,3.75rem)]">
+          What an agent may do <em>alone.</em>
+        </h1>
+        <p className="mt-3 max-w-[60ch] text-lg text-muted">
           What each agent may do on its own. Anything outside these waits for a person, and some
           things never run at all.
         </p>

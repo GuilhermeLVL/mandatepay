@@ -89,6 +89,8 @@ export interface Run {
   routing?: { verdict: Verdict; rule: { id: string; name: string } | null; route: RoutingStage[] }
   decided_by?: string
   counterparty?: string | null
+  // For a support run: the amount of its last action.
+  amount?: string | null
 }
 
 export interface ToolCall {
