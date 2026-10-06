@@ -85,6 +85,11 @@ def _outcome(raw: str) -> dict[str, Any]:
     return {"outcome": "executed", "reasons": [], "result": raw[:600]}
 
 
+def _route(state: "ToolkitState") -> list[dict[str, Any]]:
+    """Steps of approval the waiting call needs. A call paused before routing existed has none."""
+    return ((state.get("current") or {}).get("routing") or {}).get("route") or []
+
+
 def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
     store = deps.store
 
@@ -129,7 +134,7 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
         # Nothing may come before interrupt(): this node runs again from the top on resume.
         answer = interrupt({"call": state["current"]})
         approvals = [*state.get("approvals", []), answer]
-        needed = routing.slots(state["current"]["routing"]["route"])
+        needed = routing.slots(_route(state))
         if answer["approved"] and needed:
             step = {"approver": answer.get("approver"), "group": needed[len(approvals) - 1]}
             store.emit("approval_recorded", step | {"of": len(needed)}, state["run_id"])
@@ -210,7 +215,7 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
 
     def after_human(state: ToolkitState) -> Literal["human_approval", "execute"]:
         answers = state["approvals"]
-        needed = len(routing.slots(state["current"]["routing"]["route"]))
+        needed = len(routing.slots(_route(state)))
         # One refusal ends it; otherwise keep asking until every step of the route is filled.
         if not answers[-1]["approved"] or len(answers) >= needed:
             return "execute"

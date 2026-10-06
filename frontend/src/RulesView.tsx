@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from './api'
 import { budgetUsage } from './lib'
 import { MandatesView } from './MandatesView'
+import { RoutingEditor } from './RoutingEditor'
 import { SelfTest } from './SelfTest'
 import { Stepper } from './Stepper'
 import type { Catalog, Mandate, Run, ToolkitInfo } from './types'
@@ -63,6 +64,15 @@ export function RulesView({
         ) : (
           <Sheet className="p-5 text-sm text-muted">Loading the current rules.</Sheet>
         )}
+      </section>
+
+      <section>
+        <h2 className="text-xl font-bold text-ink">Who decides, and for which customers</h2>
+        <p className="mt-1 mb-4 max-w-[70ch] text-sm text-muted">
+          Send requests to the right people, ask for more than one approval, and make exceptions
+          for the customers you trust. These apply to the support agent.
+        </p>
+        <RoutingEditor onError={onError} />
       </section>
 
       <section>

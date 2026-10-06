@@ -1,6 +1,6 @@
 import { Banknote, Bot, Check, CircleDot, Hand, Minus, ShieldCheck, UserRound, X } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
-import { api } from './api'
+import { Decide } from './Decide'
 import { Dossier } from './Dossier'
 import { ProofButton } from './ProofButton'
 import {
@@ -18,7 +18,7 @@ import {
   type Tone,
 } from './lib'
 import type { AuditEvent, Mandate, Merchant, Run } from './types'
-import { Button, Pill, Sheet, short } from './ui'
+import { Pill, Sheet, short } from './ui'
 
 interface Props {
   run: Run
@@ -243,20 +243,9 @@ function ApprovalSlip({
   rows: DiffRow[]
   onError: (message: string) => void
 }) {
-  const [busy, setBusy] = useState<'approve' | 'reject' | null>(null)
   const intent = run.intent!
   // Animate only when the request arrives while you watch, not when browsing back to it.
   const [fresh] = useState(() => isFresh(run.decision!.decided_at, 5000))
-
-  async function decide(approved: boolean) {
-    setBusy(approved ? 'approve' : 'reject')
-    try {
-      await api.resolve(run.id, approved)
-    } catch (e) {
-      onError((e as Error).message)
-      setBusy(null)
-    }
-  }
 
   return (
     <section
@@ -276,20 +265,12 @@ function ApprovalSlip({
             {intent.description}, to {intent.payee ?? intent.merchant_id}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="danger" disabled={busy !== null} onClick={() => decide(false)}>
-            <X className="size-4" aria-hidden /> {busy === 'reject' ? 'Rejecting' : 'Reject payment'}
-          </Button>
-          <Button
-            variant="approve"
-            className="px-6 py-2.5"
-            disabled={busy !== null}
-            onClick={() => decide(true)}
-          >
-            <Check className="size-4" aria-hidden />{' '}
-            {busy === 'approve' ? 'Approving' : 'Approve payment'}
-          </Button>
-        </div>
+        <Decide
+          runId={run.id}
+          approveLabel="Approve payment"
+          rejectLabel="Reject payment"
+          onError={onError}
+        />
       </div>
       <div className="space-y-4 px-5 py-4 text-sm">
         <Dossier runId={run.id} currency={intent.currency} />

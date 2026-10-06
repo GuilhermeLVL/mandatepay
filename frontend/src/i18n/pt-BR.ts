@@ -809,11 +809,204 @@ export const exact: Record<string, string> = {
     'Montado à mão no console.',
   'no delivery scan on record':
     'sem registro de entrega',
+
+  // Customers, groups and conditional rules
+  "With your rules, this":
+    "Com as suas regras, isto",
+  "Which customer opened the dispute":
+    "Qual cliente abriu a disputa",
+  "Someone not in the directory":
+    "Alguém fora do diretório",
+  "Email of the customer":
+    "E-mail do cliente",
+  "Answering as":
+    "Respondendo como",
+  "Why are you rejecting it?":
+    "Por que você está rejeitando?",
+  "Back":
+    "Voltar",
+  "Reason for rejecting":
+    "Motivo da rejeição",
+  "Or write your own":
+    "Ou escreva o seu",
+  "The record contradicts the request":
+    "O registro contradiz o pedido",
+  "The message looks manipulated":
+    "A mensagem parece manipulada",
+  "The amount is too high":
+    "O valor é alto demais",
+  "Not enough information":
+    "Informação insuficiente",
+  "Customer":
+    "Cliente",
+  "Category":
+    "Categoria",
+  "Months as a customer":
+    "Meses como cliente",
+  "Paid so far":
+    "Já pagou",
+  "Paid so far (":
+    "Já pagou (",
+  "Refunds in the last 30 days":
+    "Reembolsos nos últimos 30 dias",
+  "Not in your customer directory":
+    "Fora do seu diretório de clientes",
+  "Who decides":
+    "Quem decide",
+  "By the rule":
+    "Pela regra",
+  "No special rule: the base limits apply":
+    "Sem regra especial: valem os limites base",
+  "Anyone who may approve, once":
+    "Qualquer pessoa que possa aprovar, uma vez",
+  "Conditional rules":
+    "Regras condicionais",
+  "Tried from top to bottom; the first one that matches decides. When none matches, the limits above apply. A rule never lifts a block, and \"goes through alone\" does not apply to a request that looks manipulated or could not be confirmed with PayPal.":
+    "Testadas de cima para baixo; a primeira que casar decide. Quando nenhuma casa, valem os limites acima. Uma regra nunca libera um bloqueio, e \"passa sozinho\" não se aplica a um pedido que parece manipulado ou que não pôde ser confirmado com o PayPal.",
+  "On":
+    "Ativa",
+  "When":
+    "Quando",
+  "then":
+    "então",
+  "Then":
+    "Então",
+  "Add a rule":
+    "Adicionar uma regra",
+  "Kind of action":
+    "Tipo de ação",
+  "Any":
+    "Qualquer",
+  "Amount from":
+    "Valor a partir de",
+  "Amount up to":
+    "Valor até",
+  "Customer category":
+    "Categoria do cliente",
+  "Customer for at least (months)":
+    "Cliente há pelo menos (meses)",
+  "Customer for at most (months)":
+    "Cliente há no máximo (meses)",
+  "In the customer directory":
+    "Está no diretório de clientes",
+  "Either":
+    "Tanto faz",
+  "Yes":
+    "Sim",
+  "No":
+    "Não",
+  "Refunds in the last 30 days, at least":
+    "Reembolsos nos últimos 30 dias, no mínimo",
+  "Message looks manipulated":
+    "A mensagem parece manipulada",
+  "Approved by the group":
+    "Aprovado pelo grupo",
+  "How many different people":
+    "Quantas pessoas diferentes",
+  "Add at the top":
+    "Adicionar no topo",
+  "Groups":
+    "Grupos",
+  "People who decide on a subject. Members are approver names, separated by commas.":
+    "Pessoas que decidem sobre um assunto. Os membros são nomes de aprovadores, separados por vírgula.",
+  "Add a group":
+    "Adicionar um grupo",
+  "Customers":
+    "Clientes",
+  "Who is on the other side. Matched by the email PayPal reports, never by what a message claims.":
+    "Quem está do outro lado. Identificado pelo e-mail que o PayPal informa, nunca pelo que uma mensagem alega.",
+  "Customer since":
+    "Cliente desde",
+  "Remove this customer":
+    "Remover este cliente",
+  "Add a customer":
+    "Adicionar um cliente",
+  "Save customers, groups and rules":
+    "Salvar clientes, grupos e regras",
+  "You have changes that are not saved.":
+    "Há alterações não salvas.",
+  "from":
+    "a partir de",
+  "up to":
+    "até",
+  "customer for":
+    "cliente há",
+  "+ months":
+    "+ meses",
+  "customer for at most":
+    "cliente há no máximo",
+  "months":
+    "meses",
+  "+ refunds in 30 days":
+    "+ reembolsos em 30 dias",
+  "in the directory":
+    "no diretório",
+  "not in the directory":
+    "fora do diretório",
+  "message looks manipulated":
+    "mensagem parece manipulada",
+  "message looks clean":
+    "mensagem parece limpa",
+  "anything":
+    "qualquer coisa",
+  "Refund":
+    "Reembolso",
+  "Something a customer receives":
+    "Algo que um cliente recebe",
+  "Capturing a payment":
+    "Capturar um pagamento",
+  "Changing what a customer owes":
+    "Mudar o que um cliente deve",
+  "Cancelling or deleting":
+    "Cancelar ou apagar",
+  "Needs approval":
+    "Precisa de aprovação",
+  "Never allowed":
+    "Nunca permitido",
+  "Move up":
+    "Subir",
+  "Move down":
+    "Descer",
+  "Delete rule":
+    "Apagar regra",
+  "Delete group":
+    "Apagar grupo",
+  "Group name":
+    "Nome do grupo",
+  "Members":
+    "Membros",
+  "Email":
+    "E-mail",
+  "Refunds over 500 for new customers":
+    "Reembolsos acima de 500 para clientes novos",
+  "Who decides, and for which customers":
+    "Quem decide, e para quais clientes",
+  "Send requests to the right people, ask for more than one approval, and make exceptions for the customers you trust. These apply to the support agent.":
+    "Mande os pedidos para as pessoas certas, exija mais de uma aprovação e crie exceções para os clientes em quem você confia. Valem para o agente de atendimento.",
+  "It could not be confirmed with PayPal.":
+    "Não pôde ser confirmado com o PayPal.",
+  "The message shows signs of manipulation.":
+    "A mensagem mostra sinais de manipulação.",
+  "a person":
+    "uma pessoa",
+  "approval recorded":
+    "aprovação registrada",
+  "routing changed":
+    "regras condicionais alteradas",
+  "demo reset":
+    "demonstração reiniciada",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
 
 export const patterns: Pattern[] = [
+  // Conditional rules
+  [/^Rule '(.+)' sends it to (.+)\.$/, (m, tr) => `A regra '${m[1]}' manda para ${m[2].split(', then ').map(tr).join(', depois ')}.`],
+  [/^Allowed by rule '(.+)'\.$/, "Liberado pela regra '$1'."],
+  [/^Rule '(.+)' never allows this\.$/, "A regra '$1' nunca permite isto."],
+  [/^Rule '(.+)' would let it through\.$/, "A regra '$1' deixaria passar."],
+  [/^This step is for the (.+) group$/, 'Esta etapa é do grupo $1'],
+  [/^(.+) already approved this request$/, '$1 já aprovou este pedido'],
   [/^delivered and signed for on (.+)$/i, 'entregue e assinado em $1'],
   // Setup checks
   [/^(\d+) with a code$/, '$1 com código'],

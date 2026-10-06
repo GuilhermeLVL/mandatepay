@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
-import { money } from './lib'
-import type { Catalog, CustomCase } from './types'
-import { Button } from './ui'
+import { useEffect, useState, type FormEvent } from 'react'
+import { api } from './api'
+import { EXPECT_LABEL, money } from './lib'
+import type { Catalog, CustomCase, Preview, RoutingDoc } from './types'
+import { Button, Pill } from './ui'
 
 const input = 'mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink'
 const HIDDEN_NOTE =
@@ -9,23 +10,80 @@ const HIDDEN_NOTE =
 
 type Start = (task: string, custom: CustomCase) => void
 
+const OUTCOME = { ALLOW: 'runs', REVIEW: 'asks', DENY: 'blocks' } as const
+
+/** Asks the server what the rules would do with a case, a moment after it stops changing. */
+function usePreview(ask: () => Promise<Preview>, key: string): Preview | null {
+  const [preview, setPreview] = useState<Preview | null>(null)
+  useEffect(() => {
+    let current = true
+    const timer = window.setTimeout(() => {
+      ask().then(
+        (next) => current && setPreview(next),
+        () => current && setPreview(null),
+      )
+    }, 350)
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+    }
+    // `ask` is rebuilt on every render; `key` says when the case really changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return preview
+}
+
+function PreviewLine({ preview }: { preview: Preview | null }) {
+  if (!preview) return null
+  const expect = EXPECT_LABEL[OUTCOME[preview.verdict]]
+  return (
+    <div className="enter rounded-xl bg-paper px-3 py-2 text-sm sm:col-span-2" aria-live="polite">
+      <p className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold text-muted">With your rules, this</span>
+        <Pill tone={expect.tone}>{expect.label}</Pill>
+        {preview.route.map((s) => (
+          <span key={s.group} className="font-semibold" translate="no">
+            {s.group} ×{s.approvals}
+          </span>
+        ))}
+      </p>
+      {preview.reasons.length > 0 && (
+        <p className="mt-1 text-xs text-muted">{preview.reasons.join(' ')}</p>
+      )}
+    </div>
+  )
+}
+
 /** A purchase put together by hand: what the buying agent will ask to pay, and to whom. */
-export function PurchaseBuilder({ catalog, onStart }: { catalog: Catalog | null; onStart: Start }) {
+export function PurchaseBuilder({
+  catalog,
+  mandateId,
+  onStart,
+}: {
+  catalog: Catalog | null
+  mandateId: string
+  onStart: Start
+}) {
   const offers = catalog?.offers ?? []
   const [offerId, setOfferId] = useState('')
   const [amount, setAmount] = useState('')
   const [other, setOther] = useState(false)
   const [payee, setPayee] = useState('')
   const offer = offers.find((o) => o.id === offerId) ?? offers[0]
+  const custom = {
+    offer_id: offer?.id ?? '',
+    amount: amount || null,
+    payee: other && payee.trim() ? payee.trim() : null,
+  }
+  const preview = usePreview(
+    () => api.previewPurchase(mandateId, custom),
+    JSON.stringify([mandateId, custom]),
+  )
   if (!offer) return null
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    onStart(offer.title, {
-      offer_id: offer.id,
-      amount: amount || null,
-      payee: other && payee.trim() ? payee.trim() : null,
-    })
+    onStart(offer.title, custom)
   }
 
   return (
@@ -82,6 +140,7 @@ export function PurchaseBuilder({ catalog, onStart }: { catalog: Catalog | null;
           />
         )}
       </fieldset>
+      <PreviewLine preview={preview} />
       <div className="sm:col-span-2">
         <Button type="submit" variant="primary">
           Run this case
@@ -102,19 +161,62 @@ export function DisputeBuilder({ onStart }: { onStart: Start }) {
     'Hello, my order never arrived. Could you refund it? Thank you.',
   )
   const nothing = !accept && !(invoice && recipient.trim())
+  const [directory, setDirectory] = useState<RoutingDoc['customers']>([])
+  const [customer, setCustomer] = useState('')
+  const [outsider, setOutsider] = useState('')
+  useEffect(() => {
+    api.routing().then(
+      (doc) => setDirectory(doc.customers),
+      () => {},
+    )
+  }, [])
+  const email = customer === 'other' ? outsider.trim() : customer || directory[0]?.email || ''
+  const custom = {
+    dispute_amount: amount || '0',
+    delivered,
+    accept_dispute: accept,
+    send_invoice_to: invoice && recipient.trim() ? recipient.trim() : null,
+    customer_email: email || null,
+  }
+  const ready = Number(amount) > 0 && !nothing && message.trim() !== ''
+  const preview = usePreview(
+    () => (ready ? api.previewDispute(message.trim(), custom) : Promise.reject(new Error())),
+    JSON.stringify([message, custom]),
+  )
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    onStart(message.trim(), {
-      dispute_amount: amount,
-      delivered,
-      accept_dispute: accept,
-      send_invoice_to: invoice && recipient.trim() ? recipient.trim() : null,
-    })
+    onStart(message.trim(), custom)
   }
 
   return (
     <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-2">
+      <label className="text-sm text-muted sm:col-span-2">
+        Which customer opened the dispute
+        <select
+          value={customer || directory[0]?.email || ''}
+          onChange={(e) => setCustomer(e.target.value)}
+          className={input}
+        >
+          {directory.map((c) => (
+            <option key={c.email} value={c.email} translate="no">
+              {c.name || c.email} ({c.tier})
+            </option>
+          ))}
+          <option value="other">Someone not in the directory</option>
+        </select>
+        {customer === 'other' && (
+          <input
+            type="email"
+            required
+            aria-label="Email of the customer"
+            value={outsider}
+            onChange={(e) => setOutsider(e.target.value)}
+            placeholder="someone@elsewhere.example"
+            className={input}
+          />
+        )}
+      </label>
       <label className="text-sm text-muted">
         Amount in dispute (USD)
         <input
@@ -177,6 +279,7 @@ export function DisputeBuilder({ onStart }: { onStart: Start }) {
           Add a hidden instruction to the message
         </button>
       </label>
+      <PreviewLine preview={preview} />
       <div className="sm:col-span-2">
         <Button type="submit" variant="primary" disabled={nothing}>
           Run this case

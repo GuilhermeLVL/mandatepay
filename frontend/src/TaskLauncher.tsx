@@ -46,6 +46,7 @@ export function TaskLauncher({ mandate, catalog, toolkit, startHere, onStart }: 
       >
         <PurchaseBuilder
           catalog={catalog}
+          mandateId={mandate?.id ?? ''}
           onStart={(task, custom) => onStart('buyer', task, null, custom)}
         />
       </AgentColumn>

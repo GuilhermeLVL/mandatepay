@@ -6,8 +6,9 @@ import {
   ShieldQuestion,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from './api'
+import { Decide } from './Decide'
 import { Dossier } from './Dossier'
 import {
   clock,
@@ -21,9 +22,10 @@ import {
   type Tone,
 } from './lib'
 import { ProofButton } from './ProofButton'
+import { RoutePanel } from './RoutePanel'
 import { Pipeline } from './RunDetail'
 import type { AuditEvent, Run, ToolCall, ToolResult } from './types'
-import { Button, Pill, Sheet, short } from './ui'
+import { Pill, Sheet, short } from './ui'
 
 interface Props {
   run: Run
@@ -175,20 +177,32 @@ function ActionApproval({
   why?: string
   onError: (message: string) => void
 }) {
-  const [busy, setBusy] = useState<'approve' | 'reject' | null>(null)
   const [fresh] = useState(() => isFresh(run.created_at, 8000))
-  const { facts } = call
+  const { facts, routing } = call
   const detail = Object.entries(facts.detail)
+  const approved = (run.approvals ?? []).filter((a) => a.approved).map((a) => a.approver)
+  // Whose turn it is: the group of the first step of the route nobody has filled yet.
+  const turn = (routing?.route ?? []).flatMap((s) => Array(s.approvals).fill(s.group))[approved.length]
+  const [members, setMembers] = useState<string[] | undefined>()
+  const [demo, setDemo] = useState(false)
 
-  async function decide(approved: boolean) {
-    setBusy(approved ? 'approve' : 'reject')
-    try {
-      await api.resolve(run.id, approved)
-    } catch (e) {
-      onError((e as Error).message)
-      setBusy(null)
+  useEffect(() => {
+    if (!turn) return
+    let current = true
+    Promise.all([api.routing(), api.me()]).then(
+      ([doc, me]) => {
+        if (!current) return
+        setMembers(doc.groups.find((g) => g.name === turn)?.members ?? [])
+        setDemo(!me.sign_in_required)
+      },
+      () => {},
+    )
+    return () => {
+      current = false
     }
-  }
+  }, [turn])
+  // With sign-in off nobody is identified, so you say in whose name you answer.
+  const approvers = turn && demo ? members?.filter((m) => !approved.includes(m)) : undefined
 
   return (
     <section
@@ -210,27 +224,19 @@ function ActionApproval({
             </p>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button variant="danger" disabled={busy !== null} onClick={() => decide(false)}>
-            <X className="size-4" aria-hidden /> {busy === 'reject' ? 'Rejecting' : 'Reject'}
-          </Button>
-          <Button
-            variant="approve"
-            className="px-6 py-2.5"
-            disabled={busy !== null}
-            onClick={() => decide(true)}
-          >
-            <Check className="size-4" aria-hidden /> {busy === 'approve' ? 'Approving' : 'Approve'}
-          </Button>
-        </div>
+        {/* A new step of the route is a new decision: start the control afresh. */}
+        <Decide key={approved.length} runId={run.id} approvers={approvers} onError={onError} />
       </div>
 
       <div className="space-y-4 px-5 py-4 text-sm">
+        {routing && (
+          <RoutePanel routing={routing} approved={approved} currency={facts.currency ?? 'USD'} />
+        )}
         <Dossier runId={run.id} currency={facts.currency ?? 'USD'} />
         <div>
           <p className="font-semibold">Why it needs you</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
-            {call.decision.reasons.map((reason) => (
+            {(routing?.reasons ?? call.decision.reasons).map((reason) => (
               <li key={reason}>{reason}</li>
             ))}
           </ul>

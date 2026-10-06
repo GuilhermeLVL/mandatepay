@@ -63,6 +63,43 @@ graph TD
 - **Everything is on the record.** Every decision, approval and execution is an entry in a log
   where each entry is hashed with the previous one. Mandates and receipts are Ed25519-signed.
 
+### Customers, groups and conditional rules
+
+One limit for everyone is not how a company decides. On top of the base limits, the support
+agent's requests go through rules with conditions (Rules page, or the MCP server):
+
+- **Customers.** A directory with category, customer-since date and amount paid. The customer of
+  a request is the one PayPal reports, never the one a message claims.
+- **Groups.** Support, Finance, Managers: who may answer for what.
+- **Rules.** "When (action, amount, customer category, tenure, known or not, refunds in the last
+  30 days, signs of manipulation) then (goes through alone / needs approval by a group, by one
+  or several different people / never)". Tried in order; the first match decides.
+- A rule never lifts a block by the base limits, and an exception does not apply to a request
+  that could not be confirmed with PayPal or whose message shows signs of manipulation.
+- Each step of a route can only be answered by a member of its group, once per person.
+
+`docs/especificacao-v2.md` has the requirements and seven cases to try.
+
+### MCP server
+
+`backend/mandatepay_mcp.py` exposes the same API to an assistant over MCP (stdio): status,
+customers, groups, rules and base limits, previews and runs of test cases, the waiting queue,
+dossiers, the rules test and audit-log verification.
+
+```json
+{
+  "mcpServers": {
+    "mandatepay": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/mandatepay/backend", "python", "mandatepay_mcp.py"],
+      "env": { "MANDATEPAY_URL": "http://127.0.0.1:8000" }
+    }
+  }
+}
+```
+
+There is no tool to approve or reject. Deciding is the one act reserved for a person.
+
 ### For the person who approves
 
 - **Proof you can hand over.** Every run has a "Download proof" button: a signed file with who
@@ -181,7 +218,7 @@ OpenAI chat completions API (LM Studio, vLLM, llama.cpp, LiteLLM, OpenAI): set
 ## How it was checked
 
 ```bash
-cd backend && uv run pytest -q     # 167 tests
+cd backend && uv run pytest -q     # 183 tests
 cd frontend && npm test            # 30 tests
 ```
 
@@ -202,6 +239,9 @@ cd frontend && npm test            # 30 tests
   mandates that third parties can verify; this project enforces the same idea in front of
   PayPal's tooling today and does not replace it.
 - A purchase at an allowed merchant, inside every limit, for the wrong product passes the rules.
+- Conditional rules cover the support agent only; the buying agent has its mandate. The
+  customer directory is entered by hand or through MCP. In demo mode "answering as" is a choice
+  on screen, not a verified identity.
 - The HTTP API is open unless `APPROVERS` is set. "Start over" exists only in that open mode,
   takes a header a foreign site cannot send, archives the old log under `data/archive/` and
   opens the new one with its length and last hash. `DEMO_RESET=false` removes it.

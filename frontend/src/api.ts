@@ -7,6 +7,8 @@ import type {
   GuardPolicyData,
   Insights,
   Mandate,
+  Preview,
+  RoutingDoc,
   Run,
   SelfTestReport,
   SetupStatus,
@@ -58,9 +60,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   })
   if (!resp.ok) {
     const body = await resp.json().catch(() => null)
-    throw new Error(
-      typeof body?.detail === 'string' ? body.detail : `Request failed (${resp.status})`,
-    )
+    // Validation errors come as a list; show what the server said was wrong.
+    const detail = Array.isArray(body?.detail)
+      ? body.detail.map((d: { msg?: string }) => d.msg).join(' ')
+      : body?.detail
+    throw new Error(typeof detail === 'string' && detail ? detail : `Request failed (${resp.status})`)
   }
   return resp.json() as Promise<T>
 }
@@ -101,8 +105,15 @@ export const api = {
     custom?: CustomCase
   }) =>
     post<Run>('/agent/runs', data),
-  resolve: (runId: string, approved: boolean) =>
-    post<unknown>(`/approvals/${runId}`, { approved, approver: 'operator' }),
+  resolve: (runId: string, approved: boolean, approver = 'operator', note = '') =>
+    post<unknown>(`/approvals/${runId}`, { approved, approver, note }),
+  routing: () => request<RoutingDoc>('/routing'),
+  saveRouting: (doc: RoutingDoc) =>
+    request<RoutingDoc>('/routing', { method: 'PUT', body: JSON.stringify(doc) }),
+  previewDispute: (task: string, custom: CustomCase) =>
+    post<Preview>('/toolkit/preview', { task, custom }),
+  previewPurchase: (mandate_id: string, custom: CustomCase) =>
+    post<Preview>('/agent/preview', { task: 'preview', mandate_id, custom }),
   insights: () => request<Insights>('/approvals/insights'),
   dossier: (runId: string) => request<DossierData>(`/runs/${runId}/dossier`),
   setup: () => request<SetupStatus>('/setup'),

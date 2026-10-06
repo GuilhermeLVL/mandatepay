@@ -83,6 +83,8 @@ export interface Run {
   index?: number
   current?: ToolCall | null
   results?: ToolResult[]
+  // Answers given so far to the request that is waiting.
+  approvals?: { approved: boolean; approver: string; note?: string }[]
 }
 
 export interface ToolCall {
@@ -100,6 +102,8 @@ export interface ToolCall {
   }
   facts_id: string
   decision: { verdict: Verdict; reasons: string[] }
+  // What the conditional rules made of it.
+  routing?: RoutingOutcome
 }
 
 export interface ToolResult {
@@ -140,6 +144,7 @@ export type CustomCase =
       delivered: boolean
       accept_dispute: boolean
       send_invoice_to: string | null
+      customer_email?: string | null
     }
 
 export interface Catalog {
@@ -203,4 +208,64 @@ export interface SetupStatus {
   people: { sign_in: boolean; approvers: number; approval_ttl_hours: number }
   toolkit_source: string
   can_restart_demo: boolean
+}
+
+export interface RoutingStage {
+  group: string
+  approvals: number
+}
+
+export interface RoutingOutcome {
+  verdict: Verdict
+  rule: { id: string; name: string } | null
+  route: RoutingStage[]
+  reasons: string[]
+  exception: boolean
+  customer: {
+    email: string
+    name: string
+    tier: string
+    lifetime_value: string
+    tenure_months: number | null
+  } | null
+  subject: string | null
+  refunds_30d: number
+}
+
+export interface RoutingRule {
+  id?: string
+  name: string
+  enabled: boolean
+  then: 'allow' | 'review' | 'deny'
+  route: RoutingStage[]
+  when: {
+    actions?: string[] | null
+    amount_min?: string | null
+    amount_max?: string | null
+    tiers?: string[] | null
+    tenure_months_min?: number | null
+    tenure_months_max?: number | null
+    known_customer?: boolean | null
+    refunds_30d_min?: number | null
+    has_signals?: boolean | null
+  }
+}
+
+export interface RoutingDoc {
+  groups: { name: string; members: string[] }[]
+  customers: {
+    email: string
+    name: string
+    tier: string
+    since: string | null
+    lifetime_value: string
+  }[]
+  rules: RoutingRule[]
+}
+
+export interface Preview {
+  verdict: Verdict
+  rule: { id: string; name: string } | null
+  route: RoutingStage[]
+  reasons: string[]
 }
