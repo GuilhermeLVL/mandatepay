@@ -3,6 +3,7 @@ import { api } from './api'
 import { money } from './lib'
 import type { Catalog, Mandate } from './types'
 import { Button, Pill, Sheet, short } from './ui'
+import { WhatIf } from './WhatIf'
 
 interface Props {
   mandates: Mandate[]
@@ -89,6 +90,7 @@ export function MandatesView({ mandates, catalog, onChange, onError }: Props) {
               <span className="text-muted">Can pay without review: </span>
               {m.allowed_merchants.join(', ') || 'no merchant'}
             </p>
+            {!m.revoked && <WhatIf mandate={m} onError={onError} />}
           </Sheet>
         ))}
       </div>

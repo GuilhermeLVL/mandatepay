@@ -1,9 +1,44 @@
-import type { AuditEvent, Catalog, ChainStatus, Mandate, Run } from './types'
+import type { AuditEvent, Catalog, ChainStatus, Mandate, Run, Verdict } from './types'
+
+const CODE_KEY = 'mandatepay.approver-code'
+
+// The approver code lives for the browser tab only and is sent as a bearer token.
+function storedCode(): string {
+  try {
+    return sessionStorage.getItem(CODE_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function setApproverCode(code: string) {
+  try {
+    if (code) sessionStorage.setItem(CODE_KEY, code)
+    else sessionStorage.removeItem(CODE_KEY)
+  } catch {
+    // Storage can be blocked; signing in then lasts until the next request fails.
+  }
+}
+
+export interface Me {
+  sign_in_required: boolean
+  approver: string | null
+}
+
+export interface Simulation {
+  total: number
+  before: Record<Verdict, number>
+  after: Record<Verdict, number>
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(`/api${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(storedCode() ? { Authorization: `Bearer ${storedCode()}` } : {}),
+      ...init?.headers,
+    },
   })
   if (!resp.ok) {
     const body = await resp.json().catch(() => null)
@@ -30,6 +65,9 @@ export type MandateInput = Pick<
 
 export const api = {
   health: () => request<{ status: string; gateway: string }>('/health'),
+  me: () => request<Me>('/me'),
+  simulate: (id: string, changes: Partial<Mandate>) =>
+    post<Simulation>(`/mandates/${id}/simulate`, changes),
   catalog: () => request<Catalog>('/catalog'),
   mandates: () => request<Mandate[]>('/mandates'),
   createMandate: (data: MandateInput) => post<Mandate>('/mandates', data),

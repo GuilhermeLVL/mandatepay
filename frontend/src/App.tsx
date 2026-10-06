@@ -1,6 +1,6 @@
 import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { api } from './api'
+import { api, setApproverCode, type Me } from './api'
 import { AuditView } from './AuditView'
 import { Landing } from './Landing'
 import { MandatesView } from './MandatesView'
@@ -21,6 +21,7 @@ export default function App() {
   const [chain, setChain] = useState<ChainStatus | null>(null)
   const [gateway, setGateway] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [me, setMe] = useState<Me | null>(null)
 
   useEffect(() => {
     const sync = () => setInConsole(window.location.hash === '#console')
@@ -42,6 +43,7 @@ export default function App() {
   useEffect(() => {
     api.catalog().then(setCatalog, (e: Error) => setError(e.message))
     api.health().then((h) => setGateway(h.gateway), () => {})
+    api.me().then(setMe, () => {})
     refresh()
 
     // The audit log is the single live feed: every new entry also means run state changed.
@@ -96,6 +98,7 @@ export default function App() {
           </nav>
           <div className="flex items-center gap-4 text-sm">
             {gateway && <span className="text-muted">Payments via {gateway}</span>}
+            {me?.sign_in_required && <SignIn me={me} onChange={setMe} onError={setError} />}
             {chain &&
               (chain.valid ? (
                 <span className="flex items-center gap-1.5 font-semibold text-mint">
@@ -145,5 +148,70 @@ export default function App() {
         </div>
       </main>
     </div>
+  )
+}
+
+/** Approver sign-in, shown only when the backend requires a code to approve. */
+function SignIn({
+  me,
+  onChange,
+  onError,
+}: {
+  me: Me
+  onChange: (me: Me) => void
+  onError: (message: string | null) => void
+}) {
+  const [code, setCode] = useState('')
+
+  async function apply(next: string) {
+    setApproverCode(next)
+    const fresh = await api.me()
+    if (next && !fresh.approver) {
+      setApproverCode('')
+      onError('That approver code was not recognised.')
+    } else {
+      onError(null)
+      setCode('')
+    }
+    onChange(fresh)
+  }
+
+  if (me.approver) {
+    return (
+      <span className="flex items-center gap-2">
+        <span className="font-semibold text-brand-deep">Approving as {me.approver}</span>
+        <button className="text-muted underline hover:text-ink" onClick={() => apply('')}>
+          Sign out
+        </button>
+      </span>
+    )
+  }
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (code) apply(code)
+      }}
+    >
+      <label className="sr-only" htmlFor="approver-code">
+        Approver code
+      </label>
+      <input
+        id="approver-code"
+        type="password"
+        autoComplete="off"
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        placeholder="Approver code"
+        className="w-36 rounded-full border border-line bg-white px-3 py-1.5 text-sm"
+      />
+      <button
+        type="submit"
+        className="pressable rounded-full bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-deep"
+      >
+        Sign in
+      </button>
+    </form>
   )
 }

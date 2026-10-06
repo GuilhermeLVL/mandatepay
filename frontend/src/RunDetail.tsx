@@ -339,6 +339,12 @@ function ReceiptCard({ run }: { run: Run }) {
           {money(receipt.amount, receipt.currency)}
         </p>
         <p className="text-sm">to {receipt.payee}</p>
+        {receipt.delivered_to && (
+          <p className="mt-1 text-xs text-muted">
+            Sandbox: this merchant has no PayPal account, so the money was delivered to the test
+            account {receipt.delivered_to}.
+          </p>
+        )}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 px-5 py-4 text-sm">
         <dt className="text-muted">Provider reference</dt>

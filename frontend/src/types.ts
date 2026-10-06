@@ -53,6 +53,7 @@ export interface Receipt {
   provider_payment_id: string
   provider_status: string
   authorized_by: string
+  delivered_to: string | null
   issued_at: string
   signature: string | null
 }
