@@ -42,6 +42,23 @@ describe('tr', () => {
     )
   })
 
+  it('gives up quickly on long text with many sentences', () => {
+    setLang('pt-BR')
+    // What a hostile customer message looks like to the translator: nothing matches, and
+    // every sentence break is another place it could have split.
+    for (const count of [11, 40, 400]) {
+      const message = Array.from({ length: count }, (_, i) => `Amount ${i} is fine`).join('. ')
+      const started = performance.now()
+      expect(tr(message)).toBe(message)
+      expect(performance.now() - started).toBeLessThan(200)
+    }
+  })
+
+  it('still translates a short run of reasons where only the whole line matches', () => {
+    setLang('pt-BR')
+    expect(tr('Rejected by gui. Not today')).toBe('Rejeitado por gui. Not today')
+  })
+
   it('returns text it does not know unchanged', () => {
     setLang('es')
     expect(tr('billing@payments-verify.example')).toBe('billing@payments-verify.example')

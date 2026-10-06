@@ -69,7 +69,14 @@ export function useLang(): Lang {
 
 if (typeof document !== 'undefined') document.documentElement.lang = lang
 
-function lookup(locale: Locale, text: string): string | undefined {
+// Text from the interface and the backend is short. Anything longer is something a customer or
+// a model wrote, which is shown as written, so it is not worth a single regular expression.
+const MAX_LENGTH = 400
+const MAX_SENTENCES = 12
+const MAX_CACHED = 5000
+
+/** One sentence or label: fixed text first, then text with values in it. */
+function single(locale: Locale, text: string): string | undefined {
   const exact = locale.exact[text]
   if (exact !== undefined) return exact
   // "Read a dispute" also serves "read a dispute", as used inside a sentence.
@@ -85,14 +92,6 @@ function lookup(locale: Locale, text: string): string | undefined {
     const lower = lowered.get(text)
     if (lower !== undefined) return lower
   }
-  // Several reasons joined into one line: translate them one by one. Tried before the
-  // patterns, whose open-ended values would otherwise swallow the rest of the line.
-  for (let at = text.indexOf('. '); at !== -1; at = text.indexOf('. ', at + 1)) {
-    const head = lookup(locale, text.slice(0, at + 1))
-    if (head === undefined) continue
-    const tail = lookup(locale, text.slice(at + 2))
-    if (tail !== undefined) return `${head} ${tail}`
-  }
   for (const [pattern, replacement] of locale.patterns) {
     const match = text.match(pattern)
     if (match) {
@@ -102,6 +101,31 @@ function lookup(locale: Locale, text: string): string | undefined {
     }
   }
   return undefined
+}
+
+function lookup(locale: Locale, text: string): string | undefined {
+  if (text.length > MAX_LENGTH) return undefined
+  const parts = text.split('. ')
+  if (parts.length === 1 || parts.length > MAX_SENTENCES) return single(locale, text)
+  // Several reasons joined into one line: translate them one by one, shortest first, since a
+  // pattern's open-ended value would otherwise swallow the rest of the line. `from[i]` is the
+  // translation of everything from sentence i on (null when there is none), filled from the
+  // end, so each stretch of sentences is looked up once.
+  const from: (string | null)[] = Array(parts.length + 1).fill(null)
+  from[parts.length] = ''
+  for (let start = parts.length - 1; start >= 0; start--) {
+    for (let end = start; end < parts.length; end++) {
+      const rest = from[end + 1]
+      if (rest === null) continue
+      const last = end === parts.length - 1
+      const head = single(locale, parts.slice(start, end + 1).join('. ') + (last ? '' : '.'))
+      if (head !== undefined) {
+        from[start] = last ? head : `${head} ${rest}`
+        break
+      }
+    }
+  }
+  return from[0] ?? undefined
 }
 
 /** One piece of text in the current language, or unchanged when there is no entry for it. */
@@ -119,6 +143,8 @@ export function tr(text: string): string {
       result = text.match(/^\s*/)![0] + found + text.match(/\s*$/)![0]
     }
   }
+  // Text nobody has an entry for also lands here; do not let it pile up.
+  if (cache.size >= MAX_CACHED) cache.clear()
   cache.set(text, result)
   return result
 }

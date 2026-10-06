@@ -160,7 +160,7 @@ with its `*_API_KEY` (see `.env.example`).
 
 ```bash
 cd backend && uv run pytest -q     # 145 tests
-cd frontend && npm test            # 23 tests
+cd frontend && npm test            # 25 tests
 ```
 
 - Every policy rule has a test, as do approval and rejection, a restart during a pending
