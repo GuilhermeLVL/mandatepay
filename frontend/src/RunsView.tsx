@@ -1,9 +1,9 @@
-import { Play } from 'lucide-react'
+import { Play, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { api } from './api'
 import { budgetUsage, clock, money, STATUS } from './lib'
-import type { AuditEvent, Catalog, Mandate, Run } from './types'
 import { RunDetail } from './RunDetail'
+import type { AuditEvent, Catalog, Mandate, Run } from './types'
 import { Button, Meter, Pill, Sheet } from './ui'
 
 interface Props {
@@ -14,41 +14,50 @@ interface Props {
   onError: (message: string) => void
 }
 
-export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const active = mandates.filter((m) => !m.revoked)
-  const [mandateId, setMandateId] = useState('')
-  const [task, setTask] = useState('')
-  const mandate = active.find((m) => m.id === mandateId) ?? active[0]
-  const selected = runs.find((r) => r.id === selectedId) ?? runs[0]
+const FILTERS = {
+  All: () => true,
+  'Needs you': (r: Run) => r.status === 'awaiting_approval',
+  Paid: (r: Run) => r.status === 'paid',
+  Blocked: (r: Run) => r.status === 'denied' || r.status === 'failed',
+} satisfies Record<string, (r: Run) => boolean>
+type Filter = keyof typeof FILTERS
 
-  async function start(taskText: string, scenario: string | null) {
+const NEW_TASK = 'new'
+
+/** Master-detail: runs on the left, the selected run or the task picker on the right. */
+export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
+  // null follows the newest run; NEW_TASK shows the task picker.
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [filter, setFilter] = useState<Filter>('All')
+  const [mandateId, setMandateId] = useState('')
+  const active = mandates.filter((m) => !m.revoked)
+  const mandate = active.find((m) => m.id === mandateId) ?? active[0]
+  const selected =
+    selectedId === NEW_TASK ? undefined : (runs.find((r) => r.id === selectedId) ?? runs[0])
+  const visible = runs.filter(FILTERS[filter])
+
+  async function start(task: string, scenario: string | null) {
     if (!mandate) return
     try {
-      const run = await api.startRun({ task: taskText, mandate_id: mandate.id, scenario })
+      const run = await api.startRun({ task, mandate_id: mandate.id, scenario })
+      setFilter('All')
       setSelectedId(run.id)
-      setTask('')
     } catch (e) {
       onError((e as Error).message)
     }
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
-      <div className="space-y-6">
-        <Sheet className="p-4">
-          <h2 className="font-semibold">Give the agent a task</h2>
-          {active.length === 0 ? (
-            <p className="mt-2 text-sm text-muted">
-              No active mandate. Create one under Mandates before the agent can spend.
-            </p>
-          ) : (
-            <>
-              <label className="mt-3 block text-sm text-muted">
+    <div className="grid gap-6 lg:h-full lg:grid-cols-[21rem_1fr]">
+      <aside className="flex min-h-0 flex-col gap-4 pt-6 lg:pb-6">
+        {mandate && (
+          <Sheet className="shrink-0 p-4">
+            {active.length > 1 ? (
+              <label className="block text-sm text-muted">
                 Spending under
                 <select
-                  className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-ink"
-                  value={mandate?.id}
+                  className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 font-semibold text-ink"
+                  value={mandate.id}
                   onChange={(e) => setMandateId(e.target.value)}
                 >
                   {active.map((m) => (
@@ -58,61 +67,56 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
                   ))}
                 </select>
               </label>
-              {mandate && <Budget mandate={mandate} runs={runs} />}
-              <ul className="mt-4 space-y-2">
-                {catalog?.scenarios.map((s) => (
-                  <li key={s.id}>
-                    <button
-                      onClick={() => start(s.task, s.id)}
-                      className="pressable flex w-full items-start gap-3 rounded-xl border border-line bg-white p-3 text-left hover:border-brand hover:bg-brand-soft/40"
-                    >
-                      <Play className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
-                      <span>
-                        <span className="block text-sm font-semibold">{s.label}</span>
-                        <span className="block text-sm text-muted">{s.task}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <form
-                className="mt-4 border-t border-line pt-4"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (task.trim()) start(task.trim(), null)
-                }}
-              >
-                <label className="block text-sm text-muted" htmlFor="task">
-                  Or write your own task and let a real model plan it
-                </label>
-                <textarea
-                  id="task"
-                  rows={2}
-                  value={task}
-                  onChange={(e) => setTask(e.target.value)}
-                  placeholder="Buy a 2 hour GPU burst on CloudHost"
-                  className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm"
-                />
-                <Button type="submit" disabled={!task.trim()} className="mt-2 w-full">
-                  Send task to agent
-                </Button>
-              </form>
-            </>
-          )}
-        </Sheet>
+            ) : (
+              <h2 className="font-semibold">{mandate.name}</h2>
+            )}
+            <Budget mandate={mandate} runs={runs} />
+          </Sheet>
+        )}
 
-        <Sheet>
-          <h2 className="border-b border-line px-4 py-3 font-semibold">Runs</h2>
-          {runs.length === 0 ? (
-            <p className="p-4 text-sm text-muted">Nothing yet. Pick a task above to start one.</p>
+        <Sheet className="flex max-h-96 min-h-0 flex-col overflow-hidden lg:max-h-none lg:flex-1">
+          <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-4">
+            <h2 className="font-semibold">Runs</h2>
+            <Button
+              variant="primary"
+              className="py-1.5"
+              disabled={!mandate}
+              onClick={() => setSelectedId(NEW_TASK)}
+            >
+              <Plus className="size-4" aria-hidden /> New task
+            </Button>
+          </div>
+          <div className="flex shrink-0 gap-1 border-b border-line px-3 py-3" role="tablist">
+            {(Object.keys(FILTERS) as Filter[]).map((f) => {
+              const count = runs.filter(FILTERS[f]).length
+              return (
+                <button
+                  key={f}
+                  role="tab"
+                  aria-selected={filter === f}
+                  onClick={() => setFilter(f)}
+                  className="rounded-full px-2.5 py-1 text-xs font-semibold text-muted hover:text-brand-deep aria-selected:bg-brand-soft aria-selected:text-brand-deep"
+                >
+                  {f}
+                  {f !== 'All' && count > 0 && <span className="ml-1 font-normal">{count}</span>}
+                </button>
+              )
+            })}
+          </div>
+          {visible.length === 0 ? (
+            <p className="p-4 text-sm text-muted">
+              {runs.length === 0
+                ? 'No runs yet. Give the agent its first task.'
+                : 'No runs match this filter.'}
+            </p>
           ) : (
-            <ul className="divide-y divide-line">
-              {runs.map((r) => (
+            <ul className="scroll-thin min-h-0 flex-1 divide-y divide-line overflow-y-auto">
+              {visible.map((r) => (
                 <li key={r.id}>
                   <button
                     onClick={() => setSelectedId(r.id)}
                     aria-current={r.id === selected?.id}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-paper/60 aria-[current=true]:bg-brand-soft"
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-paper aria-[current=true]:bg-brand-soft"
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{r.task}</span>
@@ -128,32 +132,110 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
             </ul>
           )}
         </Sheet>
-      </div>
+      </aside>
 
-      {selected ? (
-        <RunDetail
-          run={selected}
-          events={events.filter((e) => e.run_id === selected.id)}
-          mandate={mandates.find((m) => m.id === selected.mandate_id)}
-          merchants={catalog?.merchants ?? []}
-          onError={onError}
-        />
-      ) : (
-        <Sheet className="grid place-items-center p-12 text-center text-muted">
-          <p className="max-w-sm">
-            Every payment the agent attempts shows up here: what it asked for, which rules it hit,
-            and who let the money through.
-          </p>
-        </Sheet>
-      )}
+      <section className="scroll-thin min-h-0 pb-6 lg:overflow-y-auto lg:pt-6 lg:pr-1">
+        {selected ? (
+          <RunDetail
+            key={selected.id}
+            run={selected}
+            events={events.filter((e) => e.run_id === selected.id)}
+            mandate={mandates.find((m) => m.id === selected.mandate_id)}
+            merchants={catalog?.merchants ?? []}
+            onError={onError}
+          />
+        ) : (
+          <NewTask mandate={mandate} catalog={catalog} onStart={start} />
+        )}
+      </section>
     </div>
+  )
+}
+
+function NewTask({
+  mandate,
+  catalog,
+  onStart,
+}: {
+  mandate?: Mandate
+  catalog: Catalog | null
+  onStart: (task: string, scenario: string | null) => void
+}) {
+  const [task, setTask] = useState('')
+
+  if (!mandate) {
+    return (
+      <Sheet className="p-8">
+        <h2 className="text-xl font-semibold">The agent has no budget yet</h2>
+        <p className="mt-2 max-w-[55ch] text-muted">
+          Sign a mandate under Mandates first. It tells the agent how much it can spend and where.
+        </p>
+      </Sheet>
+    )
+  }
+
+  return (
+    <Sheet className="p-6 sm:p-8">
+      <h2 className="text-2xl font-extrabold tracking-tight text-brand-deep">
+        Give the agent a task
+      </h2>
+      <p className="mt-1 text-muted">
+        It will try to pay under "{mandate.name}". Start with one of these, each ends differently.
+      </p>
+
+      <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+        {catalog?.scenarios.map((s) => (
+          <li key={s.id}>
+            <button
+              onClick={() => onStart(s.task, s.id)}
+              className="pressable flex h-full w-full items-start gap-3 rounded-xl border border-line bg-white p-4 text-left hover:border-brand hover:bg-brand-soft/40"
+            >
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-brand">
+                <Play className="size-4" aria-hidden />
+              </span>
+              <span>
+                <span className="block font-semibold">{s.label}</span>
+                <span className="mt-0.5 block text-sm text-muted">{s.task}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <form
+        className="mt-8 border-t border-line pt-6"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (task.trim()) onStart(task.trim(), null)
+        }}
+      >
+        <label className="block font-semibold" htmlFor="task">
+          Or write your own
+        </label>
+        <p className="text-sm text-muted">
+          A real model reads the merchant pages and decides what to buy.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <input
+            id="task"
+            value={task}
+            onChange={(e) => setTask(e.target.value)}
+            placeholder="Buy a 2 hour GPU burst on CloudHost"
+            className="min-w-0 flex-1 rounded-full border border-line bg-white px-4 py-2.5 text-sm"
+          />
+          <Button type="submit" variant="primary" disabled={!task.trim()}>
+            Send to agent
+          </Button>
+        </div>
+      </form>
+    </Sheet>
   )
 }
 
 function Budget({ mandate, runs }: { mandate: Mandate; runs: Run[] }) {
   const used = budgetUsage(runs, mandate.id)
   return (
-    <div className="mt-3 space-y-2.5 rounded-xl bg-paper p-3">
+    <div className="mt-3 space-y-2.5">
       <Meter
         label="Spent today"
         value={used.today}

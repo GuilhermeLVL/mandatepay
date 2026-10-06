@@ -22,6 +22,12 @@ export default function App() {
   const [gateway, setGateway] = useState('')
   const [error, setError] = useState<string | null>(null)
 
+  useEffect(() => {
+    const sync = () => setInConsole(window.location.hash === '#console')
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+
   const refresh = useCallback(async () => {
     try {
       const [r, m, c] = await Promise.all([api.runs(), api.mandates(), api.verify()])
@@ -61,8 +67,8 @@ export default function App() {
   if (!inConsole) return <Landing onEnter={() => go(true)} />
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-line bg-sheet">
+    <div className="flex min-h-screen flex-col lg:h-screen">
+      <header className="shrink-0 border-b border-line bg-sheet">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-3 sm:px-6">
           <div>
             <h1 className="text-xl font-extrabold tracking-tight text-brand-deep">
@@ -70,7 +76,6 @@ export default function App() {
                 Mandate<span className="text-brand">Pay</span>
               </button>
             </h1>
-            <p className="text-sm text-muted">Agents propose payments. Rules and people release them.</p>
           </div>
           <nav className="flex gap-1" aria-label="Sections">
             {TABS.map((t) => (
@@ -106,30 +111,38 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 sm:px-6">
         {error && (
-          <p role="alert" className="enter mb-4 rounded-xl bg-stop-soft px-4 py-2.5 text-sm text-stop">
+          <p
+            role="alert"
+            className="enter mt-4 shrink-0 rounded-xl bg-stop-soft px-4 py-2.5 text-sm text-stop"
+          >
             {error}
           </p>
         )}
-        {tab === 'Runs' && (
-          <RunsView
-            runs={runs}
-            events={events}
-            mandates={mandates}
-            catalog={catalog}
-            onError={setError}
-          />
-        )}
-        {tab === 'Mandates' && (
-          <MandatesView
-            mandates={mandates}
-            catalog={catalog}
-            onChange={refresh}
-            onError={setError}
-          />
-        )}
-        {tab === 'Audit log' && <AuditView events={events} chain={chain} />}
+        <div className="min-h-0 flex-1">
+          {tab === 'Runs' ? (
+            <RunsView
+              runs={runs}
+              events={events}
+              mandates={mandates}
+              catalog={catalog}
+              onError={setError}
+            />
+          ) : (
+            <div className="scroll-thin py-6 lg:h-full lg:overflow-y-auto lg:pr-1">
+              {tab === 'Mandates' && (
+                <MandatesView
+                  mandates={mandates}
+                  catalog={catalog}
+                  onChange={refresh}
+                  onError={setError}
+                />
+              )}
+              {tab === 'Audit log' && <AuditView events={events} chain={chain} />}
+            </div>
+          )}
+        </div>
       </main>
     </div>
   )

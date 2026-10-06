@@ -84,21 +84,31 @@ export function RunDetail({ run, events, mandate, merchants, onError }: Props) {
         {run.decision && (
           <Sheet className="p-5">
             <h3 className="font-semibold">
-              Firewall rules{' '}
-              <span className="font-normal text-muted">
-                {passed.length} passed, {failed.length} did not
-              </span>
+              Firewall rules
             </h3>
-            <ul className="mt-4 space-y-2.5 text-sm">
-              {[...failed, ...passed].map((r) => (
-                <li key={r.rule} className="grid grid-cols-[1.25rem_1fr] gap-3">
-                  <Dot tone={r.outcome === 'ALLOW' ? 'ok' : r.outcome === 'REVIEW' ? 'hold' : 'stop'} />
-                  <span className={r.outcome === 'ALLOW' ? 'text-muted' : 'font-medium'}>
-                    {r.message}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            {failed.length > 0 && (
+              <ul className="mt-4 space-y-2.5 text-sm">
+                {failed.map((r) => (
+                  <li key={r.rule} className="grid grid-cols-[1.25rem_1fr] gap-3">
+                    <Dot tone={r.outcome === 'REVIEW' ? 'hold' : 'stop'} />
+                    <span className="font-medium">{r.message}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <details className="group mt-4 text-sm" open={failed.length === 0}>
+              <summary className="cursor-pointer font-semibold text-brand-deep">
+                {failed.length === 0 ? 'Every rule passed' : `${passed.length} rules passed`}
+              </summary>
+              <ul className="mt-3 space-y-2.5">
+                {passed.map((r) => (
+                  <li key={r.rule} className="grid grid-cols-[1.25rem_1fr] gap-3">
+                    <Dot tone="ok" />
+                    <span className="text-muted">{r.message}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
           </Sheet>
         )}
       </div>

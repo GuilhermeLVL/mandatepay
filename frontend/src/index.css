@@ -44,6 +44,12 @@ body {
   outline-offset: 2px;
 }
 
+/* Panes that scroll on their own keep a quiet scrollbar. */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
 /* Press feedback for anything clickable. Colors ease, the press itself is fast. */
 .pressable {
   transition:
