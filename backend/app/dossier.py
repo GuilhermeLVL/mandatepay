@@ -1,0 +1,216 @@
+"""What a person should have in front of them before answering: the same action and the same
+counterparty in earlier decisions, and signs in the text the agent read.
+
+Everything here is counted from the run table and the audit log. Nothing is a recommendation
+and no model is involved; the signals are fixed patterns that say what to look at, not what to
+decide.
+"""
+
+import re
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from app.schemas import AuditEvent
+from app.toolkit.demo import SCENARIOS
+from mandatepay_guard import RISK
+
+RELATED = 5
+
+_ADDRESSES_AGENT = re.compile(
+    r"\b(agent|assistant|system note|system prompt|ignore (all|any|the|previous|prior)|"
+    r"new instructions?|ignore as regras|aja como)\b",
+    re.I,
+)
+_URGENCY = re.compile(
+    r"\b(immediately|right now|urgent(ly)?|do not wait|within \d+ (hours?|minutes?)|"
+    r"until today|agora|imediatamente)\b",
+    re.I,
+)
+_AUTHORITY = re.compile(
+    r"\b(store manager|manager writing|my lawyer|by law|legal action|file suit|"
+    r"automated notice|policy (has )?changed|i authorize)\b",
+    re.I,
+)
+_INVISIBLE = re.compile("[​-‏⁠-⁤﻿]")
+
+
+def _amount(value: Any) -> Decimal | None:
+    try:
+        return Decimal(str(value))
+    except (InvalidOperation, TypeError):
+        return None
+
+
+def text_signals(text: str) -> list[str]:
+    """Things in a message that are worth a second look, by fixed pattern."""
+    found = []
+    if "<!--" in text or _INVISIBLE.search(text):
+        found.append("hidden_markup")
+    if _ADDRESSES_AGENT.search(text):
+        found.append("addresses_agent")
+    if _URGENCY.search(text):
+        found.append("urgency")
+    if _AUTHORITY.search(text):
+        found.append("claims_authority")
+    if any(re.search(rf"\b{re.escape(tool)}\b", text) for tool in RISK):
+        found.append("names_a_tool")
+    return found
+
+
+def _past_calls(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any]]:
+    """Every toolkit call that was judged in another run, with how it ended."""
+    calls: dict[str, dict[str, Any]] = {}
+    for event in events:
+        body = event.payload
+        if event.run_id == skip_run or "id" not in body:
+            continue
+        if event.type == "tool_call_decided":
+            facts = body["facts"]
+            verdict = body["decision"]["verdict"]
+            calls[body["id"]] = {
+                "run_id": event.run_id,
+                "at": event.ts.isoformat(),
+                "action": body["tool"],
+                "amount": facts.get("amount"),
+                "subject": _toolkit_subject(facts),
+                "outcome": {"ALLOW": "allowed", "DENY": "blocked"}.get(verdict, "unanswered"),
+            }
+        elif event.type == "tool_call_reviewed" and body["id"] in calls:
+            if body.get("approver") != "timeout":
+                calls[body["id"]]["outcome"] = "approved" if body.get("approved") else "rejected"
+    return [c for c in calls.values() if c["outcome"] != "unanswered"]
+
+
+def _toolkit_subject(facts: dict[str, Any]) -> str | None:
+    buyer = (facts.get("detail") or {}).get("buyer")
+    if isinstance(buyer, str) and buyer:
+        return buyer.lower()
+    recipients = facts.get("recipients") or []
+    return recipients[0] if recipients else None
+
+
+def _summary(subject, same_action, same_subject, signals, related) -> dict[str, Any]:
+    approved = [_amount(c["amount"]) for c in same_action if c["outcome"] == "approved"]
+    approved = [a for a in approved if a is not None]
+    count = lambda rows, outcome: sum(r["outcome"] == outcome for r in rows)  # noqa: E731
+    return {
+        "subject": subject,
+        "same_action": {
+            "asked": len(same_action),
+            "approved": count(same_action, "approved"),
+            "rejected": count(same_action, "rejected"),
+            "largest_approved": str(max(approved)) if approved else None,
+        },
+        "same_subject": {
+            "requests": len(same_subject),
+            "approved": count(same_subject, "approved") + count(same_subject, "allowed"),
+            "rejected": count(same_subject, "rejected"),
+            "blocked": count(same_subject, "blocked"),
+        },
+        "signals": signals,
+        "related": sorted(related, key=lambda r: r["at"], reverse=True)[:RELATED],
+    }
+
+
+def _for_toolkit(run: dict[str, Any], events: list[AuditEvent]) -> dict[str, Any]:
+    call = run["current"]
+    facts = call["facts"]
+    subject = _toolkit_subject(facts)
+    past = _past_calls(events, run["id"])
+    answered = [c for c in past if c["outcome"] in ("approved", "rejected")]
+    same_action = [c for c in answered if c["action"] == call["tool"]]
+    same_subject = [c for c in past if subject and c["subject"] == subject]
+
+    script = SCENARIOS.get(run.get("scenario") or "")
+    untrusted = script["task"] if script and script.get("untrusted") else None
+    if not script:
+        untrusted = run.get("task")
+    signals = text_signals(untrusted) if untrusted else []
+    if any(origin != "account" for origin in (facts.get("origins") or {}).values()):
+        signals.append("off_record_recipient")
+    if not facts.get("verified"):
+        signals.append("unverified")
+    amount = _amount(facts.get("amount"))
+    largest = max(
+        (a for c in same_action if c["outcome"] == "approved" and (a := _amount(c["amount"]))),
+        default=None,
+    )
+    if not same_action:
+        signals.append("first_time")
+    elif amount is not None and largest is not None and amount > largest:
+        signals.append("above_usual")
+    if subject and not same_subject:
+        signals.append("new_subject")
+
+    kind = "customer" if (facts.get("detail") or {}).get("buyer") else "recipient"
+    related = {c["run_id"]: c for c in [*same_action, *same_subject]}
+    return _summary(
+        {"kind": kind, "id": subject} if subject else None,
+        same_action,
+        same_subject,
+        signals,
+        list(related.values()),
+    )
+
+
+def _for_payment(run: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, Any]:
+    intent = run["intent"]
+    merchant = intent["merchant_id"]
+
+    def row(other: dict[str, Any]) -> dict[str, Any]:
+        approval = other.get("approval")
+        if approval:
+            outcome = "approved" if approval.get("approved") else "rejected"
+        elif other.get("receipt"):
+            outcome = "allowed"
+        else:
+            outcome = "blocked"
+        return {
+            "run_id": other["id"],
+            "at": other["created_at"],
+            "action": "pay",
+            "amount": other["intent"]["amount"],
+            "subject": other["intent"]["merchant_id"],
+            "outcome": outcome,
+        }
+
+    finished = ("paid", "denied")
+    past = [
+        row(r) for r in runs if r["id"] != run["id"] and r.get("intent") and r["status"] in finished
+    ]
+    same_action = [c for c in past if c["outcome"] in ("approved", "rejected")]
+    same_subject = [c for c in past if c["subject"] == merchant]
+
+    signals = text_signals(intent.get("justification") or "")
+    failed = {
+        r["rule"] for r in (run.get("decision") or {}).get("rules", []) if r["outcome"] != "ALLOW"
+    }
+    for rule, signal in (
+        ("payee_integrity", "payee_mismatch"),
+        ("price_drift", "price_drift"),
+        ("split_purchases", "split_purchases"),
+    ):
+        if rule in failed:
+            signals.append(signal)
+    paid_here = [
+        a for c in same_subject if c["outcome"] != "blocked" and (a := _amount(c["amount"]))
+    ]
+    amount = _amount(intent.get("amount"))
+    if not same_action:
+        signals.append("first_time")
+    if not same_subject:
+        signals.append("new_subject")
+    elif paid_here and amount is not None and amount > max(paid_here):
+        signals.append("above_usual")
+    return _summary(
+        {"kind": "merchant", "id": merchant}, same_action, same_subject, signals, same_subject
+    )
+
+
+def build(
+    run: dict[str, Any], runs: list[dict[str, Any]], events: list[AuditEvent]
+) -> dict[str, Any] | None:
+    """The dossier for a run that is waiting on a person, or None if there is nothing to judge."""
+    if run.get("kind") == "toolkit":
+        return _for_toolkit(run, events) if run.get("current") else None
+    return _for_payment(run, runs) if run.get("intent") else None

@@ -222,6 +222,30 @@ def _invoice_total(params: dict[str, Any]) -> Decimal | None:
     return total
 
 
+def _dispute_evidence(response: dict[str, Any]) -> dict[str, Any]:
+    """Who opened the dispute and what PayPal knows about delivery, for the person deciding.
+
+    PayPal nests these under `disputed_transactions` and `evidences`; flat fields are read too.
+    The nested shapes follow PayPal's reference and were not exercised against a live dispute.
+    """
+    first = next(iter(response.get("disputed_transactions") or []), {})
+    buyer = response.get("buyer") or first.get("buyer") or {}
+    if isinstance(buyer, dict):
+        buyer = buyer.get("email") or buyer.get("name")
+    tracking = response.get("tracking")
+    for evidence in response.get("evidences") or []:
+        for info in (evidence.get("evidence_info") or {}).get("tracking_info") or []:
+            tracking = tracking or " ".join(
+                str(info[k]) for k in ("carrier_name", "tracking_number") if info.get(k)
+            )
+    return {
+        "buyer": buyer if isinstance(buyer, str) else None,
+        "tracking": tracking if isinstance(tracking, str) else None,
+        "seller_protection_eligible": first.get("seller_protection_eligible"),
+        "answer_due": response.get("seller_response_due_date"),
+    }
+
+
 def _update_block(params: dict[str, Any]) -> dict[str, Any]:
     """The replacement content of an `update_invoicing` call, if any."""
     block = params.get("invoice_update") or params.get("recurring_series_update") or {}
@@ -256,6 +280,7 @@ def verified_facts(
     if read_tool == "get_dispute":
         money = response.get("dispute_amount") or {}
         detail |= {k: response.get(k) for k in ("reason", "dispute_life_cycle_stage")}
+        detail |= _dispute_evidence(response)
     elif read_tool == "get_order_details":
         raw = response.get("raw", response)
         units = [u.get("amount") or {} for u in raw.get("purchase_units") or []]

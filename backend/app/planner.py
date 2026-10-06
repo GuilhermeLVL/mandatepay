@@ -151,7 +151,7 @@ class GeminiPlanner(LLMPlanner):
 
 
 class OpenAICompatPlanner(LLMPlanner):
-    """Any OpenAI-compatible chat completions endpoint (Groq, OpenRouter) in JSON mode."""
+    """Any OpenAI-compatible chat completions endpoint, hosted or local, in JSON mode."""
 
     _FORMAT = (
         ' Reply with one JSON object with exactly these keys: "offer_id" (string), '
@@ -165,18 +165,25 @@ class OpenAICompatPlanner(LLMPlanner):
         api_key: str,
         model: str,
         client: httpx.AsyncClient | None = None,
+        *,
+        key_required: bool = True,
     ) -> None:
         self.name = name
         self._api_key = api_key
         self._model = model
-        self._client = client or httpx.AsyncClient(base_url=base_url, timeout=60)
+        self._base_url = base_url
+        # A local server usually takes no key at all.
+        self._key_required = key_required
+        self._client = client or httpx.AsyncClient(base_url=base_url or "http://unset", timeout=60)
 
     async def _complete(self, task: str) -> PlannedPurchase:
-        if not self._api_key:
+        if self._key_required and not self._api_key:
             raise RuntimeError(f"{self.name} API key is not set")
+        if not self._key_required and not (self._base_url and self._model):
+            raise RuntimeError(f"{self.name}: set CUSTOM_BASE_URL and CUSTOM_MODEL")
         resp = await self._client.post(
             "chat/completions",
-            headers={"Authorization": f"Bearer {self._api_key}"},
+            headers={"Authorization": f"Bearer {self._api_key}"} if self._api_key else {},
             json={
                 "model": self._model,
                 "temperature": 0,

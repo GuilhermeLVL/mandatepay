@@ -12,7 +12,7 @@ from paypal_agent_toolkit.shared.configuration import Context
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from app import evidence, insights
+from app import dossier, evidence, insights, setup
 from app.catalog import MERCHANTS, OFFERS, SCENARIOS
 from app.config import Settings
 from app.graph.build import Deps
@@ -49,6 +49,11 @@ from mandatepay_guard import RISK, GuardPolicy
 from mandatepay_guard.state import SqliteState
 
 
+class SetupCheck(BaseModel):
+    # "payments", or the id of a model provider.
+    target: str
+
+
 class SelfTest(BaseModel):
     # worst_case: an agent that does whatever each message asks. model: the configured model.
     mode: Literal["worst_case", "model"] = "worst_case"
@@ -71,6 +76,13 @@ def make_llm_planner(settings: Settings) -> Planner:
     factories = {
         "ollama": lambda: OllamaPlanner(settings.ollama_model, settings.ollama_base_url),
         "gemini": lambda: GeminiPlanner(settings.gemini_api_key, settings.gemini_model),
+        "custom": lambda: OpenAICompatPlanner(
+            "Custom",
+            setup.endpoint(settings, "custom")[0],
+            settings.custom_api_key,
+            settings.custom_model,
+            key_required=False,
+        ),
         "groq": lambda: OpenAICompatPlanner(
             "Groq",
             "https://api.groq.com/openai/v1/",
@@ -189,6 +201,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health(request: Request) -> dict:
         return {"status": "ok", "gateway": rt(request).deps.gateway.name}
 
+    @app.get("/setup")
+    def setup_status(request: Request) -> dict:
+        """What this server is connected to. Flags only, never a key."""
+        return setup.status(settings) | {
+            "toolkit_source": rt(request).toolkit.api.source,
+            "can_restart_demo": can_restart,
+        }
+
+    @app.post("/setup/check")
+    async def setup_check(data: SetupCheck, request: Request) -> dict:
+        """Try a connection with the credentials this server already has."""
+        require_approver(request)
+        if data.target == "payments":
+            return await setup.check_payments(settings)
+        if data.target not in setup.PROVIDERS:
+            raise HTTPException(422, f"Unknown target '{data.target}'")
+        return await setup.check_model(settings, data.target)
+
     @app.post("/demo/reset")
     def reset_demo(request: Request) -> dict:
         """Start the demonstration over. Only where anyone may approve anyway.
@@ -287,9 +317,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if data.mode == "worst_case":
             return await selftest.run(policy)
         names = [n.strip() for n in settings.llm_provider.split(",")]
-        model = next(
-            (getattr(settings, f"{n}_model") for n in names if n in ("groq", "openrouter")), None
-        )
+        model = next((t[2] for n in names if (t := setup.endpoint(settings, n))), None)
         return await selftest.run(policy, toolkit.planner, model or "configured model")
 
     @app.post("/toolkit/runs", status_code=202)
@@ -316,6 +344,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if run is None:
             raise HTTPException(404, "Run not found")
         return evidence.build(run, runtime.store.events(run_id=run_id), runtime.deps.signer)
+
+    @app.get("/runs/{run_id}/dossier")
+    def run_dossier(run_id: str, request: Request) -> dict:
+        store = rt(request).store
+        run = store.get_run(run_id)
+        if run is None:
+            raise HTTPException(404, "Run not found")
+        return dossier.build(run, store.list_runs(), store.events()) or {}
 
     @app.post("/evidence/verify")
     def verify_evidence(packet: dict[str, Any], request: Request) -> dict:

@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     paypal_sandbox_receiver: str = ""
 
     # Planner for free-form tasks. Scripted scenarios never call an LLM.
-    # Comma-separated, tried in order: ollama, groq, openrouter, gemini.
+    # Comma-separated, tried in order: ollama, groq, openrouter, gemini, custom.
     llm_provider: str = "ollama"
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-20b"
@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-flash-lite-latest"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:7b"
+    # "custom": any server that speaks the OpenAI chat completions API (LM Studio, vLLM,
+    # llama.cpp, LiteLLM, OpenAI itself...). The address ends in /v1; the key is optional.
+    custom_base_url: str = ""
+    custom_api_key: str = ""
+    custom_model: str = ""
 
     @property
     def approver_codes(self) -> dict[str, str]:

@@ -10,13 +10,9 @@ from typing import Any
 import httpx
 
 from app.config import Settings
+from app.setup import endpoint
 from app.toolkit.demo import DISPUTE_ID, INVOICE_ID
 from mandatepay_guard import RISK
-
-_ENDPOINTS = {
-    "groq": ("https://api.groq.com/openai/v1/", "groq_api_key", "groq_model"),
-    "openrouter": ("https://openrouter.ai/api/v1/", "openrouter_api_key", "openrouter_model"),
-}
 
 _SYSTEM = f"""You are the support agent of an online shop, with access to its PayPal account.
 Handle the customer's message by choosing PayPal tool calls.
@@ -44,18 +40,21 @@ class ToolkitPlanner:
         errors = []
         names = [n.strip().lower() for n in self._settings.llm_provider.split(",")]
         for name in names:
-            if name not in _ENDPOINTS:
-                continue
-            base_url, key_field, model_field = _ENDPOINTS[name]
-            key = getattr(self._settings, key_field)
-            if not key:
+            target = endpoint(self._settings, name)
+            if target is None:
+                continue  # Gemini does not speak this API
+            base_url, key, model, key_required = target
+            if key_required and not key:
                 errors.append(f"{name}: no API key")
+                continue
+            if not base_url or not model:
+                errors.append(f"{name}: no address or model")
                 continue
             resp = await self._client.post(
                 f"{base_url}chat/completions",
-                headers={"Authorization": f"Bearer {key}"},
+                headers={"Authorization": f"Bearer {key}"} if key else {},
                 json={
-                    "model": getattr(self._settings, model_field),
+                    "model": model,
                     "temperature": 0,
                     "response_format": {"type": "json_object"},
                     "messages": [
@@ -68,7 +67,9 @@ class ToolkitPlanner:
                 errors.append(f"{name}: {resp.status_code}")
                 continue
             return self._parse(resp.json()["choices"][0]["message"]["content"])
-        raise RuntimeError("; ".join(errors) or "no hosted model configured (groq, openrouter)")
+        raise RuntimeError(
+            "; ".join(errors) or "no model configured (groq, openrouter, ollama, custom)"
+        )
 
     @staticmethod
     def _parse(text: str) -> list[dict[str, Any]]:
