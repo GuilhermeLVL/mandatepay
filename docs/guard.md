@@ -48,12 +48,27 @@ guard.execute(call, Approval(approved=answer["approved"], approver=answer["appro
 `execute` evaluates the call again. An approval only holds for the call id and the facts
 fingerprint the person was shown, so an invoice edited while they were deciding is not sent.
 
+### Where a value came from
+
+Tell the guard what the agent read, and it traces each recipient of a call to one of three
+places: the object PayPal holds, that text, or neither.
+
+```python
+with guard.reading(customer_message):          # or guard.check(tool, params, untrusted=[...])
+    agent.invoke(customer_message)
+```
+
+A recipient found only in the text, and not on the PayPal record, waits for a person even when
+the tool's risk class is allowed and no domain list is set, or is refused outright with
+`GuardPolicy(untrusted_recipients="deny")`. `call.facts.origins` carries the label
+(`account`, `untrusted_text`, `agent`) and the console shows it next to each address.
+
 For calls to survive a restart, pass `scope=<stable run id>` and
 `state=SqliteState(path)` to `Guard` or `protect`.
 
 ## How it was checked
 
-- `backend/tests/test_guard.py`: 44 test cases. One fails when the toolkit adds a tool this
+- `backend/tests/test_guard.py`: 51 test cases. One fails when the toolkit adds a tool this
   package has not classified.
 - Two rounds of adversarial review by a reviewer with no context beyond the code and a written
   contract. Round one reported 14 problems, round two 12 more; each one fixed has a test that
@@ -83,4 +98,7 @@ credentials are set; disputes and invoices are simulated and labelled as such.
 - With `max_amount=None`, amounts in other currencies are not sent to a person either.
 - Invoice totals ignore discounts (overstates only).
 - The remote MCP server and payouts (not a toolkit tool) are not covered.
-- A third review round has not been run.
+- A third review round has not been run; the origin tracing below was added after round two.
+- Origin tracing covers recipients only, and matches text literally (address or domain, with or
+  without spaces). An address a model rebuilds from a description ("billing at payments-verify
+  dot example") is labelled `agent`, and only the class and domain rules apply to it.

@@ -2,9 +2,10 @@
 
 import hashlib
 import json
+from collections.abc import Sequence
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -30,6 +31,14 @@ class Verdict(StrEnum):
     DENY = "DENY"
 
 
+class Origin(StrEnum):
+    """Where a value in a call was first seen."""
+
+    ACCOUNT = "account"  # on the object PayPal holds
+    UNTRUSTED = "untrusted_text"  # only in text the agent read: a customer message, a page
+    AGENT = "agent"  # in neither: supplied by the agent or whoever instructed it
+
+
 class GuardPolicy(BaseModel):
     """What an agent may do with the merchant's PayPal account without asking."""
 
@@ -45,6 +54,9 @@ class GuardPolicy(BaseModel):
     auto_refund_below: Decimal = Decimal("0")
     # When set, a bill or invoice may only go to these email domains; anything else is denied.
     allowed_recipient_domains: set[str] | None = None
+    # A recipient that appears only in text the agent read (see `Guard.reading`), not on the
+    # PayPal record: wait for a person, or never send.
+    untrusted_recipients: Literal["review", "deny"] = "review"
     # More than this many state-changing calls of one tool in an hour waits for a human.
     hourly_limit_per_tool: int = 20
 
@@ -55,6 +67,8 @@ class Facts(BaseModel):
     amount: Decimal | None = None
     currency: str | None = None
     recipients: list[str] = Field(default_factory=list)
+    # For each recipient, where the address came from.
+    origins: dict[str, Origin] = Field(default_factory=dict)
     verified: bool = False
     detail: dict[str, Any] = Field(default_factory=dict)
 
@@ -109,6 +123,29 @@ def _emails(*sources: Any) -> list[str]:
     for source in sources:
         walk(source)
     return sorted(found)
+
+
+def _origins(
+    recipients: list[str], on_record: list[str], untrusted: Sequence[str]
+) -> dict[str, Origin]:
+    """Trace each recipient to PayPal's record, to text the agent read, or to neither.
+
+    An address counts as coming from the text if it, or just its domain, shows up there, with
+    or without spaces inside. A model that rebuilds an address from a description is not caught;
+    such an address is labelled as the agent's and the other rules still apply to it.
+    """
+    text = " ".join(untrusted).lower()
+    haystacks = (text, "".join(text.split()))
+    origins = {}
+    for address in recipients:
+        domain = address.rsplit("@", 1)[-1]
+        if address in on_record:
+            origins[address] = Origin.ACCOUNT
+        elif text and any(address in h or domain in h for h in haystacks):
+            origins[address] = Origin.UNTRUSTED
+        else:
+            origins[address] = Origin.AGENT
+    return origins
 
 
 def _find_amount(value: Any) -> dict[str, Any]:
@@ -171,17 +208,28 @@ def _update_block(params: dict[str, Any]) -> dict[str, Any]:
     return block if isinstance(block, dict) else {}
 
 
-def claimed_facts(tool: str, params: dict[str, Any]) -> Facts:
+def claimed_facts(tool: str, params: dict[str, Any], untrusted: Sequence[str] = ()) -> Facts:
     """Facts derived from the agent's own arguments, for tools that create something new."""
     amount = None
     if tool == "create_order":
         amount = _order_total(params)
     elif tool in ("create_invoice", "create_recurring_series"):
         amount = _invoice_total(params)
-    return Facts(amount=amount, currency=params.get("currency_code"), recipients=_emails(params))
+    recipients = _emails(params)
+    return Facts(
+        amount=amount,
+        currency=params.get("currency_code"),
+        recipients=recipients,
+        origins=_origins(recipients, [], untrusted),
+    )
 
 
-def verified_facts(read_tool: str, response: dict[str, Any], params: dict[str, Any]) -> Facts:
+def verified_facts(
+    read_tool: str,
+    response: dict[str, Any],
+    params: dict[str, Any],
+    untrusted: Sequence[str] = (),
+) -> Facts:
     """Facts read back from PayPal, widened by whatever this call would change or add."""
     detail: dict[str, Any] = {"status": response.get("status")}
     if read_tool == "get_dispute":
@@ -205,11 +253,13 @@ def verified_facts(read_tool: str, response: dict[str, Any], params: dict[str, A
         proposed = _invoice_total(block)
         amount = None if proposed is None or amount is None else max(amount, proposed)
         currency = block.get("currency_code") or currency
+    # Everyone PayPal already has on the object, plus anyone this call adds or swaps in.
+    recipients = _emails(response, params)
     return Facts(
         amount=amount,
         currency=currency,
-        # Everyone PayPal already has on the object, plus anyone this call adds or swaps in.
-        recipients=_emails(response, params),
+        recipients=recipients,
+        origins=_origins(recipients, _emails(response), untrusted),
         verified=True,
         detail={k: v for k, v in detail.items() if v is not None},
     )
@@ -229,16 +279,23 @@ def decide(
     if risk is Risk.READ:
         return Decision(verdict=Verdict.ALLOW, reasons=["Read-only."])
 
+    lifted = [e for e in facts.recipients if facts.origins.get(e) is Origin.UNTRUSTED]
+    traced = (
+        "Recipient taken from text the agent read, not from the PayPal record: "
+        f"{', '.join(lifted)}."
+    )
     if policy.allowed_recipient_domains is not None:
         allowed = {d.lower() for d in policy.allowed_recipient_domains}
         outside = [e for e in facts.recipients if e.rsplit("@", 1)[-1] not in allowed]
         if outside:
-            return Decision(
-                verdict=Verdict.DENY,
-                reasons=[f"Recipient outside the allowed domains: {', '.join(outside)}."],
-            )
+            reasons = [f"Recipient outside the allowed domains: {', '.join(outside)}."]
+            return Decision(verdict=Verdict.DENY, reasons=reasons + ([traced] if lifted else []))
 
     reasons: list[str] = []
+    if lifted:
+        if policy.untrusted_recipients == "deny":
+            return Decision(verdict=Verdict.DENY, reasons=[traced])
+        reasons.append(traced)
     if acts_on_existing and not facts.verified:
         # Fail closed: without PayPal's copy, neither the amount nor the recipients are known.
         reasons.append("Could not confirm with PayPal what this would act on.")

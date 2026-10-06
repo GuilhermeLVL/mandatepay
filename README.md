@@ -52,6 +52,8 @@ graph TD
 - **Facts do not come from the model.** The payee and price of a purchase come from a merchant
   registry. Before a refund, a capture or an invoice goes out, the guard reads the dispute,
   order or invoice back from PayPal and decides on that.
+- **Every recipient is traced to where it came from.** An address that appears only in the
+  message the agent read, and not on the PayPal record, stops for a person and is labelled so.
 - **Approvals are bound to what was shown.** An approval carries the id of the call and a
   fingerprint of its facts. If the invoice changed while someone was deciding, it does not run.
 - **Pauses are durable.** Runs are LangGraph workflows with a SQLite checkpointer. A pending
@@ -132,7 +134,7 @@ with its `*_API_KEY` (see `.env.example`).
 ## How it was checked
 
 ```bash
-cd backend && uv run pytest -q     # 110 tests
+cd backend && uv run pytest -q     # 118 tests
 cd frontend && npm test            # 15 tests
 ```
 

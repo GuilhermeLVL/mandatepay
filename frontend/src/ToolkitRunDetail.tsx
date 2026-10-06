@@ -21,6 +21,13 @@ const OUTCOME: Record<ToolResult['outcome'], { label: string; tone: Tone }> = {
   in_progress: { label: 'Already running', tone: 'hold' },
 }
 
+// Where the guard first saw a recipient: PayPal's copy, the message the agent read, or neither.
+const ORIGIN: Record<string, { label: string; tone: Tone }> = {
+  account: { label: 'On the PayPal record', tone: 'ok' },
+  untrusted_text: { label: 'From the message, not on record', tone: 'stop' },
+  agent: { label: 'Added by the agent', tone: 'hold' },
+}
+
 /** A merchant-side agent run: the PayPal tool calls it asked for and what happened to each. */
 export function ToolkitRunDetail({ run, events, risk, onError }: Props) {
   const calls = run.calls ?? []
@@ -214,7 +221,19 @@ function ActionApproval({
             {facts.recipients.length > 0 && (
               <>
                 <dt className="text-muted">Would reach</dt>
-                <dd className="break-all">{facts.recipients.join(', ')}</dd>
+                <dd>
+                  <ul className="space-y-1">
+                    {facts.recipients.map((address) => {
+                      const origin = ORIGIN[facts.origins?.[address] ?? 'agent']
+                      return (
+                        <li key={address} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="break-all">{address}</span>
+                          <Pill tone={origin.tone}>{origin.label}</Pill>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </dd>
               </>
             )}
             {detail.map(([key, value]) => (

@@ -100,7 +100,16 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
 
     def guard_check(state: ToolkitState) -> ToolkitState:
         planned = state["calls"][state["index"]]
-        call = deps.guard(state["run_id"]).check(planned["tool"], planned.get("params") or {})
+        # A typed task is a customer message; a scripted one says whether its own is. The
+        # guard traces recipients back to that text.
+        script = SCENARIOS.get(state.get("scenario") or "")
+        if script:
+            untrusted = [script["task"]] if script.get("untrusted") else []
+        else:
+            untrusted = [state["task"]]
+        call = deps.guard(state["run_id"]).check(
+            planned["tool"], planned.get("params") or {}, untrusted=untrusted
+        )
         return {"current": call.model_dump(mode="json")}
 
     def human_approval(state: ToolkitState) -> ToolkitState:

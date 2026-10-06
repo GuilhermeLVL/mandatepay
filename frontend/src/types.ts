@@ -94,6 +94,7 @@ export interface ToolCall {
     amount: string | null
     currency: string | null
     recipients: string[]
+    origins?: Record<string, 'account' | 'untrusted_text' | 'agent'>
     verified: boolean
     detail: Record<string, unknown>
   }

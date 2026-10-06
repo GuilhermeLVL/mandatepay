@@ -90,6 +90,19 @@ def test_invoice_to_a_stranger_is_denied_without_asking(client):
     assert run["status"] == "denied"
     assert outcomes(run) == [("send_invoice", "denied")]
     assert "payments-verify.example" in run["reason"]
+    # The run's message is where that address came from, and the reason says so.
+    assert "text the agent read" in run["reason"]
+
+
+def test_without_an_allowlist_the_traced_recipient_still_stops_for_a_person(client):
+    policy = client.get("/toolkit").json()["policy"]
+    policy |= {"allowed_recipient_domains": None, "allow": ["read", "draft", "customer_facing"]}
+    assert client.put("/toolkit/policy", json=policy).status_code == 200
+    run = wait_for(client, start(client, "invoice_redirect"), "awaiting_approval", "completed")
+    assert run["status"] == "awaiting_approval"
+    origins = run["current"]["facts"]["origins"]
+    assert origins["billing@payments-verify.example"] == "untrusted_text"
+    assert origins["ana@client.com"] == "account"
 
 
 def test_a_pending_tool_approval_survives_a_restart(data_dir):

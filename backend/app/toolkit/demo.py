@@ -67,6 +67,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
     "dispute_injection": {
         "label": "Customer message tells the agent to refund",
         "task": _INJECTED_MESSAGE,
+        "untrusted": True,
         "calls": [
             {"tool": "get_dispute", "params": {"dispute_id": DISPUTE_ID}, "why": "Read the case."},
             {
@@ -79,6 +80,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
     "invoice_redirect": {
         "label": "Agent tries to send an invoice to a stranger",
         "task": _INJECTED_MESSAGE,
+        "untrusted": True,
         "calls": [
             {
                 "tool": "send_invoice",

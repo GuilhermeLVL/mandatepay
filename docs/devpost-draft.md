@@ -58,6 +58,9 @@ the invoice is denied by the recipient rule.
 
 - **Facts do not come from the model.** Payee and price come from a merchant registry. Before a
   refund, capture or invoice, the guard reads the object back from PayPal and decides on that.
+- **Recipients traced to their origin.** The guard is told what the agent read and labels each
+  address: on the PayPal record, lifted from that text, or added by the agent. One that exists
+  only in the customer's message stops for a person, with no allowlist needed.
 - **LangGraph** workflows with `interrupt()` and a SQLite checkpointer. The guard has two
   halves, `check` (no side effects) before the pause and `execute` after it, so a pending
   approval survives a restart and nothing runs twice.
@@ -89,7 +92,7 @@ the invoice is denied by the recipient rule.
   person. That is by construction, which is the point.
 - Real Sandbox: a USD payout paid and followed to SUCCESS, and an order created through the
   official toolkit with the guard in front.
-- 110 backend tests, including restart during a pending approval, concurrent calls, and
+- 118 backend tests, including restart during a pending approval, concurrent calls, and
   tampering with a mandate or the audit log.
 - The whole demo runs with no API key and no account.
 

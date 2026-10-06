@@ -18,7 +18,8 @@ import json
 import threading
 import time
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from decimal import Decimal
 from typing import Any, Protocol
 from uuid import uuid4
@@ -42,6 +43,9 @@ class ToolCall(BaseModel):
     id: str
     tool: str
     params: dict[str, Any]
+    # Text the agent had read when it asked for this. Kept so the call is judged the same way
+    # when it is executed; left out of the audit trail.
+    untrusted: list[str] = []
     risk: Risk
     facts: Facts
     # Fingerprint of the facts an approver is shown; an approval is only good for these.
@@ -69,6 +73,8 @@ AuditSink = Callable[[str, dict[str, Any]], None]
 
 # Idempotency key of the call being executed right now, read when request headers are built.
 _current_key: contextvars.ContextVar[str | None] = contextvars.ContextVar("key", default=None)
+# Text marked with `Guard.reading`, for callers that cannot pass it to `check` themselves.
+_reading: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar("reading", default=())
 
 
 def refuse_all(call: ToolCall) -> Approval:
@@ -132,12 +138,31 @@ class Guard:
             )
         return self.execute(call, approval)
 
+    @contextmanager
+    def reading(self, *texts: str) -> Iterator[None]:
+        """Mark text the agent is about to read as untrusted: a customer message, a web page.
+
+            with guard.reading(customer_message):
+                agent.invoke(customer_message)
+
+        A recipient that appears only in such text, and not on the PayPal record, is then
+        handled as `GuardPolicy.untrusted_recipients` says. Tools must run in this context;
+        if your framework runs them in worker threads that do not copy it, pass `untrusted=`
+        to `check` instead.
+        """
+        token = _reading.set((*_reading.get(), *texts))
+        try:
+            yield
+        finally:
+            _reading.reset(token)
+
     # -- the two halves ---------------------------------------------------------
-    def check(self, method: str, params: dict) -> ToolCall:
+    def check(self, method: str, params: dict, *, untrusted: Sequence[str] = ()) -> ToolCall:
         """Decide what should happen to a call. Reads from PayPal at most; changes nothing."""
         risk = risk_of(method)
+        untrusted = list(dict.fromkeys([*_reading.get(), *untrusted]))
         try:
-            facts = Facts() if risk is Risk.READ else self._facts(method, params)
+            facts = Facts() if risk is Risk.READ else self._facts(method, params, untrusted)
             decision = decide(
                 method,
                 risk,
@@ -159,6 +184,7 @@ class Guard:
             id=self.idempotency_key(method, params),
             tool=method,
             params=params,
+            untrusted=untrusted,
             risk=risk,
             facts=facts,
             facts_id=facts.fingerprint(),
@@ -172,7 +198,7 @@ class Guard:
         now: a `ToolCall` that was fine, or approved, when it was checked does not run if the
         facts moved or the policy tightened in between.
         """
-        now = self.check(call.tool, call.params)
+        now = self.check(call.tool, call.params, untrusted=call.untrusted)
         if now.id != call.id:
             return self._blocked(call, "rejected", ["This call does not match its own id."])
         if now.risk is Risk.READ:
@@ -187,7 +213,8 @@ class Guard:
                 self.audit("tool_call_replayed", {"id": now.id, "tool": now.tool})
                 return done
 
-            self.audit("tool_call_decided", now.model_dump(mode="json"))
+            decided = now.model_dump(mode="json", exclude={"untrusted"})
+            self.audit("tool_call_decided", decided)
             if now.decision.verdict is Verdict.DENY:
                 return self._blocked(now, "denied", now.decision.reasons)
             if now.decision.verdict is Verdict.REVIEW:
@@ -253,22 +280,22 @@ class Guard:
         )
         return result
 
-    def _facts(self, method: str, params: dict) -> Facts:
+    def _facts(self, method: str, params: dict, untrusted: Sequence[str] = ()) -> Facts:
         try:
             lookup = lookup_for(method, params)
             if lookup is None:
-                return claimed_facts(method, params)
+                return claimed_facts(method, params, untrusted)
             read_tool, read_params = lookup
             if read_tool in self.policy.deny_tools:
-                return claimed_facts(method, params)
+                return claimed_facts(method, params, untrusted)
             response = json.loads(self._run(read_tool, read_params))
         except Exception:
             response = None
         if not isinstance(response, dict) or not response:
             # No id, PayPal unreachable, or an empty body: nothing here is verified, and the
             # policy sends an unverified call on an existing object to a person.
-            return claimed_facts(method, params)
-        return verified_facts(read_tool, response, params)
+            return claimed_facts(method, params, untrusted)
+        return verified_facts(read_tool, response, params, untrusted)
 
     def _blocked(self, call: ToolCall, status: str, reasons: list[str]) -> str:
         self.audit(
