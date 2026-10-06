@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any
+from typing import Any, ClassVar
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -54,10 +54,18 @@ class MandateCreate(BaseModel):
     auto_approve_below: Decimal = Field(ge=0)
     price_tolerance_pct: Decimal = Field(default=Decimal("5"), ge=0)
     allowed_merchants: list[str] = Field(default_factory=list)
+    # Purchases at one merchant inside an hour before a human is asked. Stops an agent
+    # from splitting one large purchase into many that each fit the auto-approve limit.
+    merchant_hourly_limit: int = Field(default=3, ge=1)
     expires_at: datetime
 
 
 class Mandate(MandateCreate):
+    # Fields added after mandates were first issued. They are left out of the signed
+    # payload while they hold their default, so earlier signatures stay valid; any
+    # other value is signed like the rest.
+    unsigned_when_default: ClassVar[dict[str, Any]] = {"merchant_hourly_limit": 3}
+
     id: str = Field(default_factory=lambda: new_id("mdt"))
     created_at: datetime = Field(default_factory=utcnow)
     revoked: bool = False
@@ -91,6 +99,7 @@ class Decision(BaseModel):
     quoted_amount: Decimal | None = None
     spent_today: Decimal = Decimal("0")
     spent_total: Decimal = Decimal("0")
+    merchant_purchases_last_hour: int = 0
     decided_at: datetime = Field(default_factory=utcnow)
 
     @property

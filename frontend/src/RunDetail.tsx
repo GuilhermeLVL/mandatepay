@@ -202,6 +202,28 @@ function DiffTable({ rows, fresh }: { rows: DiffRow[]; fresh: boolean }) {
   )
 }
 
+/**
+ * The agent's own explanation. A hijacked agent writes a convincing one, so it is kept
+ * closed and labelled, below the facts that come from the mandate and the registry.
+ */
+function AgentWords({ text }: { text: string }) {
+  if (!text) return null
+  return (
+    <details className="mt-4 text-sm">
+      <summary className="cursor-pointer font-semibold text-muted">
+        What the agent says about it (unverified)
+      </summary>
+      <p className="mt-2 rounded-xl border border-dashed border-line bg-paper px-3 py-2 text-muted">
+        "{text}"
+      </p>
+      <p className="mt-1.5 text-xs text-muted">
+        Written by the AI. It can repeat instructions hidden in a web page, so decide from the
+        table above.
+      </p>
+    </details>
+  )
+}
+
 function ApprovalSlip({
   run,
   rows,
@@ -260,8 +282,8 @@ function ApprovalSlip({
         </div>
       </div>
       <div className="px-5 py-4">
-        <p className="mb-3 text-sm text-muted">Agent's reason: {intent.justification}</p>
         <DiffTable rows={rows} fresh={fresh} />
+        <AgentWords text={intent.justification} />
       </div>
     </section>
   )
@@ -290,8 +312,8 @@ function BlockedCard({ run, rows }: { run: Run; rows: DiffRow[] }) {
       </div>
       {rows.length > 0 && (
         <div className="px-5 py-4">
-          <p className="mb-3 text-sm text-muted">Agent's reason: {intent.justification}</p>
           <DiffTable rows={rows} fresh={fresh} />
+          <AgentWords text={intent.justification} />
         </div>
       )}
     </section>

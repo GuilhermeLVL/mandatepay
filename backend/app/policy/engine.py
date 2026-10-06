@@ -18,6 +18,7 @@ def evaluate(
     quoted_amount: Decimal | None = None,
     registered_payee: str | None = None,
     merchant_known: bool = True,
+    merchant_purchases_last_hour: int = 0,
     now: datetime | None = None,
 ) -> Decision:
     now = now or utcnow()
@@ -120,6 +121,15 @@ def evaluate(
         f"Below the auto-approve threshold of {mandate.auto_approve_below}.",
         f"Amount {amount} is above the auto-approve threshold of {mandate.auto_approve_below}.",
     )
+    check(
+        "split_purchases",
+        merchant_purchases_last_hour < mandate.merchant_hourly_limit,
+        Verdict.REVIEW,
+        f"{merchant_purchases_last_hour} purchases at this merchant in the last hour "
+        f"(limit {mandate.merchant_hourly_limit}).",
+        f"Already {merchant_purchases_last_hour} purchases at '{intent.merchant_id}' in the last "
+        f"hour (limit {mandate.merchant_hourly_limit}): possible split purchase.",
+    )
 
     verdict = max((r.outcome for r in rules), key=_SEVERITY.__getitem__)
     return Decision(
@@ -127,6 +137,7 @@ def evaluate(
         rules=rules,
         quoted_amount=quoted_amount,
         spent_today=spent_today,
+        merchant_purchases_last_hour=merchant_purchases_last_hour,
         spent_total=spent_total,
         decided_at=now,
     )

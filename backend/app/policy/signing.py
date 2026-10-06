@@ -52,7 +52,11 @@ class Signer:
 
     @staticmethod
     def _payload(model: BaseModel) -> bytes:
-        return canonical(model.model_dump(mode="json", exclude={"signature"}))
+        data = model.model_dump(mode="json", exclude={"signature"})
+        for field, default in getattr(model, "unsigned_when_default", {}).items():
+            if data.get(field) == default:
+                del data[field]
+        return canonical(data)
 
     def sign(self, model: BaseModel) -> str:
         return base64.b64encode(self._key.sign(self._payload(model))).decode()

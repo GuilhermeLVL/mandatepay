@@ -198,3 +198,11 @@ async def test_auto_approved_run_is_blocked_if_limits_no_longer_allow_it(runtime
     assert sorted(r["status"] for r in runs) == [RunStatus.DENIED, RunStatus.PAID]
     assert "daily budget" in next(r["reason"] for r in runs if r["status"] == RunStatus.DENIED)
     assert len(deps.gateway.calls) == 1
+
+
+async def test_split_purchases_are_paused_for_a_human(runtime, deps):
+    mandate = runtime.create_mandate(MANDATE)
+    statuses = [(await run(runtime, "auto_approve", mandate.id))["status"] for _ in range(4)]
+
+    assert statuses == [RunStatus.PAID] * 3 + [RunStatus.AWAITING_APPROVAL]
+    assert len(deps.gateway.calls) == 3

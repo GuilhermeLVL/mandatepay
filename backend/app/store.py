@@ -140,6 +140,14 @@ class Store:
             ).fetchall()
         return sum((Decimal(r["amount"]) for r in rows), Decimal("0"))
 
+    def merchant_payment_count(self, mandate_id: str, merchant_id: str, since: datetime) -> int:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT data FROM payments WHERE mandate_id = ?1 AND ts >= ?2",
+                (mandate_id, since.isoformat()),
+            ).fetchall()
+        return sum(1 for r in rows if json.loads(r["data"])["merchant_id"] == merchant_id)
+
     # -- audit log --------------------------------------------------------------
     @staticmethod
     def _entry(run_id: str | None, type_: str, ts: str, payload: dict[str, Any]) -> dict:

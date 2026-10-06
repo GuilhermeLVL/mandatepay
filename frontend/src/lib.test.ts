@@ -19,6 +19,7 @@ const decision = (failed: string[], quoted: string | null = '240.00'): Decision 
   quoted_amount: quoted,
   spent_today: '100',
   spent_total: '500',
+  merchant_purchases_last_hour: 0,
   decided_at: '2026-10-06T12:00:00Z',
 })
 

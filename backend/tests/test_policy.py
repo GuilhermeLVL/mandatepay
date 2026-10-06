@@ -128,3 +128,32 @@ def test_chain_hash_depends_on_previous_hash_and_content():
     assert h1 == chain_hash(GENESIS_HASH, {"payload": {"a": 1}, "type": "x"})
     assert h1 != chain_hash(h1, entry)
     assert h1 != chain_hash(GENESIS_HASH, {"type": "x", "payload": {"a": 2}})
+
+
+def test_repeated_purchases_at_one_merchant_need_review():
+    mandate = make_mandate()
+    intent = make_intent(mandate)
+    assert evaluate(intent, mandate, merchant_purchases_last_hour=2).verdict is Verdict.ALLOW
+
+    decision = evaluate(intent, mandate, merchant_purchases_last_hour=3)
+    assert decision.verdict is Verdict.REVIEW
+    assert failed(decision) == {"split_purchases": Verdict.REVIEW}
+
+
+def test_mandates_signed_before_a_field_existed_still_verify():
+    signer = Signer(Ed25519PrivateKey.generate())
+    mandate = make_mandate()
+    legacy = mandate.model_dump(mode="json", exclude={"signature", "merchant_hourly_limit"})
+    import base64
+
+    from app.policy.signing import canonical
+
+    mandate.signature = base64.b64encode(signer._key.sign(canonical(legacy))).decode()
+    assert signer.verify(mandate)
+
+    # A non-default value is part of the signed payload, in both directions.
+    assert not signer.verify(mandate.model_copy(update={"merchant_hourly_limit": 50}))
+    strict = make_mandate(merchant_hourly_limit=1)
+    strict.signature = signer.sign(strict)
+    assert signer.verify(strict)
+    assert not signer.verify(strict.model_copy(update={"merchant_hourly_limit": 3}))

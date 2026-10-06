@@ -73,6 +73,14 @@ export function spendDiff(
       ok: !failed.has('total_budget'),
     },
   ]
+  if (failed.has('split_purchases')) {
+    rows.push({
+      label: 'Purchases here, last hour',
+      requested: `${decision.merchant_purchases_last_hour + 1}`,
+      allowed: `up to ${mandate.merchant_hourly_limit} without asking`,
+      ok: false,
+    })
+  }
   if (decision.quoted_amount !== null) {
     rows.splice(1, 0, {
       label: 'Listed price',
@@ -104,7 +112,7 @@ export function describeEvent(e: AuditEvent): { title: string; detail?: string; 
     case 'spend_intent':
       return {
         title: `Agent wants to pay ${money(p.amount, p.currency)} to ${p.payee ?? p.merchant_id}`,
-        detail: p.justification,
+        detail: p.justification ? `In the agent's words: ${p.justification}` : undefined,
         tone: 'neutral',
       }
     case 'risk_decision': {

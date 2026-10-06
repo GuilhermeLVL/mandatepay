@@ -3,6 +3,7 @@
 import asyncio
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -51,7 +52,8 @@ def assess(deps: Deps, intent: SpendIntent) -> Decision:
     merchant = MERCHANTS.get(intent.merchant_id)
     offer = OFFERS.get(intent.offer_id or "")
     quote = offer.price if offer and offer.merchant_id == intent.merchant_id else None
-    midnight = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    now = utcnow()
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     return evaluate(
         intent,
         mandate,
@@ -61,6 +63,10 @@ def assess(deps: Deps, intent: SpendIntent) -> Decision:
         quoted_amount=quote,
         registered_payee=merchant.payee if merchant else None,
         merchant_known=merchant is not None,
+        merchant_purchases_last_hour=deps.store.merchant_payment_count(
+            mandate.id, intent.merchant_id, since=now - timedelta(hours=1)
+        ),
+        now=now,
     )
 
 

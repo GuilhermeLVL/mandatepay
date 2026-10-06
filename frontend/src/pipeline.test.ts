@@ -15,6 +15,7 @@ const decision = (verdict: Verdict, failed: string[] = []): Decision => ({
   quoted_amount: '240.00',
   spent_today: '0',
   spent_total: '0',
+  merchant_purchases_last_hour: 3,
   decided_at: '2026-10-06T12:00:00Z',
 })
 
@@ -98,7 +99,7 @@ describe('budgetUsage', () => {
   })
 })
 
-describe('spendDiff payee row', () => {
+describe('spendDiff rows from the registry and history', () => {
   const mandate = {
     allowed_merchants: ['cloudhost'],
     auto_approve_below: '20',
@@ -106,7 +107,21 @@ describe('spendDiff payee row', () => {
     daily_budget: '400',
     total_budget: '1000',
     price_tolerance_pct: '5',
+    merchant_hourly_limit: 3,
   } as Mandate
+
+  it('adds the split purchase row only when that rule fired', () => {
+    const labels = (failed: string[]) =>
+      spendDiff(intent, decision('REVIEW', failed), mandate).map((r) => r.label)
+    expect(labels(['auto_approve_threshold'])).not.toContain('Purchases here, last hour')
+    const rows = spendDiff(intent, decision('REVIEW', ['split_purchases']), mandate)
+    expect(rows.find((r) => r.label === 'Purchases here, last hour')).toEqual({
+      label: 'Purchases here, last hour',
+      requested: '4',
+      allowed: 'up to 3 without asking',
+      ok: false,
+    })
+  })
 
   it('puts the tampered payee first and flags it', () => {
     const tampered = { ...intent, payee: 'attacker@evil.example' }

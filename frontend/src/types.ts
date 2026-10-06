@@ -11,6 +11,7 @@ export interface Mandate {
   auto_approve_below: string
   price_tolerance_pct: string
   allowed_merchants: string[]
+  merchant_hourly_limit: number
   expires_at: string
   created_at: string
   revoked: boolean
@@ -40,6 +41,7 @@ export interface Decision {
   quoted_amount: string | null
   spent_today: string
   spent_total: string
+  merchant_purchases_last_hour: number
   decided_at: string
 }
 

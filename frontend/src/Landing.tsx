@@ -22,6 +22,7 @@ const decision = (verdict: Verdict, failed: number): Decision => ({
   quoted_amount: null,
   spent_today: '0',
   spent_total: '0',
+  merchant_purchases_last_hour: 0,
   decided_at: '',
 })
 
