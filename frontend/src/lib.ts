@@ -126,6 +126,8 @@ export function describeEvent(e: AuditEvent): { title: string; detail?: string; 
     }
     case 'approval_requested':
       return { title: 'Agent frozen until someone decides', tone: 'hold' }
+    case 'approval_expired':
+      return { title: 'Nobody answered in time, so it was refused', tone: 'stop' }
     case 'human_decision':
       return p.approved
         ? { title: `Approved by ${p.approver}`, detail: p.note || undefined, tone: 'ok' }

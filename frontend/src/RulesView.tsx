@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api } from './api'
 import { MandatesView } from './MandatesView'
+import { SelfTest } from './SelfTest'
 import type { Catalog, Mandate, ToolkitInfo } from './types'
 import { Button, Sheet } from './ui'
 
@@ -70,19 +71,22 @@ function GuardRules({
   const [domains, setDomains] = useState((policy.allowed_recipient_domains ?? []).join(', '))
   const [saved, setSaved] = useState(false)
 
+  const list = domains
+    .split(',')
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean)
+  // What the form says right now, saved or not. The test below runs against this.
+  const draft = {
+    ...policy,
+    auto_refund_below: refund || '0',
+    max_amount: maxAmount === '' ? null : maxAmount,
+    allowed_recipient_domains: list.length ? list : null,
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault()
-    const list = domains
-      .split(',')
-      .map((d) => d.trim().toLowerCase())
-      .filter(Boolean)
     try {
-      const next = await api.setToolkitPolicy({
-        ...policy,
-        auto_refund_below: refund,
-        max_amount: maxAmount === '' ? null : maxAmount,
-        allowed_recipient_domains: list.length ? list : null,
-      })
+      const next = await api.setToolkitPolicy(draft)
       onSaved({ ...toolkit, policy: next })
       setSaved(true)
     } catch (err) {
@@ -138,6 +142,7 @@ function GuardRules({
           <span className="text-xs text-muted">Applies to tasks started from now on.</span>
         </div>
       </form>
+      <SelfTest policy={draft} onError={onError} />
     </Sheet>
   )
 }

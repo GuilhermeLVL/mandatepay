@@ -1,6 +1,7 @@
 import { Banknote, Bot, Check, CircleDot, Hand, Minus, ShieldCheck, UserRound, X } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { api } from './api'
+import { ProofButton } from './ProofButton'
 import {
   clock,
   describeEvent,
@@ -40,7 +41,10 @@ export function RunDetail({ run, events, mandate, merchants, onError }: Props) {
       <Sheet className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h2 className="max-w-[40ch] text-xl font-semibold text-balance">{run.task}</h2>
-          <Pill tone={STATUS[run.status].tone}>{STATUS[run.status].label}</Pill>
+          <div className="flex items-center gap-2">
+            {run.status !== 'running' && <ProofButton runId={run.id} onError={onError} />}
+            <Pill tone={STATUS[run.status].tone}>{STATUS[run.status].label}</Pill>
+          </div>
         </div>
         <Pipeline stations={pipeline(run)} />
         {run.status === 'failed' && run.reason && (

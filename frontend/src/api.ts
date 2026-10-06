@@ -3,8 +3,10 @@ import type {
   Catalog,
   ChainStatus,
   GuardPolicyData,
+  Insights,
   Mandate,
   Run,
+  SelfTestReport,
   ToolkitInfo,
   Verdict,
 } from './types'
@@ -91,6 +93,10 @@ export const api = {
     post<Run>('/agent/runs', data),
   resolve: (runId: string, approved: boolean) =>
     post<unknown>(`/approvals/${runId}`, { approved, approver: 'operator' }),
+  insights: () => request<Insights>('/approvals/insights'),
+  evidence: (runId: string) => request<Record<string, unknown>>(`/runs/${runId}/evidence`),
+  selftest: (mode: 'worst_case' | 'model', policy: GuardPolicyData) =>
+    post<SelfTestReport>('/toolkit/selftest', { mode, policy }),
   audit: () => request<AuditEvent[]>('/audit'),
   verify: () => request<ChainStatus>('/audit/verify'),
 }

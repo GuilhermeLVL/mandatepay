@@ -53,14 +53,20 @@ export default function App() {
 
     // The audit log is the single live feed: every new entry also means run state changed.
     const source = new EventSource('/api/audit/stream')
+    // On connect the whole log arrives at once; one refresh after a burst is enough.
+    let pending: number | undefined
     source.onmessage = (msg) => {
       const event = JSON.parse(msg.data) as AuditEvent
       setEvents((prev) => (prev.some((e) => e.seq === event.seq) ? prev : [...prev, event]))
-      refresh()
+      window.clearTimeout(pending)
+      pending = window.setTimeout(refresh, 120)
     }
     source.onerror = () => setError('Lost the live connection. Retrying.')
     source.onopen = () => setError(null)
-    return () => source.close()
+    return () => {
+      window.clearTimeout(pending)
+      source.close()
+    }
   }, [refresh])
 
   const pending = runs.filter((r) => r.status === 'awaiting_approval').length
@@ -148,6 +154,7 @@ export default function App() {
               mode={tab === 'Approvals' ? 'approvals' : 'activity'}
               onSelect={setSelectedId}
               onNewTask={() => setTab('Home')}
+              onToolkitChange={setToolkit}
               onError={setError}
             />
           ) : (

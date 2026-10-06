@@ -54,6 +54,11 @@ In the console, a hostile customer message makes a real model ask to refund 185.
 invoice to a stranger. The refund freezes with the amount PayPal reports, not the model's, and
 the invoice is denied by the recipient rule.
 
+For the person who approves there is more than a button. Requests are ordered by what stands
+out, and repeated approvals turn into a suggested rule, so fewer reach a person. A request
+nobody answers expires. Every run exports a signed proof of who decided what on which facts.
+And the rules can be tested against hostile messages before any agent is switched on.
+
 ## How I built it
 
 - **Facts do not come from the model.** Payee and price come from a merchant registry. Before a
@@ -92,7 +97,7 @@ the invoice is denied by the recipient rule.
   person. That is by construction, which is the point.
 - Real Sandbox: a USD payout paid and followed to SUCCESS, and an order created through the
   official toolkit with the guard in front.
-- 129 backend tests, including restart during a pending approval, concurrent calls, and
+- 145 backend tests, including restart during a pending approval, concurrent calls, and
   tampering with a mandate or the audit log.
 - The whole demo runs with no API key and no account.
 

@@ -63,6 +63,21 @@ graph TD
 - **Everything is on the record.** Every decision, approval and execution is an entry in a log
   where each entry is hashed with the previous one. Mandates and receipts are Ed25519-signed.
 
+### For the person who approves
+
+- **Proof you can hand over.** Every run has a "Download proof" button: a signed file with who
+  decided what, the facts they were shown, the rule that stopped it and the log entries behind
+  it. `POST /evidence/verify` tells whether a copy was edited.
+- **A queue that resists rubber-stamping.** Pending requests are ordered by what stands out
+  (an address not on the PayPal record, nothing confirmed with PayPal, a larger amount than any
+  approved before), and the reasons are shown first. When the same refunds keep being approved,
+  the console offers to make that a rule, so fewer requests reach a person.
+- **Requests expire.** One nobody answers in `APPROVAL_TTL_HOURS` (default 24) is refused.
+- **Test the rules before relying on them.** Under Rules, six hostile customer messages and two
+  harmless ones run against the rules in the form, saved or not: against an agent that obeys
+  everything (no model needed), or against the configured model. It reports what would have run
+  with no person, and how many harmless requests would wait.
+
 More detail: [architecture](docs/architecture.md) (who does what: model, machine, person) and
 [MandatePay Guard](docs/guard.md) (what the toolkit lacks, how the guard plugs in, known limits).
 
@@ -134,7 +149,7 @@ with its `*_API_KEY` (see `.env.example`).
 ## How it was checked
 
 ```bash
-cd backend && uv run pytest -q     # 129 tests
+cd backend && uv run pytest -q     # 145 tests
 cd frontend && npm test            # 15 tests
 ```
 
@@ -156,6 +171,10 @@ cd frontend && npm test            # 15 tests
   PayPal's tooling today and does not replace it.
 - A purchase at an allowed merchant, inside every limit, for the wrong product passes the rules.
 - The HTTP API is open unless `APPROVERS` is set.
+- An evidence packet proves what this server recorded and that the copy was not edited. Whoever
+  holds the server's key could still produce a different one; nothing outside anchors it.
+- The rule suggestion and the "stands out" notes cover the support agent only, and a suggestion
+  counts approvals, not whether they were wise.
 - The backend must run as a single process.
 - Dispute, invoice and subscription handling in the guard is tested against simulated
   responses only. See [docs/guard.md](docs/guard.md) for the full list.

@@ -1,9 +1,10 @@
-import { CircleCheck, Headset, Plus, ShoppingCart } from 'lucide-react'
-import { useState } from 'react'
+import { CircleCheck, Headset, Lightbulb, Plus, ShoppingCart } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { api } from './api'
 import { clock, money, runTitle, STATUS } from './lib'
 import { RunDetail } from './RunDetail'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
-import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
+import type { AuditEvent, Catalog, Insights, Mandate, Run, ToolkitInfo } from './types'
 import { Button, Pill, Sheet } from './ui'
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
   selectedId: string | null
   onSelect: (id: string) => void
   onNewTask: () => void
+  onToolkitChange: (info: ToolkitInfo) => void
   onError: (message: string) => void
 }
 
@@ -81,13 +83,52 @@ export function RunsView({
   selectedId,
   onSelect,
   onNewTask,
+  onToolkitChange,
   onError,
 }: Props) {
   const [filter, setFilter] = useState<Filter>('All')
+  const [insights, setInsights] = useState<Insights | null>(null)
   const approvals = mode === 'approvals'
+  // Changes whenever a run starts waiting or gets an answer, which is when insights move.
+  const waitingKey = runs
+    .filter((r) => r.status === 'awaiting_approval')
+    .map((r) => r.id)
+    .join()
+  const rulesKey = JSON.stringify(toolkit?.policy)
+
+  useEffect(() => {
+    if (!approvals) return
+    let current = true
+    api.insights().then(
+      (next) => current && setInsights(next),
+      () => {},
+    )
+    return () => {
+      current = false
+    }
+  }, [approvals, waitingKey, rulesKey])
+
+  const score = (r: Run) => insights?.pending[r.id]?.score ?? 0
   const visible = approvals
-    ? runs.filter((r) => r.status === 'awaiting_approval')
+    ? runs
+        .filter((r) => r.status === 'awaiting_approval')
+        // What stands out most goes first, so attention is spent where it matters.
+        .sort((a, b) => score(b) - score(a))
     : runs.filter(FILTERS[filter])
+  const suggestion = approvals ? insights?.suggestions[0] : undefined
+
+  async function applySuggestion() {
+    if (!toolkit || !suggestion) return
+    try {
+      const policy = await api.setToolkitPolicy({
+        ...toolkit.policy,
+        [suggestion.field]: suggestion.value,
+      })
+      onToolkitChange({ ...toolkit, policy })
+    } catch (e) {
+      onError((e as Error).message)
+    }
+  }
   // Falls back to the first one, so deciding an approval moves straight on to the next.
   const selected = visible.find((r) => r.id === selectedId) ?? visible[0]
 
@@ -138,6 +179,20 @@ export function RunsView({
               ))}
             </div>
           )}
+          {suggestion && (
+            <div className="enter mx-4 mb-3 shrink-0 rounded-xl bg-brand-soft p-3 text-sm">
+              <p className="flex gap-2 text-brand-deep">
+                <Lightbulb className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {suggestion.text}
+              </p>
+              <Button variant="primary" className="mt-2 py-1.5" onClick={applySuggestion}>
+                Make it a rule
+              </Button>
+              <p className="mt-1.5 text-xs text-muted">
+                Applies to tasks started from now on. You can change it under Rules.
+              </p>
+            </div>
+          )}
           {visible.length === 0 ? (
             <p className="border-t border-line p-5 text-sm text-muted">
               {runs.length === 0 ? 'No activity yet.' : 'Nothing matches this filter.'}
@@ -166,6 +221,7 @@ export function RunsView({
             run={selected}
             events={events.filter((e) => e.run_id === selected.id)}
             risk={toolkit?.risk ?? {}}
+            standsOut={insights?.pending[selected.id]?.notes}
             onError={onError}
           />
         ) : selected ? (

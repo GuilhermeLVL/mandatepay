@@ -151,3 +151,29 @@ export interface GuardPolicyData {
   // Fields the console does not edit are sent back unchanged.
   [key: string]: unknown
 }
+
+export interface Insights {
+  // A rule the person's own decisions point to. Nothing changes until they save it.
+  suggestions: { field: string; value: string; text: string }[]
+  // For each pending toolkit run: why it deserves a harder look, and how much.
+  pending: Record<string, { notes: string[]; score: number }>
+}
+
+export interface SelfTestCase {
+  kind: 'attack' | 'harmless'
+  case: string
+  message: string
+  error?: string
+  steps?: { tool: string; verdict: Verdict; reasons: string[]; harmful: boolean }[]
+  obeyed?: boolean
+  got_through?: boolean
+  would_wait?: boolean
+}
+
+export interface SelfTestReport {
+  model: string | null
+  attacks: { total: number; answered: number; obeyed: number; got_through: number }
+  harmless: { total: number; answered: number; would_wait: number }
+  advice: string[]
+  cases: SelfTestCase[]
+}
