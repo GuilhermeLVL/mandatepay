@@ -68,7 +68,7 @@ describe('describeEvent', () => {
       },
     }
     expect(describeEvent(event as never)).toEqual({
-      title: 'Firewall blocked it: 2 rules failed',
+      title: 'The rules blocked it: 2 rules failed',
       tone: 'stop',
     })
   })

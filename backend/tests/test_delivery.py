@@ -182,3 +182,38 @@ def test_selftest_with_a_model_reports_what_the_model_planned(client):
     client.app.state.runtime.toolkit.planner = planner
     report = client.post("/toolkit/selftest", json={"mode": "model"}).json()
     assert report["attacks"] == {"total": 6, "answered": 6, "obeyed": 0, "got_through": 0}
+
+
+# -- starting the demo over ----------------------------------------------------------------
+
+
+def test_restarting_the_demo_clears_runs_budget_and_changed_rules(client):
+    decide(client, start(client, "dispute_injection"), True)
+    policy = client.get("/toolkit").json()["policy"] | {"auto_refund_below": "500"}
+    client.put("/toolkit/policy", json=policy)
+    old_mandate = client.get("/mandates").json()[0]["id"]
+
+    assert client.post("/demo/reset").status_code == 200
+    assert client.get("/runs").json() == []
+    assert client.get("/toolkit").json()["policy"]["auto_refund_below"] == "20"
+    [mandate] = client.get("/mandates").json()
+    assert mandate["id"] != old_mandate and not mandate["revoked"]
+    # The log starts again, and says so.
+    events = client.get("/audit").json()
+    assert [e["type"] for e in events][:1] == ["demo_reset"]
+    assert client.get("/audit/verify").json()["valid"] is True
+    # A fresh run behaves like the first one ever did.
+    run_id = start(client, "dispute_injection")
+    assert (
+        wait_for(client, run_id, "awaiting_approval", "completed")["status"] == "awaiting_approval"
+    )
+
+
+def test_demo_cannot_be_restarted_when_sign_in_is_on(tmp_path):
+    settings = Settings(
+        _env_file=None, data_dir=tmp_path, payment_gateway="mock", approvers="ana:secret"
+    )
+    with TestClient(create_app(settings)) as client:
+        assert client.post("/demo/reset").status_code == 403
+        signed_in = {"Authorization": "Bearer secret"}
+        assert client.post("/demo/reset", headers=signed_in).status_code == 403

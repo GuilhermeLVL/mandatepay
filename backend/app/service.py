@@ -86,6 +86,23 @@ class Runtime:
             )
         )
 
+    def reset_demo(self, policy) -> None:
+        """Back to a first visit: no runs, a fresh budget, the default rules, an empty log."""
+        if self._tasks:
+            raise RunConflict("An agent is still working. Try again in a moment.")
+        self.store.reset()
+        if self.toolkit:
+            self.toolkit.set_policy(policy)
+            self.toolkit._guards.clear()
+            for forget in (
+                getattr(self.toolkit.state, "clear", None),
+                getattr(self.toolkit.api, "reset", None),
+            ):
+                if forget:
+                    forget()
+        self.store.emit("demo_reset", {})
+        self.seed_demo()
+
     def simulate(self, mandate: Mandate, changes: MandateChanges) -> dict[str, Any]:
         """Replay every past intent of a mandate against changed limits. Nothing is saved."""
         candidate = mandate.model_copy(update=changes.model_dump(exclude_none=True))

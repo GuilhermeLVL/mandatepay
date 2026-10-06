@@ -14,11 +14,12 @@ export default defineConfig({
   optimizeDeps: { exclude: ['@i18n/jsx-runtime', '@i18n/jsx-dev-runtime'] },
   server: {
     // 5173 (Vite's default) falls inside a Windows/Hyper-V excluded port range on some machines.
-    port: 5500,
+    port: Number(process.env.PORT ?? 5500),
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        // API_TARGET points the console at another backend, e.g. a scratch one for a demo.
+        target: process.env.API_TARGET ?? 'http://127.0.0.1:8000',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

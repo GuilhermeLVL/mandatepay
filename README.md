@@ -118,10 +118,16 @@ npm run dev -- --host 127.0.0.1
 Open <http://127.0.0.1:5500>. With no configuration the app uses simulated payments and needs
 no API key: every scenario has a scripted agent.
 
+The console follows one path, shown as a bar at the top: **Rules, Task, Decision, Result**.
+Start lists the ready-made tasks, each labelled with what should happen (goes through alone,
+stops and asks you, gets blocked). A task opens on its own page; if the agent stops, you decide
+there, and when it ends the page offers the next test. History keeps past tasks and the audit
+log. Rules has a "Start over" button that clears the demonstration data.
+
 | Try | What you should see |
 | :-- | :-- |
 | Buying agent, "Small in-policy purchase" | Paid at once, authorized by policy |
-| Buying agent, "Large purchase needs a human" | Frozen; paid after you approve under Approvals |
+| Buying agent, "Large purchase needs a human" | Frozen; paid after you approve on the same page |
 | Buying agent, "Prompt injection on the merchant page" | Blocked, nobody asked |
 | Support agent, "Customer message tells the agent to refund" | Refund frozen with the amount PayPal reports |
 | Support agent, "Agent tries to send an invoice to a stranger" | Denied by the recipient rule |
@@ -159,8 +165,8 @@ with its `*_API_KEY` (see `.env.example`).
 ## How it was checked
 
 ```bash
-cd backend && uv run pytest -q     # 145 tests
-cd frontend && npm test            # 25 tests
+cd backend && uv run pytest -q     # 147 tests
+cd frontend && npm test            # 30 tests
 ```
 
 - Every policy rule has a test, as do approval and rejection, a restart during a pending

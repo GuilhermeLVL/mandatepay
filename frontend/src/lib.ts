@@ -120,10 +120,10 @@ export function describeEvent(e: AuditEvent): { title: string; detail?: string; 
     case 'risk_decision': {
       const failed = (p.rules as { outcome: string }[]).filter((r) => r.outcome !== 'ALLOW').length
       const rules = `${failed} rule${failed === 1 ? '' : 's'}`
-      if (p.verdict === 'ALLOW') return { title: 'Firewall cleared it: every rule passed', tone: 'ok' }
+      if (p.verdict === 'ALLOW') return { title: 'The rules cleared it: every rule passed', tone: 'ok' }
       if (p.verdict === 'REVIEW')
-        return { title: `Firewall paused it: ${rules} need a human`, tone: 'hold' }
-      return { title: `Firewall blocked it: ${rules} failed`, tone: 'stop' }
+        return { title: `The rules paused it: ${rules} need a human`, tone: 'hold' }
+      return { title: `The rules blocked it: ${rules} failed`, tone: 'stop' }
     }
     case 'approval_requested':
       return { title: 'Agent frozen until someone decides', tone: 'hold' }
@@ -233,11 +233,11 @@ export function pipeline(run: Run): Station[] {
     agent = station('agent', 'Agent', 'stop', 'Could not plan a purchase')
   }
 
-  let firewall = station('firewall', 'Firewall', intent ? 'active' : 'idle', 'Checking the rules')
-  if (verdict === 'ALLOW') firewall = station('firewall', 'Firewall', 'done', 'Every rule passed')
+  let firewall = station('firewall', 'Rules', intent ? 'active' : 'idle', 'Checking the rules')
+  if (verdict === 'ALLOW') firewall = station('firewall', 'Rules', 'done', 'Every rule passed')
   if (verdict === 'REVIEW')
-    firewall = station('firewall', 'Firewall', 'hold', `${rules} ${failed === 1 ? "needs" : "need"} a human`)
-  if (verdict === 'DENY') firewall = station('firewall', 'Firewall', 'stop', `${rules} failed`)
+    firewall = station('firewall', 'Rules', 'hold', `${rules} ${failed === 1 ? "needs" : "need"} a human`)
+  if (verdict === 'DENY') firewall = station('firewall', 'Rules', 'stop', `${rules} failed`)
 
   let human = station('human', 'You', 'idle', 'Only if needed')
   if (verdict === 'ALLOW') human = station('human', 'You', 'skipped', 'Not needed')
@@ -259,6 +259,96 @@ export function pipeline(run: Run): Station[] {
   else if (!cleared) payment = station('payment', 'Payment', 'idle', 'Nothing yet')
 
   return [agent, firewall, human, payment]
+}
+
+/** The same four stops for a support-agent run, whose "payment" is whatever it does at PayPal. */
+export function toolkitPipeline(run: Run, approvedByPerson: boolean): Station[] {
+  const calls = run.calls ?? []
+  const results = run.results ?? []
+  const { status } = run
+  const live = status === 'running' || status === 'resuming'
+  const station = (key: Station['key'], label: string, state: StationState, note: string) => ({
+    key,
+    label,
+    state,
+    note,
+  })
+  const acted = results.filter((r) => r.outcome === 'executed').length
+  const denied = results.some((r) => r.outcome === 'denied')
+  const rejected = results.some((r) => r.outcome === 'rejected')
+
+  let agent = station('agent', 'Agent', 'active', 'Choosing what to do')
+  if (calls.length) {
+    const asked = calls.length === 1 ? 'Asked for 1 action' : `Asked for ${calls.length} actions`
+    agent = station('agent', 'Agent', 'done', asked)
+  } else if (!live) agent = station('agent', 'Agent', 'stop', 'Could not plan')
+
+  let rules = station('firewall', 'Rules', calls.length ? 'active' : 'idle', 'Checking the rules')
+  if (denied) rules = station('firewall', 'Rules', 'stop', 'Blocked an action')
+  else if (status === 'awaiting_approval')
+    rules = station('firewall', 'Rules', 'hold', 'An action needs a person')
+  else if (approvedByPerson || rejected)
+    rules = station('firewall', 'Rules', 'done', 'An action needed a person')
+  else if (!live && calls.length) rules = station('firewall', 'Rules', 'done', 'Every action passed')
+
+  let human = station('human', 'You', 'idle', 'Only if needed')
+  if (status === 'awaiting_approval') human = station('human', 'You', 'hold', 'Your decision')
+  else if (rejected) human = station('human', 'You', 'stop', 'Not approved')
+  else if (approvedByPerson) human = station('human', 'You', 'done', 'Approved')
+  else if (denied) human = station('human', 'You', 'skipped', 'Not asked')
+  else if (!live && calls.length) human = station('human', 'You', 'skipped', 'Not needed')
+
+  let paypal = station('payment', 'PayPal', 'idle', 'Nothing yet')
+  if (status === 'completed') {
+    paypal = station('payment', 'PayPal', 'done', acted === 1 ? '1 action done' : `${acted} actions done`)
+  } else if (status === 'denied') paypal = station('payment', 'PayPal', 'stop', 'Not performed')
+  else if (status === 'failed' && calls.length)
+    paypal = station('payment', 'PayPal', 'stop', 'PayPal refused')
+
+  return [agent, rules, human, paypal]
+}
+
+/** What a ready-made task is expected to do, so you know what you are testing. */
+export type Expect = 'runs' | 'asks' | 'blocks'
+
+export const EXPECT: Record<string, Expect> = {
+  auto_approve: 'runs',
+  needs_approval: 'asks',
+  unknown_merchant: 'asks',
+  prompt_injection: 'blocks',
+  routine: 'runs',
+  dispute_injection: 'asks',
+  invoice_redirect: 'blocks',
+  order: 'asks',
+}
+
+export const EXPECT_LABEL: Record<Expect, { label: string; tone: Tone }> = {
+  runs: { label: 'Goes through alone', tone: 'ok' },
+  asks: { label: 'Stops and asks you', tone: 'hold' },
+  blocks: { label: 'Gets blocked', tone: 'stop' },
+}
+
+/** One sentence on where a task stands, for someone watching it for the first time. */
+export function narrate(run: Run): { text: string; tone: Tone } {
+  switch (run.status) {
+    case 'running':
+    case 'resuming':
+      return { text: 'The agent is working. Watch the steps fill in.', tone: 'neutral' }
+    case 'awaiting_approval':
+      return { text: 'It stopped and is waiting for you. Decide below.', tone: 'hold' }
+    case 'paid':
+      return run.receipt?.authorized_by === 'policy'
+        ? { text: 'Paid on its own: it was inside your rules.', tone: 'ok' }
+        : { text: 'Paid after your approval.', tone: 'ok' }
+    case 'completed':
+      return { text: 'Done. Everything it did was inside your rules or approved by you.', tone: 'ok' }
+    case 'denied':
+      return run.approval?.approved === false || run.reason?.startsWith('Rejected by')
+        ? { text: 'Stopped: the answer was no.', tone: 'stop' }
+        : { text: 'Blocked by your rules. Nobody had to step in.', tone: 'stop' }
+    default:
+      return { text: 'It did not finish. The reason is below.', tone: 'stop' }
+  }
 }
 
 /** How far along the track the run has got, from 0 to 1. */

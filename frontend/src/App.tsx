@@ -1,24 +1,43 @@
+import { ArrowLeft, Hand } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Me } from './api'
 import { AuditView } from './AuditView'
 import { HomeView } from './HomeView'
 import { useLang } from './i18n'
-import { LangSwitch } from './LangSwitch'
 import { Landing } from './Landing'
+import { LangSwitch } from './LangSwitch'
 import { RulesView } from './RulesView'
+import { RunFocus } from './RunFocus'
 import { RunsView } from './RunsView'
 import { SignIn } from './SignIn'
 import type { AgentKind } from './TaskLauncher'
 import type { AuditEvent, Catalog, ChainStatus, Mandate, Run, ToolkitInfo } from './types'
 
-const TABS = ['Home', 'Approvals', 'Activity', 'Rules', 'Audit log'] as const
-type Tab = (typeof TABS)[number]
+// The three places in the top bar. A running task, the approval queue and the audit log are
+// reached from inside them.
+const TABS = [
+  ['home', 'Start'],
+  ['history', 'History'],
+  ['rules', 'Rules'],
+] as const
+type View = (typeof TABS)[number][0] | 'run' | 'approvals' | 'audit'
+
+const TAB_OF: Record<View, (typeof TABS)[number][0] | null> = {
+  home: 'home',
+  run: 'home',
+  approvals: null,
+  history: 'history',
+  audit: 'history',
+  rules: 'rules',
+}
 
 export default function App() {
   // The console lives at #console so a reload stays where you were.
   const [inConsole, setInConsole] = useState(() => window.location.hash === '#console')
-  const [tab, setTab] = useState<Tab>('Home')
+  const [view, setView] = useState<View>('home')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // The task being followed on its own page.
+  const [focusId, setFocusId] = useState<string | null>(null)
   const [runs, setRuns] = useState<Run[]>([])
   const [mandates, setMandates] = useState<Mandate[]>([])
   const [catalog, setCatalog] = useState<Catalog | null>(null)
@@ -73,7 +92,7 @@ export default function App() {
     }
   }, [refresh])
 
-  const pending = runs.filter((r) => r.status === 'awaiting_approval').length
+  const waiting = runs.filter((r) => r.status === 'awaiting_approval').length
 
   function go(console: boolean) {
     window.history.replaceState(null, '', console ? '#console' : window.location.pathname)
@@ -81,9 +100,9 @@ export default function App() {
     setInConsole(console)
   }
 
-  function openRun(run: Run) {
-    setSelectedId(run.id)
-    setTab(run.status === 'awaiting_approval' ? 'Approvals' : 'Activity')
+  function show(next: View) {
+    setView(next)
+    document.querySelector('[data-scroll]')?.scrollTo(0, 0)
   }
 
   async function start(kind: AgentKind, task: string, scenario: string | null) {
@@ -93,9 +112,24 @@ export default function App() {
         kind === 'buyer'
           ? await api.startRun({ task, mandate_id: mandate!.id, scenario })
           : await api.startToolkitRun({ task, scenario })
-      // Follow the task you just started; if it stops for approval it stays one click away.
-      setSelectedId(run.id)
-      setTab('Activity')
+      // The task gets a page of its own; if it stops for approval, the decision is made there.
+      setRuns((prev) => (prev.some((r) => r.id === run.id) ? prev : [run, ...prev]))
+      setFocusId(run.id)
+      show('run')
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  async function restartDemo() {
+    try {
+      await api.resetDemo()
+      setEvents([])
+      setFocusId(null)
+      setSelectedId(null)
+      setToolkit(await api.toolkit())
+      await refresh()
+      show('home')
     } catch (e) {
       setError((e as Error).message)
     }
@@ -104,6 +138,7 @@ export default function App() {
   if (!inConsole) return <Landing onEnter={() => go(true)} />
 
   const browser = { runs, events, mandates, catalog, toolkit, selectedId } as const
+  const list = view === 'approvals' || view === 'history'
 
   return (
     <div className="flex min-h-screen flex-col lg:h-screen">
@@ -118,21 +153,29 @@ export default function App() {
             Mandate<span translate="no" className="text-brand">Pay</span>
           </button>
           <nav className="flex gap-6 self-stretch" aria-label="Sections">
-            {TABS.map((t) => (
+            {TABS.map(([id, label]) => (
               <button
-                key={t}
-                onClick={() => setTab(t)}
-                aria-current={tab === t ? 'page' : undefined}
+                key={id}
+                onClick={() => show(id)}
+                aria-current={TAB_OF[view] === id ? 'page' : undefined}
                 className="flex items-center gap-2 border-b-[3px] border-transparent pt-[3px] text-sm font-semibold text-muted hover:text-brand-deep aria-[current=page]:border-brand aria-[current=page]:text-brand-deep"
               >
-                {t}
-                {t === 'Approvals' && pending > 0 && (
-                  <span className="rounded-full bg-gold px-1.5 text-xs text-ink">{pending}</span>
-                )}
+                {label}
               </button>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-4 py-3">
+            {waiting > 0 && (
+              <button
+                onClick={() => show('approvals')}
+                aria-current={view === 'approvals' ? 'page' : undefined}
+                className="pressable enter flex items-center gap-2 rounded-full bg-gold px-4 py-1.5 text-sm font-bold text-ink hover:bg-gold-deep"
+              >
+                <span className="hold-dot" aria-hidden />
+                <Hand className="size-4" aria-hidden />
+                {waiting === 1 ? '1 waiting for you' : `${waiting} waiting for you`}
+              </button>
+            )}
             <LangSwitch />
             {gateway && (
               <span className="rounded-full bg-paper px-3 py-1 text-xs font-semibold text-muted">
@@ -154,41 +197,64 @@ export default function App() {
           </p>
         )}
         <div className="min-h-0 flex-1">
-          {tab === 'Approvals' || tab === 'Activity' ? (
+          {list ? (
             <RunsView
               {...browser}
-              mode={tab === 'Approvals' ? 'approvals' : 'activity'}
+              mode={view === 'approvals' ? 'approvals' : 'activity'}
               onSelect={setSelectedId}
-              onNewTask={() => setTab('Home')}
+              onNewTask={() => show('home')}
+              onOpenAudit={() => show('audit')}
               onToolkitChange={setToolkit}
               onError={setError}
             />
           ) : (
-            <div className="scroll-thin lg:h-full lg:overflow-y-auto lg:pr-1">
-              {tab === 'Home' && (
+            <div data-scroll className="scroll-thin lg:h-full lg:overflow-y-auto lg:pr-1">
+              {view === 'home' && (
                 <HomeView
                   runs={runs}
                   mandates={mandates}
                   catalog={catalog}
                   toolkit={toolkit}
                   onStart={start}
-                  onReview={() => setTab('Approvals')}
-                  onOpenRun={openRun}
-                  onSeeActivity={() => setTab('Activity')}
+                  onReview={() => show('approvals')}
+                  onRules={() => show('rules')}
                 />
               )}
-              {tab === 'Rules' && (
-                <RulesView
+              {view === 'run' && (
+                <RunFocus
+                  run={runs.find((r) => r.id === focusId)}
+                  events={events.filter((e) => e.run_id === focusId)}
                   mandates={mandates}
                   catalog={catalog}
                   toolkit={toolkit}
-                  onChange={refresh}
-                  onToolkitChange={setToolkit}
+                  onStart={start}
+                  onHome={() => show('home')}
+                  onRules={() => show('rules')}
                   onError={setError}
                 />
               )}
-              {tab === 'Audit log' && (
-                <div className="py-8">
+              {view === 'rules' && (
+                <RulesView
+                  runs={runs}
+                  mandates={mandates}
+                  catalog={catalog}
+                  toolkit={toolkit}
+                  canRestart={me !== null && !me.sign_in_required}
+                  onChange={refresh}
+                  onToolkitChange={setToolkit}
+                  onRestart={restartDemo}
+                  onTasks={() => show('home')}
+                  onError={setError}
+                />
+              )}
+              {view === 'audit' && (
+                <div className="space-y-4 py-8">
+                  <button
+                    onClick={() => show('history')}
+                    className="flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-deep"
+                  >
+                    <ArrowLeft className="size-4" aria-hidden /> Back to history
+                  </button>
                   <AuditView events={events} chain={chain} />
                 </div>
               )}

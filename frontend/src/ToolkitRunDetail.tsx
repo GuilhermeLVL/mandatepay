@@ -9,8 +9,19 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { api } from './api'
-import { clock, describeEvent, isFresh, money, RISK_LABEL, STATUS, toolLabel, type Tone } from './lib'
+import {
+  clock,
+  describeEvent,
+  isFresh,
+  money,
+  RISK_LABEL,
+  STATUS,
+  toolkitPipeline,
+  toolLabel,
+  type Tone,
+} from './lib'
 import { ProofButton } from './ProofButton'
+import { Pipeline } from './RunDetail'
 import type { AuditEvent, Run, ToolCall, ToolResult } from './types'
 import { Button, Pill, Sheet, short } from './ui'
 
@@ -44,6 +55,7 @@ export function ToolkitRunDetail({ run, events, risk, standsOut = [], onError }:
   const calls = run.calls ?? []
   const results = run.results ?? []
   const waiting = run.status === 'awaiting_approval' ? run.current : null
+  const approved = events.some((e) => e.type === 'tool_call_reviewed' && e.payload.approved)
 
   return (
     <div className="space-y-6">
@@ -58,6 +70,7 @@ export function ToolkitRunDetail({ run, events, risk, standsOut = [], onError }:
             <Pill tone={STATUS[run.status].tone}>{STATUS[run.status].label}</Pill>
           </div>
         </div>
+        <Pipeline stations={toolkitPipeline(run, approved)} />
         {run.reason && run.status !== 'completed' && (
           <p className="mt-4 rounded-xl bg-stop-soft p-3 text-sm text-stop">{run.reason}</p>
         )}

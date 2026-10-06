@@ -40,6 +40,12 @@ class Store:
     def close(self) -> None:
         self._db.close()
 
+    def reset(self) -> None:
+        """Forget everything: mandates, runs, payments and the log."""
+        with self._lock, self._db:
+            for table in ("mandates", "runs", "payments", "events"):
+                self._db.execute(f"DELETE FROM {table}")  # noqa: S608 - fixed table names
+
     # -- mandates ---------------------------------------------------------------
     def save_mandate(self, mandate: Mandate) -> None:
         with self._lock, self._db:

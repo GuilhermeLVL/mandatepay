@@ -1,4 +1,4 @@
-import { CircleCheck, Headset, Lightbulb, Plus, ShoppingCart } from 'lucide-react'
+import { CircleCheck, Headset, Lightbulb, Plus, ScrollText, ShoppingCart } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { clock, money, runTitle, STATUS } from './lib'
@@ -18,6 +18,7 @@ interface Props {
   selectedId: string | null
   onSelect: (id: string) => void
   onNewTask: () => void
+  onOpenAudit: () => void
   onToolkitChange: (info: ToolkitInfo) => void
   onError: (message: string) => void
 }
@@ -83,6 +84,7 @@ export function RunsView({
   selectedId,
   onSelect,
   onNewTask,
+  onOpenAudit,
   onToolkitChange,
   onError,
 }: Props) {
@@ -156,7 +158,7 @@ export function RunsView({
         <Sheet className="flex max-h-96 min-h-0 flex-col overflow-hidden lg:max-h-none lg:flex-1">
           <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-3">
             <h1 className="text-lg font-bold text-ink">
-              {approvals ? `Waiting for you (${visible.length})` : 'Activity'}
+              {approvals ? `Waiting for you (${visible.length})` : 'History'}
             </h1>
             {!approvals && (
               <Button variant="primary" className="py-1.5" onClick={onNewTask}>
@@ -178,6 +180,14 @@ export function RunsView({
                 </button>
               ))}
             </div>
+          )}
+          {!approvals && (
+            <button
+              onClick={onOpenAudit}
+              className="mx-5 mb-3 flex shrink-0 items-center gap-1.5 text-left text-xs font-semibold text-brand hover:text-brand-deep"
+            >
+              <ScrollText className="size-3.5" aria-hidden /> Open the tamper-evident audit log
+            </button>
           )}
           {suggestion && (
             <div className="enter mx-4 mb-3 shrink-0 rounded-xl bg-brand-soft p-3 text-sm">

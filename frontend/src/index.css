@@ -152,6 +152,30 @@ body {
   animation: hold-ping 1.4s var(--ease-out) infinite;
 }
 
+/* The one thing a first-time visitor should click. */
+.start-here {
+  position: relative;
+}
+.start-here::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 0.9rem;
+  border: 2px solid var(--color-brand);
+  pointer-events: none;
+  animation: start-here 1.8s var(--ease-out) infinite;
+}
+@keyframes start-here {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.03, 1.18);
+  }
+}
+
 /* Reduced motion keeps the fades that explain what changed and drops the movement. */
 @media (prefers-reduced-motion: reduce) {
   .enter,
@@ -164,7 +188,8 @@ body {
     }
   }
   .hold-dot::after,
-  .station-live::after {
+  .station-live::after,
+  .start-here::after {
     animation: none;
   }
   .meter-fill,

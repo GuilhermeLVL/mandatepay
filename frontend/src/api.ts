@@ -97,6 +97,7 @@ export const api = {
   evidence: (runId: string) => request<Record<string, unknown>>(`/runs/${runId}/evidence`),
   selftest: (mode: 'worst_case' | 'model', policy: GuardPolicyData) =>
     post<SelfTestReport>('/toolkit/selftest', { mode, policy }),
+  resetDemo: () => post<{ reset: boolean }>('/demo/reset'),
   audit: () => request<AuditEvent[]>('/audit'),
   verify: () => request<ChainStatus>('/audit/verify'),
 }

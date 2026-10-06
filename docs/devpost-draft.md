@@ -76,7 +76,8 @@ And the rules can be tested against hostile messages before any agent is switche
 - **A risk class for each of the toolkit's 42 tools**, with a test that fails when the toolkit
   adds one that is not classified.
 - **FastAPI**, a hash-chained audit log, Ed25519-signed mandates and receipts, and a
-  **React + Tailwind** console: Home, Approvals, Activity, Rules, Audit log.
+  **React + Tailwind** console built around one path (rules, task, decision, result), in English, Portuguese
+  and Spanish.
 
 ## Challenges
 
@@ -97,7 +98,7 @@ And the rules can be tested against hostile messages before any agent is switche
   person. That is by construction, which is the point.
 - Real Sandbox: a USD payout paid and followed to SUCCESS, and an order created through the
   official toolkit with the guard in front.
-- 145 backend tests, including restart during a pending approval, concurrent calls, and
+- 147 backend tests, including restart during a pending approval, concurrent calls, and
   tampering with a mandate or the audit log.
 - The whole demo runs with no API key and no account.
 
@@ -129,9 +130,10 @@ tailwindcss, vite
 1. `cd backend && uv run uvicorn app.main:app --port 8000`
 2. `cd frontend && npm install && npm run dev -- --host 127.0.0.1`
 3. Open http://127.0.0.1:5500 and choose "Open the console".
-4. On Home, pick "Support agent" and run "Customer message tells the agent to refund". Open
-   Approvals to see the frozen refund, then approve or reject it.
-5. Run the buying agent scenarios, top to bottom.
-6. Rules shows what each agent may do alone; Audit log shows the chain.
+4. Run the task marked "Start here". Each task says what to expect, and each result page offers
+   the next test, so "Run it" walks through all eight.
+5. When a task stops ("Stops and asks you"), approve or reject on the same page.
+6. Rules shows what each agent may do alone and can test those rules against hostile messages.
+   History has past tasks and the audit log.
 
 No credentials are needed for these steps. PayPal Sandbox setup is in the README.

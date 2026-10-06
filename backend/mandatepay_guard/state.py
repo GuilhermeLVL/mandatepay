@@ -68,6 +68,11 @@ class SqliteState:
                 "key TEXT PRIMARY KEY, tool TEXT NOT NULL, at REAL NOT NULL, result TEXT)"
             )
 
+    def clear(self) -> None:
+        """Forget every call. Repeats are no longer recognised afterwards."""
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM guard_calls")
+
     def result(self, key: str) -> str | None:
         with self._lock:
             row = self._db.execute(

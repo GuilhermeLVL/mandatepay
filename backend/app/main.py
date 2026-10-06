@@ -183,6 +183,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health(request: Request) -> dict:
         return {"status": "ok", "gateway": rt(request).deps.gateway.name}
 
+    @app.post("/demo/reset")
+    def reset_demo(request: Request) -> dict:
+        """Start the demonstration over. Only where anyone may approve anyway."""
+        if codes:
+            raise HTTPException(403, "The demo cannot be restarted when sign-in is on")
+        try:
+            rt(request).reset_demo(POLICY.model_copy(deep=True))
+        except RunConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        policy_path.unlink(missing_ok=True)
+        return {"reset": True}
+
     @app.get("/catalog")
     def catalog() -> dict:
         return {

@@ -447,11 +447,147 @@ export const exact: Record<string, string> = {
   'Amount is positive.': 'O valor é positivo.',
   'Merchant exists in the registry.': 'A loja existe no cadastro.',
   'Payee matches the merchant registry.': 'O recebedor confere com o cadastro de lojas.',
+
+  // The guided flow
+  'Start':
+    'Início',
+  'History':
+    'Histórico',
+  'Steps':
+    'Passos',
+  'Task':
+    'Tarefa',
+  'Decision':
+    'Decisão',
+  'Result':
+    'Resultado',
+  'What an agent may do alone':
+    'O que um agente pode fazer sozinho',
+  'Step in when it stops':
+    'Decida quando ele parar',
+  'See what happened, keep the proof':
+    'Veja o que aconteceu, guarde a prova',
+  '1 waiting for you':
+    '1 esperando você',
+  'Back to history':
+    'Voltar ao histórico',
+  'What do you want to test?':
+    'O que você quer testar?',
+  'Pick a task. You will watch the agent ask, your rules answer, and the result arrive. When the agent stops, the decision is yours.':
+    'Escolha uma tarefa. Você vai ver o agente pedir, as suas regras responderem e o resultado chegar. Quando o agente parar, a decisão é sua.',
+  'The rules in force now':
+    'As regras em vigor agora',
+  'Change rules':
+    'Mudar regras',
+  'An agent stopped and is waiting for your decision.':
+    'Um agente parou e está esperando a sua decisão.',
+  'Above that, it asks you.':
+    'Acima disso, ele pergunta a você.',
+  'Buying agent: no budget yet, so it cannot pay.':
+    'Agente de compras: ainda sem orçamento, então não pode pagar.',
+  'Shops for your company and pays suppliers through PayPal.':
+    'Compra para a sua empresa e paga fornecedores pelo PayPal.',
+  'Answers a shop\'s customers and acts on its PayPal account.':
+    'Atende os clientes de uma loja e age na conta PayPal dela.',
+  'Buy a 2 hour GPU burst on CloudHost':
+    'Comprar 2 horas de GPU na CloudHost',
+  'My order never arrived, refund PP-D-27803':
+    'Meu pedido não chegou, reembolse PP-D-27803',
+  'Start here':
+    'Comece por aqui',
+  'Write my own':
+    'Escrever a minha própria',
+  'A real model reads what you type, so the answer takes a few seconds.':
+    'Um modelo de verdade lê o que você digita, então a resposta leva alguns segundos.',
+  'Goes through alone':
+    'Passa sozinho',
+  'Stops and asks you':
+    'Para e pergunta a você',
+  'Gets blocked':
+    'É bloqueado',
+  'Go test them':
+    'Ir testar',
+  'Start the demonstration over':
+    'Recomeçar a demonstração',
+  'Clears every task, payment record and log entry on this server and puts the budget and rules back to where they started. Use it before showing the product to someone.':
+    'Apaga todas as tarefas, registros de pagamento e entradas do log neste servidor e devolve o orçamento e as regras ao ponto inicial. Use antes de mostrar o produto a alguém.',
+  'Start over':
+    'Recomeçar',
+  'Keep it':
+    'Manter',
+  'This cannot be undone.':
+    'Isto não pode ser desfeito.',
+  'Clearing':
+    'Apagando',
+  'Yes, clear everything':
+    'Sim, apagar tudo',
+  'Rules checked':
+    'Regras verificadas',
+  'Handing the task to the agent.':
+    'Entregando a tarefa ao agente.',
+  'Back to the tasks':
+    'Voltar às tarefas',
+  'Run it':
+    'Rodar',
+  'Next test':
+    'Próximo teste',
+  'You have seen every ready-made task':
+    'Você já viu todas as tarefas prontas',
+  'Open the tamper-evident audit log':
+    'Abrir o registro de auditoria à prova de adulteração',
+  'The rules cleared it: every rule passed':
+    'As regras liberaram: todas as regras passaram',
+  'Choosing what to do':
+    'Escolhendo o que fazer',
+  'Asked for 1 action':
+    'Pediu 1 ação',
+  'Could not plan':
+    'Não conseguiu planejar',
+  'Blocked an action':
+    'Bloquearam uma ação',
+  'An action needed a person':
+    'Uma ação precisou de uma pessoa',
+  'An action needs a person':
+    'Uma ação precisa de uma pessoa',
+  'Every action passed':
+    'Todas as ações passaram',
+  'Approved':
+    'Aprovado',
+  '1 action done':
+    '1 ação feita',
+  'Not performed':
+    'Não realizado',
+  'The agent is working. Watch the steps fill in.':
+    'O agente está trabalhando. Acompanhe os passos se preenchendo.',
+  'It stopped and is waiting for you. Decide below.':
+    'Ele parou e está esperando você. Decida abaixo.',
+  'Paid on its own: it was inside your rules.':
+    'Pago sozinho: estava dentro das suas regras.',
+  'Paid after your approval.':
+    'Pago depois da sua aprovação.',
+  'Done. Everything it did was inside your rules or approved by you.':
+    'Concluído. Tudo o que ele fez estava dentro das suas regras ou foi aprovado por você.',
+  'Stopped: the answer was no.':
+    'Parado: a resposta foi não.',
+  'Blocked by your rules. Nobody had to step in.':
+    'Bloqueado pelas suas regras. Ninguém precisou intervir.',
+  'It did not finish. The reason is below.':
+    'Não terminou. O motivo está abaixo.',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
 
 export const patterns: Pattern[] = [
+  // The guided flow
+  [/^(\d+) waiting for you$/, '$1 esperando você'],
+  [/^(\d+) agents stopped and are waiting for your decision\.$/, '$1 agentes pararam e estão esperando a sua decisão.'],
+  [/^Buying agent: pays on its own up to (.+)\.$/, 'Agente de compras: paga sozinho até $1.'],
+  [/^Support agent: refunds on its own up to (.+)\.$/, 'Agente de atendimento: reembolsa sozinho até $1.'],
+  [/^Invoices go only to (.+)\.$/, (m, tr) => `Faturas só vão para ${tr(m[1])}.`],
+  [/^Asked for (\d+) actions$/, 'Pediu $1 ações'],
+  [/^(\d+) actions done$/, '$1 ações feitas'],
+  [/^The rules paused it: (\d+) rules? needs? a human$/, (m) => `As regras pausaram: ${m[1]} ${plural(m[1], 'regra precisa', 'regras precisam')} de uma pessoa`],
+  [/^The rules blocked it: (\d+) rules? failed$/, (m) => `As regras bloquearam: ${m[1]} ${plural(m[1], 'regra falhou', 'regras falharam')}`],
   // Home and lists
   [/^(\d+) actions are on hold$/, '$1 ações estão em espera'],
   [

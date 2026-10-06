@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { setLang } from './i18n'
-import { budgetUsage, pipeline, pipelineProgress, spendDiff } from './lib'
+import { budgetUsage, narrate, pipeline, pipelineProgress, spendDiff, toolkitPipeline } from './lib'
 import type { Decision, Mandate, Run, SpendIntent, Verdict } from './types'
 
 // Formats depend on the interface language; these tests are about the English ones.
@@ -142,5 +142,53 @@ describe('spendDiff rows from the registry and history', () => {
       ok: false,
     })
     expect(rows.map((r) => r.label).slice(1, 3)).toEqual(['Merchant', 'Listed price'])
+  })
+})
+
+describe('toolkitPipeline', () => {
+  const run = (over: Partial<Run>) =>
+    ({ id: 'r', kind: 'toolkit', status: 'running', task: 't', calls: [], results: [], ...over }) as Run
+  const call = { tool: 'accept_dispute_claim', params: {}, why: '' }
+  const states = (r: Run, approved = false) => toolkitPipeline(r, approved).map((s) => s.state)
+
+  it('starts with the agent choosing', () => {
+    expect(states(run({}))).toEqual(['active', 'idle', 'idle', 'idle'])
+  })
+
+  it('stops on you while an action waits', () => {
+    expect(states(run({ status: 'awaiting_approval', calls: [call] }))).toEqual([
+      'done',
+      'hold',
+      'hold',
+      'idle',
+    ])
+  })
+
+  it('ends done once you approved and PayPal acted', () => {
+    const done = run({
+      status: 'completed',
+      calls: [call],
+      results: [{ tool: call.tool, why: '', outcome: 'executed', reasons: [] }],
+    })
+    expect(states(done, true)).toEqual(['done', 'done', 'done', 'done'])
+  })
+
+  it('shows a block by the rules without asking anyone', () => {
+    const blocked = run({
+      status: 'denied',
+      calls: [call],
+      results: [{ tool: call.tool, why: '', outcome: 'denied', reasons: ['no'] }],
+    })
+    expect(states(blocked)).toEqual(['done', 'stop', 'skipped', 'stop'])
+  })
+})
+
+describe('narrate', () => {
+  it('tells a refusal by a person from a block by the rules', () => {
+    const base = { id: 'r', task: 't', status: 'denied' } as Run
+    expect(narrate({ ...base, reason: 'Rejected by gui.' }).text).toMatch(/answer was no/)
+    expect(narrate({ ...base, reason: 'Recipient outside the allowed domains: x.' }).text).toMatch(
+      /Blocked by your rules/,
+    )
   })
 })

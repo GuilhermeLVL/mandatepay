@@ -92,7 +92,7 @@ export function RunDetail({ run, events, mandate, merchants, onError }: Props) {
         {run.decision && (
           <div>
             <h3 className="font-semibold">
-              Firewall rules
+              Rules checked
             </h3>
             {failed.length > 0 && (
               <ul className="mt-4 space-y-2.5 text-sm">

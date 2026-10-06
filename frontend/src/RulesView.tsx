@@ -1,36 +1,56 @@
+import { ArrowRight, RotateCcw } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { api } from './api'
+import { budgetUsage } from './lib'
 import { MandatesView } from './MandatesView'
 import { SelfTest } from './SelfTest'
-import type { Catalog, Mandate, ToolkitInfo } from './types'
-import { Button, Sheet } from './ui'
+import { Stepper } from './Stepper'
+import type { Catalog, Mandate, Run, ToolkitInfo } from './types'
+import { Button, Meter, Sheet } from './ui'
 
 interface Props {
+  runs: Run[]
   mandates: Mandate[]
   catalog: Catalog | null
   toolkit: ToolkitInfo | null
+  // Only where anyone may approve anyway: starting over wipes the demonstration.
+  canRestart: boolean
   onChange: () => void
   onToolkitChange: (info: ToolkitInfo) => void
+  onRestart: () => Promise<void>
+  onTasks: () => void
   onError: (message: string) => void
 }
 
 /** Everything an agent is allowed to do without asking, for both agents. */
 export function RulesView({
+  runs,
   mandates,
   catalog,
   toolkit,
+  canRestart,
   onChange,
   onToolkitChange,
+  onRestart,
+  onTasks,
   onError,
 }: Props) {
+  const mandate = mandates.find((m) => !m.revoked)
+  const used = mandate ? budgetUsage(runs, mandate.id) : null
   return (
-    <div className="mx-auto max-w-6xl space-y-10 py-8">
-      <section>
+    <div className="mx-auto max-w-5xl space-y-10 py-8">
+      <Stepper current={1} onStep={{ 2: onTasks }} />
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div>
         <h1 className="text-3xl font-extrabold tracking-tight text-brand-deep">Rules</h1>
         <p className="mt-2 max-w-[70ch] text-muted">
           What each agent may do on its own. Anything outside these waits for a person, and some
           things never run at all.
         </p>
+        </div>
+        <Button variant="primary" onClick={onTasks}>
+          Go test them <ArrowRight className="size-4" aria-hidden />
+        </Button>
       </section>
 
       <section>
@@ -50,9 +70,66 @@ export function RulesView({
         <p className="mt-1 mb-4 max-w-[70ch] text-sm text-muted">
           A mandate is a signed budget. The agent can only pay inside one.
         </p>
+        {mandate && used && (
+          <Sheet className="mb-4 grid gap-4 p-5 sm:grid-cols-2">
+            <Meter
+              label="Today"
+              value={used.today}
+              max={Number(mandate.daily_budget)}
+              currency={mandate.currency}
+            />
+            <Meter
+              label="In total"
+              value={used.total}
+              max={Number(mandate.total_budget)}
+              currency={mandate.currency}
+            />
+          </Sheet>
+        )}
         <MandatesView mandates={mandates} catalog={catalog} onChange={onChange} onError={onError} />
       </section>
+
+      {canRestart && <Restart onRestart={onRestart} />}
     </div>
+  )
+}
+
+/** Wipes the demonstration, behind a second click. */
+function Restart({ onRestart }: { onRestart: () => Promise<void> }) {
+  const [stage, setStage] = useState<'idle' | 'confirm' | 'busy'>('idle')
+  return (
+    <section className="rounded-2xl border border-dashed border-line p-5">
+      <h2 className="font-bold text-ink">Start the demonstration over</h2>
+      <p className="mt-1 max-w-[70ch] text-sm text-muted">
+        Clears every task, payment record and log entry on this server and puts the budget and
+        rules back to where they started. Use it before showing the product to someone.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {stage === 'idle' ? (
+          <Button onClick={() => setStage('confirm')}>
+            <RotateCcw className="size-4" aria-hidden /> Start over
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="danger"
+              disabled={stage === 'busy'}
+              onClick={async () => {
+                setStage('busy')
+                await onRestart()
+                setStage('idle')
+              }}
+            >
+              {stage === 'busy' ? 'Clearing' : 'Yes, clear everything'}
+            </Button>
+            <Button disabled={stage === 'busy'} onClick={() => setStage('idle')}>
+              Keep it
+            </Button>
+            <span className="text-sm text-stop">This cannot be undone.</span>
+          </>
+        )}
+      </div>
+    </section>
   )
 }
 
