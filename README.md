@@ -134,7 +134,7 @@ with its `*_API_KEY` (see `.env.example`).
 ## How it was checked
 
 ```bash
-cd backend && uv run pytest -q     # 124 tests
+cd backend && uv run pytest -q     # 129 tests
 cd frontend && npm test            # 15 tests
 ```
 

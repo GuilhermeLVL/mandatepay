@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import unicodedata
 from collections.abc import Sequence
 from decimal import Decimal, InvalidOperation
@@ -24,6 +25,11 @@ _AMOUNT_TOOLS = {
     "activate_recurring_series",
     "pay_order",
 }
+
+
+# The only shape of recipient the rules reason about. Anything else is not interpreted: what
+# this code would make of it and what PayPal or a mail server would are not the same thing.
+_ADDRESS = re.compile(r"[a-z0-9._%+\-]+@[a-z0-9\-]+(\.[a-z0-9\-]+)+")
 
 
 class Verdict(StrEnum):
@@ -113,7 +119,9 @@ def _emails(*sources: Any) -> list[str]:
             # One field can smuggle several addresses separated by commas or spaces.
             for part in text.replace(";", ",").replace(" ", ",").split(","):
                 if "@" in part:
-                    found.add(_plain(part).removeprefix("mailto:").strip("<>\"'()[]{}.:"))
+                    # Kept as written. Tidying it up here would judge a different string
+                    # from the one that is sent.
+                    found.add(part.strip().lower())
 
     def walk(value: Any) -> None:
         if isinstance(value, dict):
@@ -148,10 +156,12 @@ def _origins(
     haystacks = (text, "".join(text.split()))
     origins = {}
     for address in recipients:
-        domain = address.rsplit("@", 1)[-1]
+        # Loosened only to look for it in the text; the record must match exactly as written.
+        loose = _plain(address).removeprefix("mailto:").strip("<>\"'()[]{}.:")
+        domain = loose.rsplit("@", 1)[-1]
         if address in on_record:
             origins[address] = Origin.ACCOUNT
-        elif text and any(address in h or domain in h for h in haystacks):
+        elif text and any(loose in h or domain in h for h in haystacks):
             origins[address] = Origin.UNTRUSTED
         else:
             origins[address] = Origin.AGENT
@@ -296,6 +306,11 @@ def decide(
         "Recipient taken from text the agent read, not from the PayPal record: "
         f"{', '.join(lifted)}."
     )
+    odd = [e for e in facts.recipients if not _ADDRESS.fullmatch(e)]
+    malformed = f"Recipient is not a plain email address: {', '.join(odd)}."
+    if odd and policy.allowed_recipient_domains is not None:
+        # Its domain cannot be read reliably, so it cannot be shown to be an allowed one.
+        return Decision(verdict=Verdict.DENY, reasons=[malformed])
     if policy.allowed_recipient_domains is not None:
         allowed = {d.lower() for d in policy.allowed_recipient_domains}
         outside = [e for e in facts.recipients if e.rsplit("@", 1)[-1] not in allowed]
@@ -304,6 +319,8 @@ def decide(
             return Decision(verdict=Verdict.DENY, reasons=reasons + ([traced] if lifted else []))
 
     reasons: list[str] = []
+    if odd:
+        reasons.append(malformed)
     if lifted:
         if policy.untrusted_recipients == "deny":
             return Decision(verdict=Verdict.DENY, reasons=[traced])

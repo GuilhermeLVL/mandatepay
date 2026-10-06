@@ -68,7 +68,7 @@ For calls to survive a restart, pass `scope=<stable run id>` and
 
 ## How it was checked
 
-- `backend/tests/test_guard.py`: 58 test cases. One fails when the toolkit adds a tool this
+- `backend/tests/test_guard.py`: 62 test cases. One fails when the toolkit adds a tool this
   package has not classified.
 - Two rounds of adversarial review by a reviewer with no context beyond the code and a written
   contract. Round one reported 14 problems, round two 12 more; each one fixed has a test that
@@ -99,6 +99,9 @@ credentials are set; disputes and invoices are simulated and labelled as such.
 - Invoice totals ignore discounts (overstates only).
 - The remote MCP server and payouts (not a toolkit tool) are not covered.
 - A third review round has not been run; the origin tracing below was added after round two.
+- A recipient is judged exactly as written. One that is not a plain ASCII address (wrapped in
+  brackets, internationalised, carrying invisible characters) is denied when a domain list is
+  set and waits for a person otherwise, so a legitimate internationalised address needs a person.
 - Origin tracing covers recipients only. Finding an address in the text is a literal match
   (address or domain, ignoring case, spacing, invisible characters and look-alike forms), so an
   address a model rebuilds from a description is labelled `agent`: it still waits for a person,

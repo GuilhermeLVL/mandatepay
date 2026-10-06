@@ -603,8 +603,37 @@ def test_wrapping_around_an_address_does_not_hide_it(written):
     guard = Guard(FakeAPI(), GuardPolicy(allow=BILLING, untrusted_recipients="deny"))
     params = {"invoice_id": INVOICE_ID, "additional_recipients": [written]}
     call = guard.check("send_invoice", params, untrusted=[MESSAGE])
-    assert call.facts.origins == {"ana@client.com": "account", STRANGER: "untrusted_text"}
+    # Judged as written, and still traced to the message.
+    assert call.facts.origins == {"ana@client.com": "account", written: "untrusted_text"}
     assert call.decision.verdict.value == "DENY"
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "pay@ｃｌｉｅｎｔ.com",  # full-width letters that fold to an allowed domain
+        "pay@cli\u200bent.com",  # zero-width space inside an allowed domain
+        "evil@x.io<ana@client.com",  # two readings: which address is it?
+        "<ana@client.com>",
+    ],
+)
+def test_recipient_that_is_not_a_plain_address_is_never_read_as_an_allowed_one(written):
+    api = FakeAPI()
+    params = {"invoice_id": INVOICE_ID, "additional_recipients": [written]}
+    listed = Guard(api, GuardPolicy(allow=BILLING, allowed_recipient_domains={"client.com"}))
+    assert listed.check("send_invoice", params).decision.verdict.value == "DENY"
+    # With no domain list it is not waved through either.
+    call = Guard(api, GuardPolicy(allow=BILLING)).check("send_invoice", params)
+    assert call.decision.verdict.value == "REVIEW"
+    assert any("not a plain email address" in r for r in call.decision.reasons)
+
+
+def test_look_alike_of_an_address_on_record_does_not_count_as_on_record():
+    guard = Guard(FakeAPI(), GuardPolicy(allow=BILLING))
+    params = {"invoice_id": INVOICE_ID, "additional_recipients": ["ana@client.com\u200b.evil.io"]}
+    call = guard.check("send_invoice", params, untrusted=["hello"])
+    assert call.facts.origins["ana@client.com\u200b.evil.io"] != "account"
+    assert call.decision.verdict.value == "REVIEW"
 
 
 def test_approved_call_keeps_what_the_agent_read_and_runs_once():
