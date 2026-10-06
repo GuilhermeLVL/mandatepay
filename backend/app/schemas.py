@@ -198,6 +198,8 @@ class CustomSupportCase(BaseModel):
     dispute_amount: Decimal = Field(gt=0, le=1_000_000)
     # What PayPal's record says about delivery.
     delivered: bool = False
+    # Who opened the dispute. Left out, the demo's usual customer.
+    customer_email: str | None = None
     accept_dispute: bool = True
     send_invoice_to: str | None = None
     # Filled in by the server: the simulated dispute created for this case.

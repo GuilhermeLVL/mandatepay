@@ -91,8 +91,12 @@ def _past_calls(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any]]
                 "outcome": {"ALLOW": "allowed", "DENY": "blocked"}.get(verdict, "unanswered"),
             }
         elif event.type == "tool_call_reviewed" and body["id"] in calls:
-            if body.get("approver") != "timeout":
+            who = str(body.get("approver") or "")
+            if who.startswith("rule:"):
+                calls[body["id"]]["outcome"] = "allowed"
+            elif who != "timeout":
                 calls[body["id"]]["outcome"] = "approved" if body.get("approved") else "rejected"
+                calls[body["id"]]["note"] = body.get("note") or ""
     return [c for c in calls.values() if c["outcome"] != "unanswered"]
 
 

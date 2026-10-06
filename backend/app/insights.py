@@ -37,7 +37,8 @@ def reviewed(events: list[AuditEvent]) -> list[dict[str, Any]]:
             shown[event.payload["id"]] = event.payload
         elif event.type == "tool_call_reviewed" and event.payload.get("id") in shown:
             call = shown[event.payload["id"]]
-            if event.payload.get("approver") == "timeout":
+            who = str(event.payload.get("approver") or "")
+            if who == "timeout" or who.startswith("rule:"):
                 continue  # nobody looked at it
             answers.append(
                 {

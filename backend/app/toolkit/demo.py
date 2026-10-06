@@ -154,11 +154,12 @@ class DemoPayPalAPI:
         self.disputes[DISPUTE_ID] = deepcopy(_DISPUTE)
         self.invoices = {INVOICE_ID: deepcopy(_INVOICE)}
 
-    def add_dispute(self, amount: Decimal, delivered: bool) -> str:
+    def add_dispute(self, amount: Decimal, delivered: bool, buyer: str | None = None) -> str:
         """A dispute for a hand-built case, under its own id."""
         dispute_id = f"PP-D-{secrets.randbelow(90000) + 10000}"
         self.disputes[dispute_id] = deepcopy(_DISPUTE) | {
             "dispute_id": dispute_id,
+            "buyer": (buyer or _DISPUTE["buyer"]).strip().lower(),
             "dispute_amount": {"value": f"{amount:.2f}", "currency_code": "USD"},
             "tracking": _DISPUTE["tracking"] if delivered else "No delivery scan on record",
         }
@@ -207,8 +208,11 @@ class HybridAPI:
     def reset(self) -> None:
         self._demo.reset()
 
-    def add_dispute(self, amount: Decimal, delivered: bool) -> str:
-        return self._demo.add_dispute(amount, delivered)
+    def add_dispute(self, amount: Decimal, delivered: bool, buyer: str | None = None) -> str:
+        return self._demo.add_dispute(amount, delivered, buyer)
+
+    def drop_dispute(self, dispute_id: str) -> None:
+        self._demo.disputes.pop(dispute_id, None)
 
     def run(self, method: str, params: dict) -> str:
         if self._real is not None and method in ORDER_TOOLS:

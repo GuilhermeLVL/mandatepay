@@ -10,6 +10,7 @@ from typing import Any
 
 from langgraph.types import Command
 
+from app import routing
 from app.graph.build import Deps, build_graph, judge_alone
 from app.payments.gateway import SETTLED, PaymentError
 from app.schemas import (
@@ -36,6 +37,10 @@ class RunConflict(Exception):
     pass
 
 
+class NotYourDecision(Exception):
+    """The person answering is not who this step of the route is waiting for."""
+
+
 class Runtime:
     settle_interval = 3.0
     settle_attempts = 20
@@ -52,6 +57,8 @@ class Runtime:
         self.store = deps.store
         self.graph = build_graph(deps, checkpointer)
         self.toolkit = toolkit
+        if toolkit:
+            toolkit.get_routing = self.get_routing
         self.toolkit_graph = build_toolkit_graph(toolkit, checkpointer) if toolkit else None
         self._tasks: set[asyncio.Task] = set()
 
@@ -73,7 +80,25 @@ class Runtime:
         self.store.emit("mandate_revoked", {"mandate_id": mandate_id})
         return mandate
 
+    # -- customers, groups and conditional rules --------------------------------
+    def get_routing(self) -> routing.Routing:
+        saved = self.store.get_config("routing")
+        return routing.Routing.model_validate_json(saved) if saved else routing.Routing()
+
+    def save_routing(self, doc: routing.Routing, by: str) -> routing.Routing:
+        self.store.set_config("routing", doc.model_dump_json())
+        summary = {
+            "by": by,
+            "groups": {g.name: g.members for g in doc.groups},
+            "customers": len(doc.customers),
+            "rules": [{"name": r.name, "then": r.then, "enabled": r.enabled} for r in doc.rules],
+        }
+        self.store.emit("routing_changed", summary)
+        return doc
+
     def seed_demo(self) -> None:
+        if self.store.get_config("routing") is None:
+            self.store.set_config("routing", routing.demo().model_dump_json())
         if self.store.list_mandates():
             return
         self.create_mandate(
@@ -171,7 +196,7 @@ class Runtime:
         if data.custom:
             # A dispute of its own, so nothing started later changes it under a pending approval.
             record["custom"]["dispute_id"] = self.toolkit.api.add_dispute(
-                data.custom.dispute_amount, data.custom.delivered
+                data.custom.dispute_amount, data.custom.delivered, data.custom.customer_email
             )
         run = self.store.create_run(run_id, RunStatus.RUNNING, record)
         self.store.emit("run_started", record, run_id)
@@ -179,7 +204,19 @@ class Runtime:
         self._spawn(self.drive(run_id, {"run_id": run_id, **state}))
         return run
 
-    def resolve(self, run_id: str, answer: ApprovalRequest) -> None:
+    def resolve(self, run_id: str, answer: ApprovalRequest, *, system: bool = False) -> None:
+        run = self.store.get_run(run_id) or {}
+        route = ((run.get("current") or {}).get("routing") or {}).get("route") or []
+        needed = routing.slots(route)
+        if needed and not system:
+            # A routed request is answered step by step, each by a different member of the
+            # group that step belongs to.
+            given = [a["approver"] for a in run.get("approvals") or [] if a["approved"]]
+            group = needed[min(len(given), len(needed) - 1)]
+            if answer.approver in given:
+                raise NotYourDecision(f"{answer.approver} already approved this request")
+            if answer.approver not in self.get_routing().members(group):
+                raise NotYourDecision(f"This step is for the {group} group")
         if not self.store.claim_run(run_id, RunStatus.AWAITING_APPROVAL, _RESUMING):
             raise RunConflict(f"Run '{run_id}' is not awaiting approval")
         self._spawn(self.drive(run_id, Command(resume=answer.model_dump())))
@@ -199,7 +236,7 @@ class Runtime:
                 approved=False, approver="timeout", note=f"No answer in {hours:g} hours."
             )
             try:
-                self.resolve(run["id"], answer)
+                self.resolve(run["id"], answer, system=True)
             except RunConflict:
                 continue  # someone answered in the meantime
             self.store.emit("approval_expired", {"waited_since": since.isoformat()}, run["id"])

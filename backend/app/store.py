@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS payments (
     intent_id TEXT PRIMARY KEY, mandate_id TEXT NOT NULL, amount TEXT NOT NULL,
     ts TEXT NOT NULL, data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events (
     seq INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, type TEXT NOT NULL, ts TEXT NOT NULL,
     payload TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL
@@ -43,8 +44,18 @@ class Store:
     def reset(self) -> None:
         """Forget everything: mandates, runs, payments and the log."""
         with self._lock, self._db:
-            for table in ("mandates", "runs", "payments", "events"):
+            for table in ("mandates", "runs", "payments", "events", "config"):
                 self._db.execute(f"DELETE FROM {table}")  # noqa: S608 - fixed table names
+
+    # -- configuration ----------------------------------------------------------
+    def get_config(self, key: str) -> str | None:
+        with self._lock:
+            row = self._db.execute("SELECT data FROM config WHERE key = ?", (key,)).fetchone()
+        return row["data"] if row else None
+
+    def set_config(self, key: str, data: str) -> None:
+        with self._lock, self._db:
+            self._db.execute("INSERT OR REPLACE INTO config (key, data) VALUES (?, ?)", (key, data))
 
     # -- mandates ---------------------------------------------------------------
     def save_mandate(self, mandate: Mandate) -> None:

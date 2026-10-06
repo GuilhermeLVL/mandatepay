@@ -12,10 +12,10 @@ from paypal_agent_toolkit.shared.configuration import Context
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from app import dossier, evidence, insights, setup
+from app import dossier, evidence, insights, routing, setup
 from app.catalog import MERCHANTS, OFFERS, SCENARIOS
 from app.config import Settings
-from app.graph.build import Deps
+from app.graph.build import Deps, assess
 from app.payments.gateway import PaymentGateway
 from app.payments.mock import MockGateway
 from app.payments.paypal import PayPalGateway
@@ -26,6 +26,7 @@ from app.planner import (
     OpenAICompatPlanner,
     Planner,
     ScriptedPlanner,
+    custom_intent,
 )
 from app.policy.signing import Signer
 from app.schemas import (
@@ -38,14 +39,14 @@ from app.schemas import (
     RunStatus,
     ToolkitRunCreate,
 )
-from app.service import RunConflict, Runtime
+from app.service import NotYourDecision, RunConflict, Runtime
 from app.store import Store
 from app.toolkit import selftest
-from app.toolkit.demo import POLICY, DemoPayPalAPI, HybridAPI
+from app.toolkit.demo import POLICY, DemoPayPalAPI, HybridAPI, custom_calls
 from app.toolkit.demo import SCENARIOS as TOOLKIT_SCENARIOS
 from app.toolkit.graph import ToolkitDeps
 from app.toolkit.planner import ToolkitPlanner
-from mandatepay_guard import RISK, GuardPolicy
+from mandatepay_guard import RISK, Guard, GuardPolicy
 from mandatepay_guard.state import SqliteState
 
 
@@ -322,6 +323,56 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         model = next((t[2] for n in names if (t := setup.endpoint(settings, n))), None)
         return await selftest.run(policy, toolkit.planner, model or "configured model")
 
+    @app.get("/routing")
+    def get_routing(request: Request) -> routing.Routing:
+        return rt(request).get_routing()
+
+    @app.put("/routing")
+    def put_routing(doc: routing.Routing, request: Request) -> routing.Routing:
+        """Replace customers, groups and conditional rules. Applies to checks from now on."""
+        name = require_approver(request)
+        return rt(request).save_routing(doc, name or "console")
+
+    @app.post("/toolkit/preview")
+    def preview_toolkit(data: ToolkitRunCreate, request: Request) -> dict:
+        """What the rules would do with a hand-built case. Nothing runs and nothing is kept."""
+        runtime = rt(request)
+        if data.custom is None:
+            raise HTTPException(422, "Only hand-built cases can be previewed")
+        api = runtime.toolkit.api
+        case = data.custom.model_dump(mode="json")
+        case["dispute_id"] = api.add_dispute(
+            data.custom.dispute_amount, data.custom.delivered, data.custom.customer_email
+        )
+        try:
+            guard = Guard(api, runtime.toolkit.policy)
+            run = {"task": data.task, "scenario": None}
+            steps = []
+            for planned in custom_calls(case):
+                call = guard.check(planned["tool"], planned["params"], untrusted=[data.task])
+                dump = call.model_dump(mode="json")
+                outcome = routing.assess(dump, run, runtime.store.events(), runtime.get_routing())
+                steps.append({"tool": call.tool} | outcome)
+        finally:
+            api.drop_dispute(case["dispute_id"])
+        # The step that decides the case: the first that stops it, else the last one.
+        acting = [s for s in steps if s["verdict"] != "ALLOW"] or steps[-1:]
+        return acting[0] | {"steps": steps}
+
+    @app.post("/agent/preview")
+    def preview_purchase(data: RunCreate, request: Request) -> dict:
+        """What the mandate would do with a hand-built purchase. Nothing is paid or kept."""
+        runtime = rt(request)
+        mandate = runtime.store.get_mandate(data.mandate_id)
+        if mandate is None:
+            raise HTTPException(404, "Mandate not found")
+        if data.custom is None or data.custom.offer_id not in OFFERS:
+            raise HTTPException(422, "Only hand-built purchases of a listed offer can be previewed")
+        intent = custom_intent(mandate, data.custom.model_dump())
+        decision = assess(runtime.deps, intent)
+        failed = [r.message for r in decision.rules if r.outcome != "ALLOW"]
+        return {"verdict": decision.verdict, "reasons": failed, "route": [], "rule": None}
+
     @app.post("/toolkit/runs", status_code=202)
     async def start_toolkit_run(data: ToolkitRunCreate, request: Request) -> dict:
         if data.scenario is not None and data.scenario not in TOOLKIT_SCENARIOS:
@@ -380,6 +431,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(404, "Run not found")
         try:
             runtime.resolve(run_id, answer)
+        except NotYourDecision as exc:
+            raise HTTPException(403, str(exc)) from exc
         except RunConflict as exc:
             raise HTTPException(409, str(exc)) from exc
         return {"run_id": run_id, "approved": answer.approved}
