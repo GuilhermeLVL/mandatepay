@@ -1,7 +1,7 @@
 import { Check, CircleDot, Hand, Play, ShieldX, X } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { api } from './api'
-import { clock, describeEvent, money, spendDiff, STATUS, type Tone } from './lib'
+import { clock, describeEvent, isFresh, money, spendDiff, STATUS, type Tone } from './lib'
 import type { AuditEvent, Catalog, Mandate, Run } from './types'
 import { Button, Pill, Sheet, short } from './ui'
 
@@ -62,7 +62,7 @@ export function RunsView({ runs, events, mandates, catalog, onError }: Props) {
                   <li key={s.id}>
                     <button
                       onClick={() => start(s.task, s.id)}
-                      className="group flex w-full items-start gap-3 rounded-md border border-line bg-white p-3 text-left hover:border-mint"
+                      className="pressable flex w-full items-start gap-3 rounded-md border border-line bg-white p-3 text-left hover:border-mint"
                     >
                       <Play className="mt-0.5 size-4 shrink-0 text-mint" aria-hidden />
                       <span>
@@ -181,7 +181,7 @@ function RunDetail({
       )}
 
       {run.receipt && (
-        <Sheet className="p-5">
+        <Sheet className={`p-5 ${isFresh(run.receipt.issued_at) ? 'enter-slip' : ''}`}>
           <h3 className="font-semibold">Receipt</h3>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
             <dt className="text-muted">Amount</dt>
@@ -208,7 +208,10 @@ function RunDetail({
             {events.map((e) => {
               const d = describeEvent(e)
               return (
-                <li key={e.seq} className="grid grid-cols-[1.25rem_1fr] gap-3">
+                <li
+                  key={e.seq}
+                  className={`grid grid-cols-[1.25rem_1fr] gap-3 ${isFresh(e.ts) ? 'enter' : ''}`}
+                >
                   <Dot tone={d.tone} />
                   <div>
                     <p className="text-sm font-medium">{d.title}</p>
@@ -267,6 +270,8 @@ function ApprovalSlip({
   const [busy, setBusy] = useState(false)
   const intent = run.intent!
   const rows = spendDiff(intent, run.decision!, mandate)
+  // Animate only when the request arrives while you watch, not when browsing back to it.
+  const [fresh] = useState(() => isFresh(run.decision!.decided_at, 5000))
 
   async function decide(approved: boolean) {
     setBusy(true)
@@ -281,11 +286,14 @@ function ApprovalSlip({
   return (
     <section
       aria-label="Payment waiting for approval"
-      className="hold-pulse overflow-hidden rounded-lg border-2 border-hold bg-sheet"
+      className={`overflow-hidden rounded-lg border-2 border-hold bg-sheet ${fresh ? 'enter-slip' : ''}`}
     >
       <div className="flex flex-wrap items-end justify-between gap-4 bg-hold-soft px-5 py-4">
         <div>
-          <p className="text-sm font-semibold text-hold">The agent is frozen on this payment</p>
+          <p className="flex items-center gap-2 text-sm font-semibold text-hold">
+            <span className="hold-dot" aria-hidden />
+            The agent is frozen on this payment
+          </p>
           <p className="mt-1 text-4xl font-extrabold tracking-tight">
             {money(intent.amount, intent.currency)}
           </p>
@@ -314,8 +322,12 @@ function ApprovalSlip({
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.label} className={`border-t border-line ${r.ok ? '' : 'bg-stop-soft/60'}`}>
+            {rows.map((r, i) => (
+              <tr
+                key={r.label}
+                style={{ '--i': i + 2 } as CSSProperties}
+                className={`border-t border-line ${r.ok ? '' : 'bg-stop-soft/60'} ${fresh ? 'enter' : ''}`}
+              >
                 <td className="py-1.5 pr-3">{r.label}</td>
                 <td className={`py-1.5 pr-3 ${r.ok ? '' : 'font-semibold text-stop'}`}>
                   {r.requested}

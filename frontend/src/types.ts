@@ -40,6 +40,7 @@ export interface Decision {
   quoted_amount: string | null
   spent_today: string
   spent_total: string
+  decided_at: string
 }
 
 export interface Receipt {

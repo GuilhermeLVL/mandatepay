@@ -8,6 +8,11 @@ export function clock(iso: string): string {
   return new Date(iso).toLocaleTimeString('en-US', { hour12: false })
 }
 
+/** True for things that just happened, so only live arrivals animate, not history. */
+export function isFresh(iso: string | undefined, windowMs = 2500, now = Date.now()): boolean {
+  return iso !== undefined && now - Date.parse(iso) < windowMs
+}
+
 export type Tone = 'neutral' | 'ok' | 'hold' | 'stop'
 
 export const STATUS: Record<RunStatus, { label: string; tone: Tone }> = {

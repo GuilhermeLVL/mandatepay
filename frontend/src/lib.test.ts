@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeEvent, money, spendDiff } from './lib'
+import { describeEvent, isFresh, money, spendDiff } from './lib'
 import type { Decision, Mandate, SpendIntent } from './types'
 
 const mandate = {
@@ -19,6 +19,7 @@ const decision = (failed: string[], quoted: string | null = '240.00'): Decision 
   quoted_amount: quoted,
   spent_today: '100',
   spent_total: '500',
+  decided_at: '2026-10-06T12:00:00Z',
 })
 
 describe('money', () => {
@@ -40,6 +41,15 @@ describe('spendDiff', () => {
   it('omits the listed price row when there is no trusted quote', () => {
     const labels = spendDiff(intent, decision([], null), mandate).map((r) => r.label)
     expect(labels).not.toContain('Listed price')
+  })
+})
+
+describe('isFresh', () => {
+  const now = Date.parse('2026-10-06T12:00:10Z')
+  it('is true only inside the window', () => {
+    expect(isFresh('2026-10-06T12:00:09Z', 2500, now)).toBe(true)
+    expect(isFresh('2026-10-06T12:00:01Z', 2500, now)).toBe(false)
+    expect(isFresh(undefined, 2500, now)).toBe(false)
   })
 })
 

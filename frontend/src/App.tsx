@@ -93,7 +93,7 @@ export default function App() {
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {error && (
-          <p role="alert" className="mb-4 rounded-md bg-stop-soft px-4 py-2.5 text-sm text-stop">
+          <p role="alert" className="enter mb-4 rounded-md bg-stop-soft px-4 py-2.5 text-sm text-stop">
             {error}
           </p>
         )}
