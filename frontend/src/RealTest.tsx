@@ -109,7 +109,7 @@ export function RealTest({ setup, mandate, catalog, onStart, onGo }: Props) {
         <Drawer label={AGENTS[building].label} onClose={() => setBuilding(null)}>
           <div className="mx-auto max-w-xl text-left">
             <p className="eyebrow">{AGENTS[building].label}</p>
-            <h2 className="display mt-2 text-display">
+            <h2 className="title mt-2 text-title">
               Make <em>your own case.</em>
             </h2>
             <p className="mt-2 text-sm text-muted">
@@ -198,7 +198,7 @@ function Ask({
   const [task, setTask] = useState('')
   const agent = AGENTS[kind]
   return (
-    <section className="flex flex-col rounded-2xl border border-line bg-sheet p-5 sm:p-6">
+    <section className="flex flex-col rounded-2xl bg-sheet shadow-card p-5 sm:p-6">
       <p className="eyebrow">{agent.label}</p>
       <p className="mt-1 text-sm text-muted">{agent.who}</p>
       <form

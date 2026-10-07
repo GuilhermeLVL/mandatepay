@@ -114,7 +114,7 @@ export function MandatesView({ mandates, catalog, onChange, onError }: Props) {
       ))}
 
       {past.length > 0 && (
-        <details className="rounded-2xl border border-line bg-sheet px-5 py-3 text-sm">
+        <details className="rounded-2xl bg-sheet shadow-card px-5 py-3 text-sm">
           <summary className="cursor-pointer font-semibold text-brand-deep">
             Earlier budgets, no longer in force
           </summary>
@@ -202,7 +202,7 @@ function SignForm({
   return (
     <div className="mx-auto max-w-xl">
       <p className="eyebrow">Buying agent</p>
-      <h2 className="display mt-2 text-display">
+      <h2 className="title mt-2 text-title">
         Sign a <em>new budget.</em>
       </h2>
       {replaces && (

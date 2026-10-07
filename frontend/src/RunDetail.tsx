@@ -71,7 +71,7 @@ export function RunDetail({ run, events, mandate, merchants, onDecide, onError }
 
       {run.receipt && <ReceiptCard run={run} />}
 
-      <details className="rounded-2xl border border-line bg-sheet">
+      <details className="rounded-2xl bg-sheet shadow-card">
         <summary className="cursor-pointer px-5 py-4 font-semibold text-brand-deep">
           Step by step: what happened and every rule checked
         </summary>
@@ -286,7 +286,7 @@ function ApprovalSlip({ run, rows }: { run: Run; rows: DiffRow[] }) {
   return (
     <section
       aria-label="Payment waiting for approval"
-      className={`overflow-hidden rounded-2xl border border-line bg-sheet ${fresh ? 'enter-slip' : ''}`}
+      className={`overflow-hidden rounded-2xl bg-sheet shadow-card ${fresh ? 'enter-slip' : ''}`}
     >
       <div className="space-y-4 px-5 py-4 text-sm">
         {run.routing?.rule && (
@@ -319,14 +319,14 @@ function BlockedCard({ run, rows }: { run: Run; rows: DiffRow[] }) {
   return (
     <section
       aria-label={rejected ? 'Rejected payment' : 'Blocked payment'}
-      className={`overflow-hidden rounded-2xl border border-line bg-sheet ${fresh ? 'enter-slip' : ''}`}
+      className={`overflow-hidden rounded-2xl bg-sheet shadow-card ${fresh ? 'enter-slip' : ''}`}
     >
       <div className="px-5 py-5">
         <p className="flex items-center gap-2 text-sm font-semibold text-stop">
           <X className="size-4" aria-hidden />
           {rejected ? 'You rejected this payment' : 'Blocked before any money moved'}
         </p>
-        <p className="figure mt-3 text-figure text-muted line-through decoration-2">
+        <p className="figure mt-3 text-title text-muted line-through decoration-2">
           {money(intent.amount, intent.currency)}
         </p>
         <p className="mt-2 text-muted">
@@ -350,7 +350,7 @@ function ReceiptCard({ run }: { run: Run }) {
   return (
     <section
       aria-label="Receipt"
-      className={`overflow-hidden rounded-2xl border border-line bg-sheet ${isFresh(receipt.issued_at) ? 'enter-slip' : ''}`}
+      className={`overflow-hidden rounded-2xl bg-sheet shadow-card ${isFresh(receipt.issued_at) ? 'enter-slip' : ''}`}
     >
       <div className="px-5 py-5">
         <p className="flex items-center gap-2 text-sm font-semibold text-mint">
@@ -359,7 +359,7 @@ function ReceiptCard({ run }: { run: Run }) {
             ? 'Paid automatically, inside your budget'
             : `Paid after approval by ${receipt.authorized_by.replace('human:', '')}`}
         </p>
-        <p className="figure mt-3 text-figure">{money(receipt.amount, receipt.currency)}</p>
+        <p className="figure mt-3 text-title">{money(receipt.amount, receipt.currency)}</p>
         <p className="mt-2 text-muted">to {receipt.payee}</p>
         {receipt.delivered_to && (
           <p className="mt-1 text-xs text-muted">

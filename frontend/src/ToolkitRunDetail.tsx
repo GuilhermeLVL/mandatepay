@@ -129,7 +129,7 @@ export function ToolkitRunDetail({ run, events, risk, onDecide, onError }: Props
         )}
       </Sheet>
 
-      <details className="rounded-2xl border border-line bg-sheet">
+      <details className="rounded-2xl bg-sheet shadow-card">
         <summary className="cursor-pointer px-5 py-4 font-semibold text-brand-deep">
           Step by step log
         </summary>
@@ -180,7 +180,7 @@ function ActionApproval({ run, call, why }: { run: Run; call: ToolCall; why?: st
   return (
     <section
       aria-label="PayPal action waiting for approval"
-      className={`overflow-hidden rounded-2xl border border-line bg-sheet ${fresh ? 'enter-slip' : ''}`}
+      className={`overflow-hidden rounded-2xl bg-sheet shadow-card ${fresh ? 'enter-slip' : ''}`}
     >
       <div className="space-y-4 px-5 py-4 text-sm">
         {routing && (
