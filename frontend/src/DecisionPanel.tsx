@@ -1,5 +1,5 @@
-import { FileSearch, TriangleAlert } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ChevronDown, FileSearch, TriangleAlert } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Decide } from './Decide'
 import { SIGNALS } from './Dossier'
@@ -20,46 +20,61 @@ interface Props {
   toolkit: ToolkitInfo | null
   // Smaller type, for the panel beside the inbox list.
   compact?: boolean
+  // Open the dossier in place, under the decision, instead of in a sheet over the screen.
+  inline?: boolean
   onError: (message: string) => void
 }
 
-/** Everything behind a task (facts, dossier, log, proof), one step away in a sheet. */
-export function TaskSheet({
-  run,
-  events,
-  mandates,
-  catalog,
-  toolkit,
-  onClose,
-  onError,
-}: Omit<Props, 'compact'> & { onClose: () => void }) {
+type Behind = Omit<Props, 'compact' | 'inline'>
+
+/** Everything behind a task: the message, the facts, the dossier, the log and the proof. */
+function TaskDetail({ run, events, mandates, catalog, toolkit, onError }: Behind) {
+  return run.kind === 'toolkit' ? (
+    <ToolkitRunDetail
+      run={run}
+      events={events}
+      risk={toolkit?.risk ?? {}}
+      decide={false}
+      onError={onError}
+    />
+  ) : (
+    <RunDetail
+      run={run}
+      events={events}
+      mandate={mandates.find((m) => m.id === run.mandate_id)}
+      merchants={catalog?.merchants ?? []}
+      decide={false}
+      onError={onError}
+    />
+  )
+}
+
+/** The same, one step away in a sheet, for a task that has the whole screen. */
+export function TaskSheet({ onClose, ...task }: Behind & { onClose: () => void }) {
   return (
     <Drawer label="Everything about this task" onClose={onClose}>
-      {run.kind === 'toolkit' ? (
-        <ToolkitRunDetail
-          run={run}
-          events={events}
-          risk={toolkit?.risk ?? {}}
-          decide={false}
-          onError={onError}
-        />
-      ) : (
-        <RunDetail
-          run={run}
-          events={events}
-          mandate={mandates.find((m) => m.id === run.mandate_id)}
-          merchants={catalog?.merchants ?? []}
-          decide={false}
-          onError={onError}
-        />
-      )}
+      <TaskDetail {...task} />
     </Drawer>
   )
 }
 
 /** A request that is waiting: how much, what, why it stopped, and the answer. */
-export function DecisionPanel({ run, events, mandates, catalog, toolkit, compact, onError }: Props) {
+export function DecisionPanel({
+  run,
+  events,
+  mandates,
+  catalog,
+  toolkit,
+  compact,
+  inline,
+  onError,
+}: Props) {
   const [open, setOpen] = useState(false)
+  const below = useRef<HTMLDivElement>(null)
+  // Opening the dossier in place brings it into view; the decision stays just above it.
+  useEffect(() => {
+    if (inline && open) below.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [inline, open])
   const support = run.kind === 'toolkit'
   const route = (support ? run.current?.routing?.route : run.routing?.route) ?? []
   const approved = (run.approvals ?? []).filter((a) => a.approved).map((a) => a.approver)
@@ -119,7 +134,7 @@ export function DecisionPanel({ run, events, mandates, catalog, toolkit, compact
         )}
       </p>
 
-      <ul className={`w-full space-y-2 text-left ${compact ? 'mt-6' : 'mt-8'}`}>
+      <ul className={`w-full max-w-xl space-y-2 text-left ${compact ? 'mt-6' : 'mt-8'}`}>
         {why.slice(0, SHOWN).map((reason) => (
           <li key={reason} className="enter flex gap-3 rounded-2xl bg-hold-soft px-4 py-3">
             <TriangleAlert className="mt-0.5 size-5 shrink-0 text-hold" aria-hidden />
@@ -153,17 +168,25 @@ export function DecisionPanel({ run, events, mandates, catalog, toolkit, compact
       </div>
       <p className="mt-6 flex items-center gap-1.5">
         <button
-          onClick={() => setOpen(true)}
+          onClick={() => setOpen(inline ? !open : true)}
+          aria-expanded={inline ? open : undefined}
           className="flex items-center gap-2 font-semibold text-brand-deep hover:text-brand"
         >
-          <FileSearch className="size-4" aria-hidden /> See the full dossier
+          <FileSearch className="size-4" aria-hidden />
+          {inline && open ? 'Hide the dossier' : 'See the full dossier'}
+          {inline && (
+            <ChevronDown
+              className={`size-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+              aria-hidden
+            />
+          )}
         </button>
         <Hint>
           What is on record about this customer and this action: past requests, what PayPal says,
           and signs that the message was written to steer the agent.
         </Hint>
       </p>
-      {open && (
+      {open && !inline && (
         <TaskSheet
           run={run}
           events={events}
@@ -173,6 +196,18 @@ export function DecisionPanel({ run, events, mandates, catalog, toolkit, compact
           onClose={() => setOpen(false)}
           onError={onError}
         />
+      )}
+      {open && inline && (
+        <div ref={below} className="view mt-8 w-full scroll-mt-4 border-t border-line pt-6 text-left">
+          <TaskDetail
+            run={run}
+            events={events}
+            mandates={mandates}
+            catalog={catalog}
+            toolkit={toolkit}
+            onError={onError}
+          />
+        </div>
       )}
     </div>
   )

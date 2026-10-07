@@ -212,8 +212,9 @@ function ActionApproval({
   return (
     <section
       aria-label="PayPal action waiting for approval"
-      className={`overflow-hidden rounded-2xl border border-gold-deep bg-sheet shadow-[0_16px_40px_-20px_rgb(0_48_135/0.35)] ${fresh ? 'enter-slip' : ''}`}
+      className={`overflow-hidden rounded-2xl border bg-sheet ${decide ? 'border-gold-deep shadow-[0_16px_40px_-20px_rgb(0_48_135/0.35)]' : 'border-line'} ${fresh ? 'enter-slip' : ''}`}
     >
+      {decide && (
       <div className="flex flex-wrap items-end justify-between gap-4 bg-hold-soft px-5 py-4">
         <div>
           <p className="flex items-center gap-2 text-sm font-semibold text-hold">
@@ -234,6 +235,7 @@ function ActionApproval({
           <Decide key={approved.length} runId={run.id} approvers={approvers} onError={onError} />
         )}
       </div>
+      )}
 
       <div className="space-y-4 px-5 py-4 text-sm">
         {routing && (

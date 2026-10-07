@@ -356,7 +356,7 @@ export function InboxView({
           <section ref={panel} className="scroll-thin min-h-0 lg:overflow-y-auto lg:pr-1">
             {selected && waitingNow(selected) ? (
               <Sheet key={selected.id} className="view px-5 py-10 sm:px-10">
-                <div className="mx-auto max-w-xl">
+                <div className="mx-auto max-w-3xl">
                 <DecisionPanel
                   run={selected}
                   events={events.filter((e) => e.run_id === selected.id)}
@@ -364,6 +364,7 @@ export function InboxView({
                   catalog={catalog}
                   toolkit={toolkit}
                   compact
+                  inline
                   onError={onError}
                 />
                 </div>

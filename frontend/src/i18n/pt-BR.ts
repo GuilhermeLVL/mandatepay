@@ -1459,6 +1459,8 @@ export const exact: Record<string, string> = {
     "Recolher o menu",
   "Expand the menu":
     "Expandir o menu",
+  "Hide the dossier":
+    "Fechar o dossiê",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
