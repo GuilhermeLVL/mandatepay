@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 //   #console/rules/<view>   a view of the rules, or the rules of one agent (support, buyer)
 //   #console/test/<agent>   the examples of one agent
 //   #console/agents        the agents this server stands in front of
+//   #console/lab/<id>      the harness as a graph, following one request
 //   #console/learn/<id>    one topic of the guide
 export const VIEWS = [
   'home',
@@ -20,6 +21,7 @@ export const VIEWS = [
   'audit',
   'rules',
   'agents',
+  'lab',
   'setup',
   'learn',
 ] as const

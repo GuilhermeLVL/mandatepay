@@ -10,6 +10,7 @@ const SECTIONS: [View, string][] = [
   ['rules', 'Rules'],
   ['agents', 'Agents'],
   ['test', 'Test'],
+  ['lab', 'Lab'],
 ]
 
 // The section a screen belongs to: a task being followed is part of testing, the log of history.

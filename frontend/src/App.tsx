@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { setAgents } from './agents'
+import { LabView } from './LabView'
 import { api, authHeaders, type Me } from './api'
 import { follow } from './stream'
 import { AgentsView } from './AgentsView'
@@ -233,6 +234,7 @@ export default function App() {
                   onBack={() => navigate('activity')}
                   onDecide={(id) => navigate('home', id)}
                   onOpenAudit={() => navigate('audit')}
+                  onFollow={(id) => navigate('lab', id)}
                   onError={setError}
                 />
               </div>
@@ -281,6 +283,7 @@ export default function App() {
                     onError={setError}
                   />
                 )}
+                {view === 'lab' && <LabView runs={runs} events={events} follows={route.id} onGo={navigate} />}
                 {view === 'agents' && (
                   <AgentsView
                     agent={route.id}

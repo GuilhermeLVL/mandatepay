@@ -1,4 +1,14 @@
-import { ArrowLeft, Ban, Check, Download, Hand, Loader, ScrollText, type LucideIcon } from 'lucide-react'
+import {
+  ArrowLeft,
+  Ban,
+  Check,
+  Download,
+  Hand,
+  Loader,
+  ScrollText,
+  Waypoints,
+  type LucideIcon,
+} from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { agentName } from './agents'
 import { AnalysisView } from './AnalysisView'
@@ -7,8 +17,9 @@ import { agentId, requestAmount, requestTitle, statusOf, when, type Tone } from 
 import { RequestDetail } from './RequestDetail'
 import { RunDetail } from './RunDetail'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
+import { Trace } from './TraceView'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
-import { Glyph, Input, PageHeader, Tabs, TextLink } from './ui'
+import { Glyph, Input, PageHeader, Sheet, Tabs, TextLink } from './ui'
 
 interface Props {
   runs: Run[]
@@ -22,6 +33,8 @@ interface Props {
   onDecide: (id: string) => void
   onBack: () => void
   onOpenAudit: () => void
+  // Show the way this request went through the graph of the harness.
+  onFollow: (id: string) => void
   onError: (message: string) => void
 }
 
@@ -94,6 +107,7 @@ export function RunsView({
   onDecide,
   onBack,
   onOpenAudit,
+  onFollow,
   onError,
 }: Props) {
   const [filter, setFilter] = useState<Filter>('All')
@@ -146,6 +160,19 @@ export function RunsView({
             onError={onError}
           />
         )}
+        <Sheet className="mt-6 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-bold text-ink">Step by step</h2>
+            <TextLink onClick={() => onFollow(selected.id)} className="text-sm">
+              <Waypoints className="size-4" aria-hidden /> See it in the Lab
+            </TextLink>
+          </div>
+          <p className="mt-1 mb-4 max-w-prose text-sm text-muted">
+            What came in, what the rules and people did, and what went out, with the time between
+            one step and the next.
+          </p>
+          <Trace run={selected} events={events} />
+        </Sheet>
       </div>
     )
   }
