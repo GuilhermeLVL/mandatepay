@@ -21,7 +21,7 @@ import {
 import { money, requestParty, requestTitle, when, type Tone } from './lib'
 import { operations } from './ops'
 import type { AuditEvent, Mandate, Run } from './types'
-import { Pill, Sheet, Tabs } from './ui'
+import { Pill, Sheet, Tabs, TextLink } from './ui'
 
 const PATH: Record<Path, { label: string; tone: string }> = {
   alone: { label: 'Went through alone', tone: 'bg-mint' },
@@ -149,6 +149,7 @@ export function AnalysisView({
   const [part, setPart] = useState<Part>('overview')
   const [period, setPeriod] = useState<Period>('30')
   const [agent, setAgent] = useState('all')
+  const [allOdd, setAllOdd] = useState(false)
   const asking = byAgent(runs).map((a) => a.agent)
   const shown = within(runs, PERIODS[period], agent === 'all' ? null : agent)
 
@@ -167,6 +168,9 @@ export function AnalysisView({
   const audit = sample(shown, 5)
   const digits = benford(shown)
   const ops = operations(shown, events)
+  const tallest = Math.max(0.01, ...(digits ?? []).flatMap((d) => [d.share, d.expected]))
+  // A long list of things to look at is not looked at: the newest come first, the rest on request.
+  const SHOWN = 12
 
   return (
     <div className="space-y-4">
@@ -521,11 +525,18 @@ export function AnalysisView({
                   <Empty>Nothing stands out in this period.</Empty>
                 ) : (
                   <ul className="-mx-3">
-                    {odd.map((x, i) => (
+                    {(allOdd ? odd : odd.slice(0, SHOWN)).map((x, i) => (
                       <RunLine key={`${x.run.id}:${x.kind}:${i}`} run={x.run} onSelect={onSelect}>
                         <Pill tone={ODD[x.kind].tone}>{ODD[x.kind].label}</Pill>
                       </RunLine>
                     ))}
+                    {odd.length > SHOWN && !allOdd && (
+                      <li className="px-3 pt-2">
+                        <TextLink onClick={() => setAllOdd(true)} className="text-sm">
+                          Show all <span translate="no">{odd.length}</span>
+                        </TextLink>
+                      </li>
+                    )}
                   </ul>
                 )}
               </Question>
@@ -567,15 +578,21 @@ export function AnalysisView({
                     anything. Fewer than that, any shape is chance.
                   </Empty>
                 ) : (
-                  <ol className="flex h-36 items-end gap-2" translate="no">
+                  <ol className="flex gap-2" translate="no">
                     {digits.map((d) => (
-                      <li key={d.digit} className="relative flex h-full flex-1 flex-col justify-end">
-                        <span
-                          className="absolute inset-x-0 border-t-2 border-ink"
-                          style={{ bottom: `calc(1.25rem + ${d.expected * 250}%)` }}
-                        />
-                        <span className="rounded-t bg-brand" style={{ height: `${d.share * 250}%` }} />
-                        <span className="h-5 text-center text-xs text-muted">{d.digit}</span>
+                      <li key={d.digit} className="flex-1">
+                        {/* The tallest bar or line fills the box; the rest are in proportion. */}
+                        <span className="relative flex h-32 items-end">
+                          <span
+                            className="w-full rounded-t bg-brand"
+                            style={{ height: `${(d.share / tallest) * 100}%` }}
+                          />
+                          <span
+                            className="absolute inset-x-0 border-t-2 border-ink"
+                            style={{ bottom: `${(d.expected / tallest) * 100}%` }}
+                          />
+                        </span>
+                        <span className="block text-center text-xs text-muted">{d.digit}</span>
                       </li>
                     ))}
                   </ol>

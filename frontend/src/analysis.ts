@@ -245,13 +245,16 @@ export function exceptions(runs: Run[], limits: number[]): Exception[] {
       found.push({ run, kind: 'twice', against: earlier.id })
     last.set(key, run)
   }
+  // Amounts differ by multiples, not by sums: ten times the usual is what stands out, so
+  // they are compared on a logarithmic scale.
   const amounts = through.map((r) => amountOf(r)!)
+  const logs = amounts.map(Math.log10)
   for (const run of runs) {
     const amount = amountOf(run)
     if (!amount) continue
     const limit = limits.filter((l) => l > 0 && amount >= l * NEAR && amount < l).sort((a, b) => a - b)[0]
     if (limit != null) found.push({ run, kind: 'under a limit', against: String(limit) })
-    const z = wentThrough(run) ? modifiedZ(amount, amounts) : null
+    const z = wentThrough(run) ? modifiedZ(Math.log10(amount), logs) : null
     if (z != null && z > FAR) found.push({ run, kind: 'far from the usual', against: String(median(amounts)) })
   }
   return found.sort((a, b) => b.run.created_at.localeCompare(a.run.created_at))

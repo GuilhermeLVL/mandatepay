@@ -2000,6 +2000,7 @@ export const exact: Record<string, string> = {
   'It has not said yet. An agent reports what happened with one more call, so a failure after the yes shows here.': 'Aún no lo ha dicho. Un agente informa lo que pasó con una llamada más, y así un fallo después del sí aparece aquí.',
   'This request is closed and a new one, with the same content, goes through the rules and limits from the start. Use it after you changed a rule, or when the request belongs to another agent. The new one always waits for a person, and for at least the same approvals as this one.': 'Esta petición se cierra y una nueva, con el mismo contenido, pasa por las reglas y los límites desde el principio. Úsalo después de cambiar una regla, o cuando la petición es de otro agente. La nueva siempre espera a una persona, y al menos las mismas aprobaciones que esta.',
   'The person who sent a request again cannot be the one to approve it': 'Quien reenvió una petición no puede ser quien la aprueba',
+  'Show all': 'Mostrar todos',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
