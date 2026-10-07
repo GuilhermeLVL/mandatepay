@@ -359,15 +359,6 @@ export function narrate(run: Run): { text: string; tone: Tone } {
   }
 }
 
-/** How far along the track the run has got, from 0 to 1. */
-export function pipelineProgress(stations: Station[]): number {
-  let last = 0
-  stations.forEach((s, i) => {
-    if (s.state !== 'idle') last = i
-  })
-  return last / (stations.length - 1)
-}
-
 const TOOL_LABEL: Record<string, string> = {
   list_disputes: 'List open disputes',
   get_dispute: 'Read a dispute',

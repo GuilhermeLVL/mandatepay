@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { setLang } from './i18n'
-import { budgetUsage, narrate, pipeline, pipelineProgress, spendDiff, toolkitPipeline } from './lib'
+import { budgetUsage, narrate, pipeline, spendDiff, toolkitPipeline } from './lib'
 import type { Decision, Mandate, Run, SpendIntent, Verdict } from './types'
 
 // Formats depend on the interface language; these tests are about the English ones.
@@ -35,7 +35,6 @@ describe('pipeline', () => {
   it('starts with only the agent working', () => {
     const stations = pipeline(run({}))
     expect(stations.map((s) => s.state)).toEqual(['active', 'idle', 'idle', 'idle'])
-    expect(pipelineProgress(stations)).toBe(0)
   })
 
   it('skips the human when policy approves', () => {
@@ -46,7 +45,6 @@ describe('pipeline', () => {
       receipt: receipt('240', '2026-10-06T12:00:01Z'),
     })
     expect(states(r)).toEqual(['done', 'done', 'skipped', 'done'])
-    expect(pipelineProgress(pipeline(r))).toBe(1)
   })
 
   it('stops at the human while an approval is pending', () => {
@@ -58,7 +56,6 @@ describe('pipeline', () => {
     const stations = pipeline(r)
     expect(stations.map((s) => s.state)).toEqual(['done', 'hold', 'hold', 'idle'])
     expect(stations[1].note).toBe('1 rule needs a human')
-    expect(pipelineProgress(stations)).toBeCloseTo(2 / 3)
   })
 
   it('shows a rejection at the human and no money moved', () => {

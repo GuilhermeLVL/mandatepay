@@ -1,5 +1,4 @@
 import type {
-  AuditEvent,
   Catalog,
   ChainStatus,
   CustomCase,
@@ -84,7 +83,6 @@ export type MandateInput = Pick<
 >
 
 export const api = {
-  health: () => request<{ status: string; gateway: string }>('/health'),
   me: () => request<Me>('/me'),
   toolkit: () => request<ToolkitInfo>('/toolkit'),
   setToolkitPolicy: (policy: GuardPolicyData) =>
@@ -140,6 +138,5 @@ export const api = {
       method: 'POST',
       headers: { 'X-Confirm': 'restart-demo' },
     }),
-  audit: () => request<AuditEvent[]>('/audit'),
   verify: () => request<ChainStatus>('/audit/verify'),
 }

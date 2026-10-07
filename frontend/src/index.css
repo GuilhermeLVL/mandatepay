@@ -254,9 +254,8 @@ body {
   }
 }
 
-/* Budget bars and the pipeline track fill: on-screen movement, so ease-in-out. */
-.meter-fill,
-.track-fill {
+/* Budget bars: on-screen movement, so ease-in-out. */
+.meter-fill {
   transform-origin: left;
   transition: transform 400ms var(--ease-in-out);
 }
@@ -402,7 +401,6 @@ body {
     }
   }
   .meter-fill,
-  .track-fill,
   .side,
   .lift,
   .pressable {

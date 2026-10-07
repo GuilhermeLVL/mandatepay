@@ -22,8 +22,6 @@ export const VIEWS = [
 ] as const
 export type View = (typeof VIEWS)[number]
 
-// Addresses from before the inbox existed still open something sensible.
-const OLD: Record<string, View> = { inbox: 'home', approvals: 'home', history: 'activity' }
 
 export interface Route {
   console: boolean
@@ -34,7 +32,8 @@ export interface Route {
 export function parse(hash: string): Route {
   const [root, view, id] = hash.replace(/^#\/?/, '').split('/')
   if (root !== 'console') return { console: false, view: 'home', id: null }
-  const known = (VIEWS as readonly string[]).includes(view) ? (view as View) : (OLD[view] ?? 'home')
+  // An open request lives under `inbox`; anything unknown opens the inbox itself.
+  const known = (VIEWS as readonly string[]).includes(view) ? (view as View) : 'home'
   return { console: true, view: known, id: id ? decodeURIComponent(id) : null }
 }
 

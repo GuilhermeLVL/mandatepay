@@ -11,8 +11,14 @@ describe('route', () => {
     expect(parse('#console/learn/paypal')).toEqual({ console: true, view: 'learn', id: 'paypal' })
   })
 
-  it('opens the tasks for an address it does not know', () => {
+  it('opens the inbox for an address it does not know', () => {
     expect(parse('#console/nowhere')).toEqual({ console: true, view: 'home', id: null })
+    expect(parse('#console/approvals')).toEqual({ console: true, view: 'home', id: null })
+  })
+
+  it('opens one request inside the inbox', () => {
+    expect(format('home', 'run_1')).toBe('#console/inbox/run_1')
+    expect(parse('#console/inbox/run_1')).toEqual({ console: true, view: 'home', id: 'run_1' })
   })
 
   it('writes addresses it can read back', () => {

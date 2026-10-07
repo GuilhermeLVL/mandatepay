@@ -285,8 +285,6 @@ export default function App() {
                   onSelect={(id) => navigate('activity', id, { replace: true })}
                   onNewTask={() => navigate('test')}
                   onOpenAudit={() => navigate('audit')}
-                  mode="activity"
-                  onToolkitChange={setToolkit}
                   onError={setError}
                 />
               </div>
