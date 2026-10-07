@@ -107,27 +107,12 @@ function screens(ids) {
     { name: 'activity-paid', hash: `#console/activity/${ids.paid}` },
     { name: 'activity-blocked', hash: `#console/activity/${ids.blocked}` },
     { name: 'audit', hash: '#console/audit' },
-    { name: 'rules-support', hash: '#console/rules' },
-    { name: 'rules-who-decides', hash: '#console/rules', act: click('Who decides'), enOnly: true },
-    {
-      name: 'rules-groups',
-      hash: '#console/rules',
-      act: async (page) => {
-        await click('Who decides')(page)
-        await click('Groups')(page)
-      },
-      enOnly: true,
-    },
-    {
-      name: 'rules-customers',
-      hash: '#console/rules',
-      act: async (page) => {
-        await click('Who decides')(page)
-        await click('Customers')(page)
-      },
-      enOnly: true,
-    },
-    { name: 'rules-buying', hash: '#console/rules', act: click('Buying agent'), enOnly: true },
+    { name: 'rules', hash: '#console/rules' },
+    { name: 'rules-people', hash: '#console/rules', act: click('Lists and people'), enOnly: true },
+    { name: 'rules-templates', hash: '#console/rules', act: click('Templates'), enOnly: true },
+    { name: 'rules-changes', hash: '#console/rules', act: click('Changes'), enOnly: true },
+    { name: 'rules-editor', hash: '#console/rules', act: click('New rule'), enOnly: true },
+    { name: 'agents', hash: '#console/agents' },
     { name: 'setup', hash: '#console/setup' },
     { name: 'guide', hash: '#console/learn' },
     { name: 'guide-topic', hash: '#console/learn/rules' },
