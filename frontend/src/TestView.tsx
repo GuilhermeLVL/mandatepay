@@ -1,4 +1,4 @@
-import { BookOpen, FlaskConical, } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import { useState } from 'react'
 import { money } from './lib'
 import { RealTest } from './RealTest'
@@ -53,18 +53,10 @@ export function TestView({
   }
 
   return (
-    <section className="mx-auto w-full max-w-7xl py-7">
+    <section className="mx-auto w-full max-w-4xl py-7">
       <PageHeader
-        eyebrow={
-          <>
-            <FlaskConical className="size-3.5" aria-hidden /> Test
-          </>
-        }
-        title={
-          <>
-            Send a request and <em>see what the rules do.</em>
-          </>
-        }
+        title="Test"
+        lead="Send a request and see what the rules do."
       />
 
       <div className="mt-5">

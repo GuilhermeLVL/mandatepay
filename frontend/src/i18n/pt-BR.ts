@@ -96,8 +96,6 @@ export const exact: Record<string, string> = {
   "You're all caught up": 'Tudo em dia',
   'No activity yet.': 'Nenhuma atividade ainda.',
   'Nothing matches this filter.': 'Nada corresponde a este filtro.',
-  'Pick something on the left to see what happened.':
-    'Escolha algo à esquerda para ver o que aconteceu.',
   'Make it a rule': 'Transformar em regra',
 
   // Payment run
@@ -396,8 +394,6 @@ export const exact: Record<string, string> = {
   // The guided flow
   'Start':
     'Começar',
-  'History':
-    'Histórico',
   'Steps':
     'Passos',
   'Task':
@@ -450,8 +446,6 @@ export const exact: Record<string, string> = {
     'Regras verificadas',
   'Handing the task to the agent.':
     'Entregando a tarefa ao agente.',
-  'Run it':
-    'Rodar',
   'Open the tamper-evident audit log':
     'Abrir o registro de auditoria à prova de adulteração',
   'The rules cleared it: every rule passed':
@@ -912,8 +906,6 @@ export const exact: Record<string, string> = {
     "Escolha",
   "Watch":
     "Acompanhe",
-  "Decide":
-    "Decida",
   "Welcome":
     "Bem-vindo",
   "Inside the rules":
@@ -930,8 +922,6 @@ export const exact: Record<string, string> = {
     "O que um agente pode fazer",
   "alone.":
     "sozinho.",
-  "The agent stopped":
-    "O agente parou",
   "· approval":
     "· aprovação",
   "This step is for the group":
@@ -1210,8 +1200,6 @@ export const exact: Record<string, string> = {
     "Decidir depois, pela caixa de entrada",
   "Run another test":
     "Rodar outro teste",
-  "New test":
-    "Novo teste",
   "Send a request and":
     "Envie um pedido e",
   "see what the rules do.":
@@ -1222,36 +1210,14 @@ export const exact: Record<string, string> = {
     "Esperando outros",
   "Decided":
     "Decididas",
-  "Went through alone today":
-    "Passaram sozinhas hoje",
-  "Blocked by the rules today":
-    "Bloqueadas pelas regras hoje",
-  "Answered by a person today":
-    "Respondidas por uma pessoa hoje",
-  "Nothing is waiting on someone else":
-    "Nada está esperando outra pessoa",
-  "No request has needed a person yet":
-    "Nenhum pedido precisou de uma pessoa ainda",
   "When an agent asks for something outside your rules, it stops and shows up here.":
     "Quando um agente pede algo fora das suas regras, ele para e aparece aqui.",
-  "Requests whose next step belongs to a group you are not in show up here.":
-    "Pedidos cuja próxima etapa é de um grupo do qual você não faz parte aparecem aqui.",
-  "Sign-in is off on this server, so anyone here can answer every request. With personal codes on, steps that belong to other groups show up here.":
-    "O login está desligado neste servidor, então qualquer pessoa aqui pode responder todos os pedidos. Com códigos pessoais ligados, as etapas de outros grupos aparecem aqui.",
-  "Requests a person approved or rejected are kept here, with who answered and why.":
-    "Pedidos que uma pessoa aprovou ou rejeitou ficam aqui, com quem respondeu e por quê.",
   "PayPal's deadline to answer this dispute":
     "Prazo do PayPal para responder esta disputa",
-  "Checking what this server is connected to.":
-    "Verificando a que este servidor está conectado.",
   "PayPal Sandbox: real API calls, test money.":
     "PayPal Sandbox: chamadas de API de verdade, dinheiro de teste.",
   "Simulated: nothing leaves this server.":
     "Simulado: nada sai deste servidor.",
-  "Back to the tests":
-    "Voltar aos testes",
-  "Search the activity":
-    "Buscar na atividade",
   "Active":
     "Ativa",
   "Only observing":
@@ -1274,10 +1240,6 @@ export const exact: Record<string, string> = {
     "Ações que mudam o que um cliente deve esperam uma pessoa.",
   "'destructive' actions wait for a person.":
     "Ações que cancelam ou apagam esperam uma pessoa.",
-  "Collapse the menu":
-    "Recolher o menu",
-  "Expand the menu":
-    "Expandir o menu",
   "Hide the dossier":
     "Fechar o dossiê",
   "Task handed to the buying agent":
@@ -1346,10 +1308,6 @@ export const exact: Record<string, string> = {
     "Sua resposta foi enviada.",
 
   // Deciding in two steps, the first visit, one place to decide
-  "A record that":
-    "Um registro que",
-  "shows any later edit.":
-    "mostra qualquer edição posterior.",
   "Go to what is waiting for you":
     "Ir para o que está esperando você",
   "Everything your agents":
@@ -1358,8 +1316,25 @@ export const exact: Record<string, string> = {
     "pediram.",
 
   // Deciding in two steps, the first visit, one place to decide
-  "Test ·":
-    "Testar ·",
+  'Decide': 'Decidir',
+  'History': 'Histórico',
+  'Connection': 'Conexão',
+  'Connect PayPal': 'Conectar o PayPal',
+  'Simulated: no real money': 'Simulado: nenhum dinheiro real',
+  'PayPal Sandbox: test money': 'PayPal Sandbox: dinheiro de teste',
+  'Checking the connection': 'Verificando a conexão',
+  'The support agent wants': 'O agente de atendimento quer',
+  'The buying agent wants': 'O agente de compras quer',
+  'Why it stopped': 'Por que parou',
+  'You confirm in the next step.': 'Você confirma no próximo passo.',
+  'requests waiting for your answer': 'pedidos esperando a sua resposta',
+  'One request is waiting for your answer': 'Um pedido está esperando a sua resposta',
+  'Back to the history': 'Voltar ao histórico',
+  'Everything your agents asked for, and what happened to each request.': 'Tudo o que os seus agentes pediram, e o que aconteceu com cada pedido.',
+  'Search the history': 'Buscar no histórico',
+  'What an agent may do alone. Anything beyond that stops and asks you.': 'O que um agente pode fazer sozinho. O que passar disso para e pergunta a você.',
+  'Send a request and see what the rules do.': 'Envie um pedido e veja o que as regras fazem.',
+  'It works right away. Connect when you want.': 'Funciona na hora. Conecte quando quiser.',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

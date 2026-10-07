@@ -29,13 +29,14 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
 }
 
 const BUTTON = {
-  primary: 'bg-brand text-white hover:bg-brand-deep',
-  approve: 'bg-gold text-ink hover:bg-gold-deep',
-  danger: 'border border-stop/40 text-stop hover:bg-stop-soft',
-  quiet: 'border border-line text-brand-deep hover:bg-brand-soft',
+  primary: 'border border-brand-deep bg-brand-deep text-white hover:bg-ink',
+  // The one gold button: the way into the console from the start page.
+  gold: 'border border-gold bg-gold text-ink hover:bg-gold-deep',
+  danger: 'border border-stop/40 bg-sheet text-stop hover:bg-stop-soft',
+  quiet: 'border border-line bg-sheet text-ink hover:border-muted',
 }
 
-const BUTTON_SIZE = { md: 'px-4 py-2 text-sm', lg: 'px-6 py-3 text-base' }
+const BUTTON_SIZE = { md: 'px-4 py-2 text-sm', lg: 'px-6 py-3.5 text-base' }
 
 export function Button({
   variant = 'quiet',
@@ -49,7 +50,7 @@ export function Button({
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-full font-semibold pressable disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_SIZE[size]} ${BUTTON[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl font-bold pressable disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_SIZE[size]} ${BUTTON[variant]} ${className}`}
     />
   )
 }
@@ -82,14 +83,12 @@ export function Brand({ size = 'md' }: { size?: 'sm' | 'md' }) {
   )
 }
 
-/** Where you are, the title of the page, and what can be done from here. */
+/** The title of the page, a line about it, and what can be done from here. */
 export function PageHeader({
-  eyebrow,
   title,
   lead,
   children,
 }: {
-  eyebrow: ReactNode
   title: ReactNode
   lead?: ReactNode
   // Counters or the page's actions, on the right.
@@ -98,9 +97,8 @@ export function PageHeader({
   return (
     <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
-        <h1 className="title mt-1.5 text-title">{title}</h1>
-        {lead && <p className="mt-2 max-w-prose text-muted">{lead}</p>}
+        <h1 className="title text-title">{title}</h1>
+        {lead && <p className="mt-1 max-w-prose text-muted">{lead}</p>}
       </div>
       {children}
     </header>
@@ -163,7 +161,7 @@ export function Select({ className = '', ...props }: SelectHTMLAttributes<HTMLSe
 }
 
 export function Sheet({ className = '', children }: { className?: string; children: ReactNode }) {
-  return <section className={`rounded-2xl border border-line bg-sheet ${className}`}>{children}</section>
+  return <section className={`rounded-2xl bg-sheet shadow-card ${className}`}>{children}</section>
 }
 
 export function short(hash: string | null, size = 10): string {
@@ -214,7 +212,7 @@ const GLYPH = {
   mint: 'bg-mint-soft text-mint',
 }
 
-/** An icon on a soft tile: the mark of a task, a rule or a setting. */
+/** An icon on a soft disc: how a request stands, or the mark of an example. */
 export function Glyph({
   tone = 'brand',
   children,
@@ -223,7 +221,7 @@ export function Glyph({
   children: ReactNode
 }) {
   return (
-    <span className={`grid size-11 shrink-0 place-items-center rounded-2xl text-lg ${GLYPH[tone]}`}>
+    <span className={`grid size-10 shrink-0 place-items-center rounded-full text-lg ${GLYPH[tone]}`}>
       {children}
     </span>
   )

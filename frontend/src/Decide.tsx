@@ -30,7 +30,7 @@ export function Decide({
   onError,
 }: {
   runId: string
-  approveLabel?: string
+  approveLabel?: ReactNode
   rejectLabel?: string
   // What approving does, in one sentence: how much, to whom, through what.
   effect: ReactNode
@@ -72,9 +72,9 @@ export function Decide({
   }
 
   return (
-    <div className="flex w-full flex-col items-center gap-3">
+    <div className="flex w-full flex-col gap-3">
       {approvers && (
-        <label className="flex items-center gap-2 text-sm text-hold">
+        <label className="flex items-center gap-2 text-sm text-muted">
           Answering as
           <Select
             value={as}
@@ -93,24 +93,28 @@ export function Decide({
           Your answer was sent.
         </p>
       ) : step === 'choose' ? (
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button variant="danger" size="lg" data-answer="reject" onClick={() => setStep('reject')}>
-            <X className="size-4" aria-hidden /> {rejectLabel}
-          </Button>
-          <Button variant="quiet" size="lg" data-answer="approve" onClick={() => setStep('approve')}>
-            <Check className="size-4" aria-hidden /> {approveLabel}
-          </Button>
-        </div>
+        <>
+          {/* Approving is the answer the screen leads to; saying no is always beside it. */}
+          <div className="grid gap-3 sm:grid-cols-[1fr_1.6fr]">
+            <Button size="lg" data-answer="reject" onClick={() => setStep('reject')}>
+              <X className="size-4" aria-hidden /> {rejectLabel}
+            </Button>
+            <Button variant="primary" size="lg" data-answer="approve" onClick={() => setStep('approve')}>
+              <Check className="size-4" aria-hidden /> {approveLabel}
+            </Button>
+          </div>
+          <p className="text-center text-sm text-muted">You confirm in the next step.</p>
+        </>
       ) : (
         <div
           role="group"
           aria-label={step === 'approve' ? 'Confirm the approval' : 'Confirm the rejection'}
-          className="enter w-full max-w-xl rounded-2xl border border-line bg-paper p-4 text-left"
+          className="enter w-full text-left"
         >
           {step === 'approve' ? (
             <>
-              <p className="text-sm font-semibold">If you approve</p>
-              <p className="mt-1">{effect}</p>
+              <p className="text-sm font-semibold text-muted">If you approve</p>
+              <p className="mt-1 text-lg font-semibold">{effect}</p>
               <p className="mt-2 text-sm text-muted">
                 {world === 'sandbox'
                   ? 'PayPal Sandbox: real API calls, test money.'
@@ -144,16 +148,16 @@ export function Decide({
               <p className="mt-2 text-sm text-muted">Nothing will be paid or sent. The agent is told no.</p>
             </>
           )}
-          <div className="mt-3 flex justify-end gap-2">
-            <Button ref={back} disabled={busy} onClick={() => setStep('choose')}>
+          <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1.6fr]">
+            <Button ref={back} size="lg" disabled={busy} onClick={() => setStep('choose')}>
               Back
             </Button>
             {step === 'approve' ? (
-              <Button variant="approve" disabled={busy} onClick={() => send(true)}>
+              <Button variant="primary" size="lg" disabled={busy} onClick={() => send(true)}>
                 <Check className="size-4" aria-hidden /> {busy ? 'Approving' : 'Yes, approve'}
               </Button>
             ) : (
-              <Button variant="danger" disabled={busy} onClick={() => send(false)}>
+              <Button variant="danger" size="lg" disabled={busy} onClick={() => send(false)}>
                 <X className="size-4" aria-hidden /> {busy ? 'Rejecting' : 'Yes, reject'}
               </Button>
             )}

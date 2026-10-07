@@ -1,4 +1,4 @@
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Me } from './api'
 import { AuditView } from './AuditView'
@@ -12,10 +12,10 @@ import { RulesView } from './RulesView'
 import { RunFocus } from './RunFocus'
 import { RunsView } from './RunsView'
 import { SetupView } from './SetupView'
-import { Sidebar } from './Sidebar'
 import { SignIn } from './SignIn'
+import { TopBar } from './TopBar'
 import type { AgentKind } from './TaskLauncher'
-import { Brand, TextLink } from './ui'
+import { TextLink } from './ui'
 import { WorldContext } from './world'
 import { TestView } from './TestView'
 import type {
@@ -29,9 +29,7 @@ import type {
   ToolkitInfo,
 } from './types'
 
-// The console is where requests get answered: it always opens on the inbox. Testing is one
-// of its sections, and a test is followed through four steps.
-const STEPS = ['Choose', 'Watch', 'Decide', 'Result'] as const
+// The console is where requests get answered: it always opens on what is waiting for you.
 
 export default function App() {
   const [route, navigate] = useRoute()
@@ -40,8 +38,6 @@ export default function App() {
   const focusId = view === 'run' ? route.id : null
   // The task started on this visit: its path is played out; any other opens as it stands.
   const [startedId, setStartedId] = useState<string | null>(null)
-  // The step of the guide the followed task is showing.
-  const [runShown, setRunShown] = useState<1 | 2 | 3>(1)
   const [runs, setRuns] = useState<Run[]>([])
   const [loaded, setLoaded] = useState(false)
   const [mandates, setMandates] = useState<Mandate[]>([])
@@ -127,7 +123,6 @@ export default function App() {
       // The task gets the screen to itself; if it stops for approval, the decision is made there.
       setRuns((prev) => (prev.some((r) => r.id === run.id) ? prev : [run, ...prev]))
       setStartedId(run.id)
-      setRunShown(1)
       navigate('run', run.id)
     } catch (e) {
       setError((e as Error).message)
@@ -152,96 +147,20 @@ export default function App() {
     return <Landing onEnter={() => navigate('home')} />
   }
 
-  // The four steps belong to testing: choosing a test, then wherever the followed task is.
-  const stepped = view === 'test' || view === 'run'
-  const step = view === 'run' ? runShown : 0
   const events_of = (id: string | null) => events.filter((e) => e.run_id === id)
 
   return (
     <WorldContext value={sandbox ? 'sandbox' : 'simulated'}>
-    <div className="flex h-screen flex-col bg-paper lg:flex-row">
-      <Sidebar view={view} waiting={waiting.length} onGo={navigate} />
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* Which world this is, always in sight: test money, or nothing leaving this server. */}
-        <div
-          className={`flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1.5 text-xs font-semibold sm:px-6 ${
-            sandbox ? 'bg-mint-soft text-mint' : 'bg-line/60 text-muted'
-          }`}
-        >
-          <button
-            onClick={() => navigate.out()}
-            aria-label="MandatePay, back to the start page"
-            className="lg:hidden"
-          >
-            <Brand size="sm" />
-          </button>
-          <span className="flex items-center gap-1.5">
-            <span className={`size-1.5 rounded-full ${sandbox ? 'bg-mint' : 'bg-muted'}`} aria-hidden />
-            {setup === null
-              ? 'Checking what this server is connected to.'
-              : sandbox
-                ? 'PayPal Sandbox: real API calls, test money.'
-                : 'Simulated: nothing leaves this server.'}
-          </span>
-          <TextLink onClick={() => navigate('setup')} className="text-xs">
-            {sandbox ? 'See the connection' : 'How to connect it'}
-          </TextLink>
-          <span className="ml-auto flex items-center gap-3">
-            <LangSwitch />
-            {me?.sign_in_required && <SignIn me={me} onChange={setMe} onError={setError} />}
-          </span>
-        </div>
-
-        {stepped && (
-          <ol
-            className="flex shrink-0 items-center justify-center gap-1 border-b border-line bg-sheet px-4 py-2"
-            aria-label="Steps"
-          >
-            {STEPS.map((name, i) => {
-              const mark = (
-                <>
-                  <span
-                    className={`grid size-5.5 place-items-center rounded-full text-xs font-semibold transition-colors duration-150 ${
-                      i === step
-                        ? 'bg-brand text-white'
-                        : i < step
-                          ? 'bg-brand-deep text-white'
-                          : 'bg-line text-muted'
-                    }`}
-                  >
-                    {i < step ? <Check className="size-3" aria-hidden /> : i + 1}
-                  </span>
-                  <span className={`whitespace-nowrap ${i === step ? '' : 'hidden sm:inline'}`}>
-                    {name}
-                  </span>
-                </>
-              )
-              const look = `flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-150 ${
-                i === step ? 'bg-brand-soft text-brand-deep' : i < step ? 'text-ink' : 'text-muted'
-              }`
-              return (
-                <li key={name} className="flex items-center gap-1">
-                  {i > 0 && <span className="h-0.5 w-4 rounded-full bg-line" aria-hidden />}
-                  {/* Choosing is always one click away, whatever the task on screen is doing. */}
-                  {i === 0 && step !== 0 ? (
-                    <button
-                      onClick={() => navigate('test')}
-                      title="Back to the tests"
-                      className={`${look} hover:bg-brand-soft hover:text-brand-deep`}
-                    >
-                      {mark}
-                    </button>
-                  ) : (
-                    <span aria-current={i === step ? 'step' : undefined} className={look}>
-                      {mark}
-                    </span>
-                  )}
-                </li>
-              )
-            })}
-          </ol>
-        )}
+    <div className="flex h-screen flex-col bg-paper">
+      <TopBar
+        view={view}
+        waiting={waiting.length}
+        world={setup === null ? null : sandbox ? 'sandbox' : 'simulated'}
+        onGo={navigate}
+      >
+        <LangSwitch />
+        {me?.sign_in_required && <SignIn me={me} onChange={setMe} onError={setError} />}
+      </TopBar>
 
         <main className="flex min-h-0 flex-1 flex-col">
           {error && (
@@ -269,7 +188,7 @@ export default function App() {
                 onError={setError}
               />
             ) : view === 'activity' ? (
-              <div className="mx-auto h-full w-full max-w-7xl px-4 sm:px-6">
+              <div data-scroll className="scroll-thin h-full overflow-y-auto px-4 sm:px-6">
                 <RunsView
                   runs={runs}
                   events={events}
@@ -277,9 +196,9 @@ export default function App() {
                   catalog={catalog}
                   toolkit={toolkit}
                   selectedId={route.id}
-                  onSelect={(id) => navigate('activity', id, { replace: true })}
+                  onSelect={(id) => navigate('activity', id)}
+                  onBack={() => navigate('activity')}
                   onDecide={(id) => navigate('home', id)}
-                  onNewTask={() => navigate('test')}
                   onOpenAudit={() => navigate('audit')}
                   onError={setError}
                 />
@@ -287,9 +206,7 @@ export default function App() {
             ) : (
               <div
                 data-scroll
-                className={`scroll-thin h-full overflow-y-auto ${
-                  'px-4 sm:px-6'
-                }`}
+                className="scroll-thin h-full overflow-y-auto px-4 sm:px-6"
               >
                 {view === 'test' && (
                   <TestView
@@ -314,7 +231,6 @@ export default function App() {
                     waiting={waiting.map((r) => r.id).filter((id) => id !== focusId)}
                     onStart={start}
                     onGo={navigate}
-                    onStep={setRunShown}
                     onPlayed={played}
                     onError={setError}
                   />
@@ -337,7 +253,7 @@ export default function App() {
                 {view === 'setup' && <SetupView onGo={navigate} onError={setError} />}
                 {view === 'learn' && <LearnView topic={route.id} setup={setup} onGo={navigate} />}
                 {view === 'audit' && (
-                  <div className="mx-auto w-full max-w-7xl py-7">
+                  <div className="mx-auto w-full max-w-4xl py-7">
                     <TextLink onClick={() => navigate('activity')} className="mb-4 text-sm">
                       <ArrowLeft className="size-4" aria-hidden /> Back to activity
                     </TextLink>
@@ -348,7 +264,6 @@ export default function App() {
             )}
           </div>
         </main>
-      </div>
     </div>
     </WorldContext>
   )

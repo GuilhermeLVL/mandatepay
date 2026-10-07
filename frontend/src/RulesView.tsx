@@ -1,4 +1,4 @@
-import { ArrowRight, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { ArrowRight, RotateCcw } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { api } from './api'
 import { budgetUsage } from './lib'
@@ -45,18 +45,10 @@ export function RulesView({
   // One subject on screen at a time.
   const [tab, setTab] = useState<Tab>('support')
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 py-7">
+    <div className="mx-auto w-full max-w-4xl space-y-6 py-7">
       <PageHeader
-        eyebrow={
-          <>
-            <SlidersHorizontal className="size-3.5" aria-hidden /> Rules
-          </>
-        }
-        title={
-          <>
-            What an agent may do <em>alone.</em>
-          </>
-        }
+        title="Rules"
+        lead="What an agent may do alone. Anything beyond that stops and asks you."
       >
         <Button variant="primary" onClick={onTasks}>
           Go test them <ArrowRight className="size-4" aria-hidden />

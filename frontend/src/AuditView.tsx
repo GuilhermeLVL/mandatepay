@@ -1,22 +1,12 @@
 import { clock } from './lib'
 import type { AuditEvent, ChainStatus } from './types'
-import { ScrollText } from 'lucide-react'
 import { PageHeader, Pill, Sheet, short } from './ui'
 
 export function AuditView({ events, chain }: { events: AuditEvent[]; chain: ChainStatus | null }) {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={
-          <>
-            <ScrollText className="size-3.5" aria-hidden /> Audit log
-          </>
-        }
-        title={
-          <>
-            A record that <em>shows any later edit.</em>
-          </>
-        }
+        title="Audit log"
         lead={
           <>
             Each entry is hashed together with the one before it, so editing or deleting any past

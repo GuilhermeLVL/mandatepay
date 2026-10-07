@@ -1,10 +1,10 @@
-import { Download, Headset, History, Plus, ScrollText, ShoppingCart } from 'lucide-react'
+import { ArrowLeft, Ban, Check, Download, Hand, Loader, ScrollText, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { requestAmount, requestTitle, statusOf, when } from './lib'
+import { requestAmount, requestTitle, statusOf, when, type Tone } from './lib'
 import { RunDetail } from './RunDetail'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
-import { Button, Input, PageHeader, Pill, Sheet, Tabs, TextLink } from './ui'
+import { Glyph, Input, PageHeader, Tabs, TextLink } from './ui'
 
 interface Props {
   runs: Run[]
@@ -16,7 +16,7 @@ interface Props {
   onSelect: (id: string) => void
   // Open a waiting request where it gets its answer.
   onDecide: (id: string) => void
-  onNewTask: () => void
+  onBack: () => void
   onOpenAudit: () => void
   onError: (message: string) => void
 }
@@ -30,43 +30,53 @@ const FILTERS = {
 } satisfies Record<string, (r: Run) => boolean>
 type Filter = keyof typeof FILTERS
 
-/** One line of the list: which agent, what it asked for, when, and how it stands. */
-export function RunRow({
+const MARK: Record<Tone, [LucideIcon, 'brand' | 'mint' | 'gold' | 'stop']> = {
+  neutral: [Loader, 'brand'],
+  ok: [Check, 'mint'],
+  hold: [Hand, 'gold'],
+  stop: [Ban, 'stop'],
+}
+
+/** One request in the history: how it stands, what was asked, by which agent, and how much. */
+function RunRow({
   run,
   title,
-  current = false,
   onClick,
 }: {
   run: Run
   // The name of the example it came from, when it is one.
   title?: string
-  current?: boolean
   onClick: () => void
 }) {
-  const Icon = run.kind === 'toolkit' ? Headset : ShoppingCart
-  const amount = requestAmount(run)
+  const status = statusOf(run)
+  const [Icon, tone] = MARK[status.tone]
   return (
     <button
       onClick={onClick}
-      aria-current={current}
-      className="pressable flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-paper aria-[current=true]:bg-brand-soft"
+      className="pressable flex w-full items-center gap-4 rounded-2xl bg-sheet px-5 py-3.5 text-left hover:shadow-card"
     >
-      <Icon className="size-4 shrink-0 text-muted" aria-hidden />
+      <Glyph tone={tone}>
+        <Icon className="size-4.5" aria-hidden />
+      </Glyph>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-ink">{requestTitle(run)}</span>
-        {title && <span className="block truncate text-xs text-muted">{title}</span>}
-        <span className="text-xs text-muted">
-          {run.kind === 'toolkit' ? 'Support agent' : 'Buying agent'},{' '}
-          <span translate="no">{when(run.created_at)}</span>
-          {amount && `, ${amount}`}
+        <span className="block truncate">
+          <strong className="font-bold">{status.label}</strong>
+          <span className="text-muted"> · </span>
+          {requestTitle(run)}
+        </span>
+        <span className="block truncate text-sm text-muted">
+          {run.kind === 'toolkit' ? 'Support agent' : 'Buying agent'}
+          {title && <> · {title}</>} · <span translate="no">{when(run.created_at)}</span>
         </span>
       </span>
-      <Pill tone={statusOf(run).tone}>{statusOf(run).label}</Pill>
+      <span translate="no" className="figure">
+        {requestAmount(run) ?? ''}
+      </span>
     </button>
   )
 }
 
-/** Master-detail over runs: a list on the left, the selected one on the right. */
+/** Everything the agents asked for, newest first; a request opens on a page of its own. */
 export function RunsView({
   runs,
   events,
@@ -76,7 +86,7 @@ export function RunsView({
   selectedId,
   onSelect,
   onDecide,
-  onNewTask,
+  onBack,
   onOpenAudit,
   onError,
 }: Props) {
@@ -93,21 +103,43 @@ export function RunsView({
       .filter(Boolean)
       .some((text) => String(text).toLowerCase().includes(wanted))
   const visible = runs.filter(FILTERS[filter]).filter(matches)
-  const selected = visible.find((r) => r.id === selectedId) ?? visible[0]
+  const selected = runs.find((r) => r.id === selectedId)
+
+  if (selected) {
+    return (
+      <div className="mx-auto w-full max-w-4xl pt-3 pb-16">
+        <TextLink onClick={onBack} className="mb-4 text-sm">
+          <ArrowLeft className="size-4" aria-hidden /> Back to the history
+        </TextLink>
+        {selected.kind === 'toolkit' ? (
+          <ToolkitRunDetail
+            key={selected.id}
+            run={selected}
+            events={events.filter((e) => e.run_id === selected.id)}
+            risk={toolkit?.risk ?? {}}
+            onDecide={() => onDecide(selected.id)}
+            onError={onError}
+          />
+        ) : (
+          <RunDetail
+            key={selected.id}
+            run={selected}
+            events={events.filter((e) => e.run_id === selected.id)}
+            mandate={mandates.find((m) => m.id === selected.mandate_id)}
+            merchants={catalog?.merchants ?? []}
+            onDecide={() => onDecide(selected.id)}
+            onError={onError}
+          />
+        )}
+      </div>
+    )
+  }
 
   return (
-    <div className="flex h-full flex-col pt-7">
+    <div className="mx-auto w-full max-w-4xl pt-3 pb-16">
       <PageHeader
-        eyebrow={
-          <>
-            <History className="size-3.5" aria-hidden /> Activity
-          </>
-        }
-        title={
-          <>
-            Everything your agents <em>asked for.</em>
-          </>
-        }
+        title="History"
+        lead="Everything your agents asked for, and what happened to each request."
       >
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <TextLink onClick={onOpenAudit}>
@@ -116,75 +148,40 @@ export function RunsView({
           <TextLink href="/api/export/runs.csv" download>
             <Download className="size-4" aria-hidden /> Export as CSV
           </TextLink>
-          <Button variant="primary" onClick={onNewTask}>
-            <Plus className="size-4" aria-hidden /> New test
-          </Button>
         </div>
       </PageHeader>
 
-      <div className="grid min-h-0 flex-1 gap-5 py-5 lg:grid-cols-[24rem_1fr]">
-        <aside className="flex min-h-0 flex-col gap-3">
-          <Input
-            type="search"
-            aria-label="Search the activity"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by request, customer, merchant or person"
-          />
-          <Tabs
-            look="pill"
-            label="Filter"
-            value={filter}
-            onChange={setFilter}
-            options={(Object.keys(FILTERS) as Filter[]).map((id) => ({ id, label: id }))}
-          />
-          {visible.length === 0 ? (
-            <p className="rounded-2xl border border-line bg-sheet p-5 text-sm text-muted">
-              {runs.length === 0 ? 'No activity yet.' : 'Nothing matches this filter.'}
-            </p>
-          ) : (
-            <ul className="scroll-thin max-h-80 min-h-0 flex-1 divide-y divide-line overflow-y-auto rounded-2xl border border-line bg-sheet lg:max-h-none">
-              {visible.map((r) => (
-                <li key={r.id}>
-                  <RunRow
-                    run={r}
-                    title={names[r.scenario ?? '']}
-                    current={r.id === selected?.id}
-                    onClick={() => onSelect(r.id)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </aside>
-
-        <section className="scroll-thin min-h-0 lg:overflow-y-auto lg:pr-1">
-          {selected?.kind === 'toolkit' ? (
-            <ToolkitRunDetail
-              key={selected.id}
-              run={selected}
-              events={events.filter((e) => e.run_id === selected.id)}
-              risk={toolkit?.risk ?? {}}
-              onDecide={() => onDecide(selected.id)}
-              onError={onError}
-            />
-          ) : selected ? (
-            <RunDetail
-              key={selected.id}
-              run={selected}
-              events={events.filter((e) => e.run_id === selected.id)}
-              mandate={mandates.find((m) => m.id === selected.mandate_id)}
-              merchants={catalog?.merchants ?? []}
-              onDecide={() => onDecide(selected.id)}
-              onError={onError}
-            />
-          ) : (
-            <Sheet className="grid place-items-center p-12 text-center text-muted">
-              <p>Pick something on the left to see what happened.</p>
-            </Sheet>
-          )}
-        </section>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Tabs
+          look="pill"
+          label="Filter"
+          value={filter}
+          onChange={setFilter}
+          options={(Object.keys(FILTERS) as Filter[]).map((id) => ({ id, label: id }))}
+        />
+        <Input
+          type="search"
+          aria-label="Search the history"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by request, customer, merchant or person"
+          className="ml-auto max-w-xs"
+        />
       </div>
+
+      {visible.length === 0 ? (
+        <p className="mt-4 rounded-2xl bg-sheet p-5 text-sm text-muted">
+          {runs.length === 0 ? 'No activity yet.' : 'Nothing matches this filter.'}
+        </p>
+      ) : (
+        <ul className="mt-4 space-y-2">
+          {visible.map((r) => (
+            <li key={r.id}>
+              <RunRow run={r} title={names[r.scenario ?? '']} onClick={() => onSelect(r.id)} />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

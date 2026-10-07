@@ -1,4 +1,4 @@
-import { ChevronDown, Copy, FileSearch, TriangleAlert } from 'lucide-react'
+import { ChevronDown, Copy, FileSearch, Headset, ShoppingCart, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Decide } from './Decide'
@@ -7,7 +7,7 @@ import { money, requestParty, requestTitle, sameAmountBefore, when } from './lib
 import { RunDetail } from './RunDetail'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
-import { Drawer, Hint, TextLink } from './ui'
+import { Drawer, Hint, Sheet, TextLink } from './ui'
 import { useTurn } from './useTurn'
 
 const SHOWN = 3
@@ -18,15 +18,13 @@ interface Props {
   mandates: Mandate[]
   catalog: Catalog | null
   toolkit: ToolkitInfo | null
-  // Smaller type, for the panel beside the inbox list.
-  compact?: boolean
   // Open the dossier in place, under the decision, instead of in a sheet over the screen.
   inline?: boolean
   onDone?: (approved: boolean) => void
   onError: (message: string) => void
 }
 
-type Behind = Omit<Props, 'compact' | 'inline' | 'onDone'>
+type Behind = Omit<Props, 'inline' | 'onDone'>
 
 /** Everything behind a task: the message, the facts, the dossier, the log and the proof. */
 function TaskDetail({ run, events, mandates, catalog, toolkit, onError }: Behind) {
@@ -64,7 +62,6 @@ export function DecisionPanel({
   mandates,
   catalog,
   toolkit,
-  compact,
   inline,
   onDone,
   onError,
@@ -110,65 +107,97 @@ export function DecisionPanel({
   // The reasons that matter most, a few at a time; the rest are in the dossier.
   const why = [...reasons, ...signals.map((s) => SIGNALS[s].text)]
 
+  const Agent = support ? Headset : ShoppingCart
+
   return (
-    <div className="flex w-full flex-col items-center text-center">
-      <p className="eyebrow text-hold">
-        <span className="hold-dot" aria-hidden /> The agent stopped
-        {slots > 1 && (
-          <span>
-            · approval {approved.length + 1} of {slots}
-          </span>
-        )}
-      </p>
-      {amount != null && (
-        <p
-          className="figure mt-4 text-figure"
-        >
-          {money(amount, currency)}
-        </p>
-      )}
-      <p className={`mt-3 max-w-prose text-muted ${compact ? '' : 'text-lg'}`}>
-        {what}
-        {to && (
-          <>
-            , to <span translate="no">{to}</span>
-          </>
-        )}
-      </p>
-
-      <ul className={`w-full max-w-xl space-y-2 text-left ${compact ? 'mt-6' : 'mt-8'}`}>
-        {twin && (
-          <li className="enter flex gap-3 rounded-2xl bg-stop-soft px-4 py-3 text-stop">
-            <Copy className="mt-0.5 size-5 shrink-0" aria-hidden />
-            <span>
-              The same amount was already approved before,{' '}
-              <span translate="no">{when(twin.at)}</span>. Check that it is not a duplicate.
+    <Sheet className="view w-full overflow-hidden text-left">
+      <div className="px-6 pt-7 pb-6 sm:px-8">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted">
+          <Agent className="size-4" aria-hidden />
+          {support ? 'The support agent wants' : 'The buying agent wants'}
+          {slots > 1 && (
+            <span className="text-hold">
+              · approval {approved.length + 1} of {slots}
             </span>
-          </li>
-        )}
-        {why.slice(0, SHOWN).map((reason) => (
-          <li key={reason} className="enter flex gap-3 rounded-2xl bg-hold-soft px-4 py-3">
-            <TriangleAlert className="mt-0.5 size-5 shrink-0 text-hold" aria-hidden />
-            <span>{reason}</span>
-          </li>
-        ))}
-      </ul>
-      {why.length > SHOWN && (
-        <TextLink onClick={() => setOpen(true)} className="mt-3 text-sm">
-          +{why.length - SHOWN} more in the dossier
-        </TextLink>
-      )}
-      {turn && (
-        <p className="mt-5 text-sm font-semibold text-hold">
-          This step is for the group <span translate="no">{turn}</span>
+          )}
         </p>
-      )}
+        <h1 className="title mt-2.5 text-title">{what}</h1>
+        {(amount != null || to) && (
+          <p className="mt-2 text-muted">
+            {amount != null && (
+              <strong translate="no" className="figure text-xl text-ink">
+                {money(amount, currency)}
+              </strong>
+            )}
+            {to && (
+              <>
+                {' '}
+                to <span translate="no">{to}</span>
+              </>
+            )}
+          </p>
+        )}
+      </div>
 
-      <div className={`w-full ${compact ? 'mt-6' : 'mt-8'}`}>
+      <div className="grid gap-x-4 gap-y-2 border-t border-line px-6 py-5 sm:grid-cols-[9rem_1fr] sm:px-8">
+        <h2 className="pt-0.5 text-sm font-bold text-muted">Why it stopped</h2>
+        <div>
+          <ul className="space-y-2">
+            {twin && (
+              <li className="enter flex gap-2.5 text-stop">
+                <Copy className="mt-1 size-4 shrink-0" aria-hidden />
+                <span>
+                  The same amount was already approved before,{' '}
+                  <span translate="no">{when(twin.at)}</span>. Check that it is not a duplicate.
+                </span>
+              </li>
+            )}
+            {why.slice(0, SHOWN).map((reason) => (
+              <li key={reason} className="enter flex gap-2.5">
+                <TriangleAlert className="mt-1 size-4 shrink-0 text-hold" aria-hidden />
+                <span>{reason}</span>
+              </li>
+            ))}
+          </ul>
+          {why.length > SHOWN && (
+            <TextLink onClick={() => setOpen(true)} className="mt-2 text-sm">
+              +{why.length - SHOWN} more in the dossier
+            </TextLink>
+          )}
+          {turn && (
+            <p className="mt-3 text-sm font-semibold text-hold">
+              This step is for the group <span translate="no">{turn}</span>
+            </p>
+          )}
+          <p className="mt-3 flex items-center gap-1.5 text-sm">
+            <TextLink onClick={() => setOpen(inline ? !open : true)} aria-expanded={inline ? open : undefined}>
+              <FileSearch className="size-4" aria-hidden />
+              {inline && open ? 'Hide the dossier' : 'See the full dossier'}
+              {inline && (
+                <ChevronDown
+                  className={`size-4 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              )}
+            </TextLink>
+            <Hint>
+              What is on record about this customer and this action: past requests, what PayPal says,
+              and signs that the message was written to steer the agent.
+            </Hint>
+          </p>
+        </div>
+      </div>
+
+      <div className="border-t border-line bg-wash px-6 py-6 sm:px-8">
         <Decide
           key={approved.length}
           runId={run.id}
-          approveLabel={support ? 'Approve' : 'Approve payment'}
+          approveLabel={
+            <>
+              {support ? 'Approve' : 'Approve payment'}
+              {amount != null && <span translate="no">{money(amount, currency)}</span>}
+            </>
+          }
           rejectLabel={support ? 'Reject' : 'Reject payment'}
           effect={
             <>
@@ -196,22 +225,6 @@ export function DecisionPanel({
           onError={onError}
         />
       </div>
-      <p className="mt-6 flex items-center gap-1.5">
-        <TextLink onClick={() => setOpen(inline ? !open : true)} aria-expanded={inline ? open : undefined}>
-          <FileSearch className="size-4" aria-hidden />
-          {inline && open ? 'Hide the dossier' : 'See the full dossier'}
-          {inline && (
-            <ChevronDown
-              className={`size-4 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
-              aria-hidden
-            />
-          )}
-        </TextLink>
-        <Hint>
-          What is on record about this customer and this action: past requests, what PayPal says,
-          and signs that the message was written to steer the agent.
-        </Hint>
-      </p>
       {open && !inline && (
         <TaskSheet
           run={run}
@@ -224,7 +237,7 @@ export function DecisionPanel({
         />
       )}
       {open && inline && (
-        <div ref={below} className="view mt-8 w-full scroll-mt-4 border-t border-line pt-6 text-left">
+        <div ref={below} className="view scroll-mt-4 border-t border-line px-6 py-6 sm:px-8">
           <TaskDetail
             run={run}
             events={events}
@@ -235,6 +248,6 @@ export function DecisionPanel({
           />
         </div>
       )}
-    </div>
+    </Sheet>
   )
 }

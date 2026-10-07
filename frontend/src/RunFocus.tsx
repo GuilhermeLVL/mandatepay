@@ -26,7 +26,7 @@ import type { Navigate } from './route'
 import { Pipeline } from './RunDetail'
 import type { AgentKind } from './TaskLauncher'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
-import { Button, Hint, PageHeader, Sheet, TextLink } from './ui'
+import { Button, Hint, Sheet, TextLink } from './ui'
 
 interface Props {
   run: Run | undefined
@@ -40,8 +40,6 @@ interface Props {
   waiting: string[]
   onStart: (kind: AgentKind, task: string, scenario: string | null) => void
   onGo: Navigate
-  // Which step of the guide is on screen, which can trail the run itself by a moment.
-  onStep: (step: 1 | 2 | 3) => void
   // The opening has been shown once; coming back to this task does not replay it.
   onPlayed: () => void
   onError: (message: string) => void
@@ -117,7 +115,7 @@ export function Origin({ origin }: { origin: Provenance }) {
   )
 }
 
-/** The frame of a request being followed: where you are, what was asked, and the step on a card. */
+/** The frame of a request being followed: which agent, what was asked, and the step on a card. */
 function Stage({
   agent,
   title,
@@ -128,16 +126,11 @@ function Stage({
   children: ReactNode
 }) {
   return (
-    <div className="mx-auto w-full max-w-7xl py-7">
-      <PageHeader
-        eyebrow={
-          <>
-            <FlaskConical className="size-3.5" aria-hidden /> Test · {agent}
-          </>
-        }
-        title={title}
-      />
-      <Sheet className="view mt-5 flex flex-col items-center px-5 py-12 text-center sm:px-10">
+    <div className="mx-auto w-full max-w-3xl pt-3 pb-16">
+      <Sheet className="view flex flex-col items-center px-6 py-10 text-center sm:px-10">
+        <p className="mb-8 text-sm font-semibold text-muted">
+          {agent} · {title}
+        </p>
         {children}
       </Sheet>
     </div>
@@ -155,7 +148,6 @@ export function RunFocus({
   waiting,
   onStart,
   onGo,
-  onStep,
   onPlayed,
   onError,
 }: Props) {
@@ -177,7 +169,6 @@ export function RunFocus({
   }, [runId, fresh])
 
   const step = act < 2 ? 1 : runStep(run)
-  useEffect(() => onStep(step), [step, onStep])
   const played = act === 2 && fresh && run !== undefined
   useEffect(() => {
     if (played) onPlayed()
@@ -235,8 +226,7 @@ export function RunFocus({
 
   if (step === 2) {
     return (
-      <Stage key="decide" agent={support ? 'Support agent' : 'Buying agent'} title={title}>
-        <div className="w-full max-w-3xl">
+      <div key="decide" className="mx-auto flex w-full max-w-3xl flex-col items-center pt-3 pb-16">
         <DecisionPanel
           run={run}
           events={events}
@@ -245,11 +235,10 @@ export function RunFocus({
           toolkit={toolkit}
           onError={onError}
         />
-        </div>
         <TextLink onClick={() => onGo('home')} className="mt-6 text-sm">
           <Inbox className="size-4" aria-hidden /> Decide later, from the inbox
         </TextLink>
-      </Stage>
+      </div>
     )
   }
 
@@ -268,20 +257,21 @@ export function RunFocus({
   return (
     <Stage key="result" agent={support ? 'Support agent' : 'Buying agent'} title={title}>
       <span
-        className={`medal mb-7 grid size-24 place-items-center rounded-full text-figure ${good ? 'bg-mint-soft text-mint' : 'bg-stop-soft text-stop'}`}
+        className={`medal mb-5 grid size-14 place-items-center rounded-full text-title ${good ? 'bg-mint-soft text-mint' : 'bg-stop-soft text-stop'}`}
       >
         {good ? <Check aria-hidden /> : <X aria-hidden />}
       </span>
-      <h1 className="display max-w-[16ch] text-display">
+      <h1 className="title text-title">
         {HEADLINE[ending][0]} <em>{HEADLINE[ending][1]}</em>
       </h1>
-      <p className="mt-4 max-w-prose text-lg text-muted">
+      <p className="mt-2 max-w-prose text-muted">
         {!good && run.reason ? run.reason : story.text}
       </p>
-      <p className="mt-2 mb-6 max-w-prose text-sm text-muted">
-        {title.replace(/\.$/, '')}
-        {amount != null && <> · {money(amount, currency)}</>}
-      </p>
+      {amount != null && (
+        <p translate="no" className="figure mt-3 mb-6 text-xl">
+          {money(amount, currency)}
+        </p>
+      )}
       <Origin origin={origin} />
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         {waiting.length > 0 ? (

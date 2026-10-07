@@ -1,4 +1,4 @@
-import { Banknote, BellRing, BookOpen, Bot, PlugZap, Settings, UsersRound } from 'lucide-react'
+import { Banknote, BellRing, BookOpen, Bot, PlugZap, UsersRound } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
 import type { Navigate } from './route'
@@ -49,18 +49,10 @@ export function SetupView({
   const ready = setup.models.filter((m) => m.order !== null && m.configured)
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 py-7">
+    <div className="mx-auto w-full max-w-4xl space-y-6 py-7">
       <PageHeader
-        eyebrow={
-          <>
-            <Settings className="size-3.5" aria-hidden /> Setup
-          </>
-        }
-        title={
-          <>
-            It works right away. <em>Connect</em> when you want.
-          </>
-        }
+        title="Connection"
+        lead="It works right away. Connect when you want."
       />
 
       <Card

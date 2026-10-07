@@ -101,7 +101,6 @@ function screens(ids) {
     { name: 'run-result-blocked', hash: `#console/run/${ids.blocked}`, wait: 3400 },
     { name: 'inbox', hash: '#console' },
     { name: 'inbox-item-support', hash: `#console/inbox/${ids.supportWaiting}` },
-    { name: 'inbox-decided', hash: '#console', act: click('Decided'), enOnly: true },
     { name: 'activity', hash: '#console/activity' },
     { name: 'activity-waiting', hash: `#console/activity/${ids.waiting}` },
     { name: 'activity-waiting-support', hash: `#console/activity/${ids.supportWaiting}` },

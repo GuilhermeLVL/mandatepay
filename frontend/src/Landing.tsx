@@ -183,7 +183,7 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
                 to refund. Or write your own and let a real model try.
               </p>
             </div>
-            <Button variant="approve" className="px-6 py-3 text-base" onClick={onEnter}>
+            <Button variant="gold" className="px-6 py-3 text-base" onClick={onEnter}>
               Open the console <ArrowRight className="size-4" aria-hidden />
             </Button>
           </div>
