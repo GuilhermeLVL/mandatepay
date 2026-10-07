@@ -1,13 +1,12 @@
-import { ArrowRight, RotateCcw } from 'lucide-react'
+import { ArrowRight, Headset, RotateCcw, ShoppingCart } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { api } from './api'
 import { budgetUsage } from './lib'
 import { MandatesView } from './MandatesView'
-import { RoutingEditor } from './RoutingEditor'
+import { RoutingEditor, type RulesPart } from './RoutingEditor'
 import { SelfTest } from './SelfTest'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
 import { Button, Meter, PageHeader, Sheet, Tabs } from './ui'
-import { control } from './styles'
 
 interface Props {
   runs: Run[]
@@ -24,9 +23,7 @@ interface Props {
   onError: (message: string) => void
 }
 
-type Tab = 'support' | 'people' | 'buying'
-
-/** Everything an agent is allowed to do without asking, for both agents. */
+/** Everything an agent is allowed to do without asking: one list of rules, then the limits. */
 export function RulesView({
   runs,
   events,
@@ -42,8 +39,10 @@ export function RulesView({
 }: Props) {
   const mandate = mandates.find((m) => !m.revoked)
   const used = mandate ? budgetUsage(runs, mandate.id) : null
-  // One subject on screen at a time.
-  const [tab, setTab] = useState<Tab>('support')
+  // Three views of the same rules; each keeps what was typed in it.
+  const [tab, setTab] = useState<RulesPart>('rules')
+  // With a rule open in the editor, the limits step aside.
+  const [editing, setEditing] = useState(false)
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 py-7">
       <PageHeader
@@ -60,62 +59,61 @@ export function RulesView({
         value={tab}
         onChange={setTab}
         options={[
-          { id: 'support', label: 'Support agent' },
-          { id: 'people', label: 'Who decides' },
-          { id: 'buying', label: 'Buying agent' },
+          { id: 'rules', label: 'Rules' },
+          { id: 'people', label: 'Lists and people' },
+          { id: 'templates', label: 'Templates' },
         ]}
       />
 
-      {tab === 'support' && (
-      <section className="enter">
-        <p className="mb-4 max-w-prose text-sm text-muted">
-          Applies to every PayPal Agent Toolkit call the agent makes on the shop's account.
-        </p>
-        {toolkit ? (
-          <GuardRules toolkit={toolkit} onSaved={onToolkitChange} onError={onError} />
-        ) : (
-          <Sheet className="p-5 text-sm text-muted">Loading the current rules.</Sheet>
-        )}
-      </section>
-      )}
+      <RoutingEditor
+        events={events}
+        part={tab}
+        onPart={setTab}
+        onEditing={setEditing}
+        onError={onError}
+      />
 
-      {tab === 'people' && (
-      <section className="enter">
-        <p className="mb-4 max-w-prose text-sm text-muted">
-          Send requests to the right people, ask for more than one approval, and make exceptions
-          for the customers you trust. These apply to the support agent.
-        </p>
-        <RoutingEditor events={events} onError={onError} />
-      </section>
-      )}
-
-      {tab === 'buying' && (
-      <section className="enter">
-        <p className="mb-4 max-w-prose text-sm text-muted">
-          The agent that buys can only pay inside a budget you signed.
-        </p>
-        {mandate && used && (
-          <Sheet className="mb-4 grid gap-4 p-5 sm:grid-cols-2">
-            <Meter
-              label="Today"
-              value={used.today}
-              max={Number(mandate.daily_budget)}
-              currency={mandate.currency}
-            />
-            <Meter
-              label="In total"
-              value={used.total}
-              max={Number(mandate.total_budget)}
-              currency={mandate.currency}
-            />
-          </Sheet>
-        )}
-        <MandatesView mandates={mandates} catalog={catalog} onChange={onChange} onError={onError} />
-      </section>
+      {tab === 'rules' && !editing && (
+        <section className="enter space-y-3">
+          <div>
+            <h2 className="font-bold text-ink">Limits</h2>
+            <p className="mt-1 max-w-prose text-sm text-muted">
+              What applies when no rule with conditions matches.
+            </p>
+          </div>
+          {toolkit ? (
+            <GuardRules toolkit={toolkit} onSaved={onToolkitChange} onError={onError} />
+          ) : (
+            <Sheet className="p-5 text-sm text-muted">Loading the current rules.</Sheet>
+          )}
+          <h3 className="flex items-center gap-2 px-1 pt-3 text-sm font-bold text-muted">
+            <ShoppingCart className="size-4" aria-hidden /> Buying agent
+          </h3>
+          <p className="max-w-prose px-1 text-sm text-muted">
+            The agent that buys can only pay inside a budget you signed.
+          </p>
+          {mandate && used && (
+              <Sheet className="grid gap-4 p-5 sm:grid-cols-2">
+                <Meter
+                  label="Today"
+                  value={used.today}
+                  max={Number(mandate.daily_budget)}
+                  currency={mandate.currency}
+                />
+                <Meter
+                  label="In total"
+                  value={used.total}
+                  max={Number(mandate.total_budget)}
+                  currency={mandate.currency}
+                />
+              </Sheet>
+          )}
+          <MandatesView mandates={mandates} catalog={catalog} onChange={onChange} onError={onError} />
+        </section>
       )}
 
       {/* Clearing everything is not a view of the rules: it sits apart, at the end. */}
-      {canRestart && <Restart onRestart={onRestart} />}
+      {tab === 'rules' && !editing && canRestart && <Restart onRestart={onRestart} />}
     </div>
   )
 }
@@ -197,47 +195,59 @@ function GuardRules({
     }
   }
 
-  const input = `mt-1 ${control}`
+  // A value written inside a sentence: as wide as what it holds, not as the line.
+  const slot =
+    'mx-1.5 inline-block rounded-lg border border-line bg-wash px-2 py-0.5 text-center font-bold text-brand-deep'
 
   return (
     <Sheet className="p-6">
-      <form onSubmit={save} onChange={() => setSaved(false)} className="grid gap-5 sm:grid-cols-3">
-        <label className="text-sm text-muted">
-          Refund without asking up to ({policy.currency})
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            required
-            value={refund}
-            onChange={(e) => setRefund(e.target.value)}
-            className={input}
-          />
-          <span className="mt-1 block text-xs">0 means every refund waits for a person.</span>
-        </label>
-        <label className="text-sm text-muted">
-          Largest order or invoice without asking ({policy.currency})
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={maxAmount}
-            onChange={(e) => setMaxAmount(e.target.value)}
-            className={input}
-          />
-          <span className="mt-1 block text-xs">Leave empty for no amount limit.</span>
-        </label>
-        <label className="text-sm text-muted">
-          Email domains invoices may go to
-          <input
-            value={domains}
-            onChange={(e) => setDomains(e.target.value)}
-            placeholder="client.com, partner.org"
-            className={input}
-          />
-          <span className="mt-1 block text-xs">Anything else is blocked. Empty allows any.</span>
-        </label>
-        <div className="flex items-center gap-3 sm:col-span-3">
+      <h3 className="flex items-center gap-2 text-sm font-bold text-muted">
+        <Headset className="size-4" aria-hidden /> Support agent
+      </h3>
+      <form onSubmit={save} onChange={() => setSaved(false)} className="mt-3">
+        <p className="text-lg leading-loose">
+          <label>
+            Refunds on its own up to
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              value={refund}
+              onChange={(e) => setRefund(e.target.value)}
+              className={`${slot} w-24`}
+            />
+          </label>
+          <span translate="no">{policy.currency}</span>.{' '}
+          <label>
+            Creates orders and invoices on its own up to
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={maxAmount}
+              placeholder="∞"
+              onChange={(e) => setMaxAmount(e.target.value)}
+              className={`${slot} w-24`}
+            />
+          </label>
+          <span translate="no">{policy.currency}</span>.{' '}
+          <label>
+            Sends invoices only to
+            <input
+              value={domains}
+              onChange={(e) => setDomains(e.target.value)}
+              placeholder="client.com, partner.org"
+              className={`${slot} w-60`}
+            />
+          </label>
+          .
+        </p>
+        <p className="mt-2 text-xs text-muted">
+          0 means every refund waits for a person. An empty amount means no limit; no domain
+          means any address. Anything beyond these stops and asks a person.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button type="submit" variant="primary">
             Save rules
           </Button>

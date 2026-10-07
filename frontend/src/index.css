@@ -56,6 +56,11 @@ body {
   @apply bg-paper text-ink font-sans antialiased;
 }
 
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--color-brand-deep);
+}
+
 :focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
