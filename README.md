@@ -191,6 +191,9 @@ Sandbox, or simulated.
 - **Decide**: described above.
 - **History**: every request, searchable and filtered by how it ended. A request opens on a
   page of its own, with the proof file; the tamper-evident log is one link away.
+  "Analysis" reads the same history as answers: where every request went, which rules stop
+  what people approve anyway, how long requests wait, who receives most of the money, what
+  deserves a second look, and a sample for an auditor to test.
 - **Rules**: the rules with conditions as one list, each read as a sentence, with an editor
   for open conditions (any field, groups, your own fields), a library of templates by area
   (support, purchasing, billing, sales, expenses, Brazil), a view that tries a

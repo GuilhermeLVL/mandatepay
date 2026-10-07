@@ -1,5 +1,6 @@
 import { ArrowLeft, Ban, Check, Download, Hand, Loader, ScrollText, type LucideIcon } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
+import { AnalysisView } from './AnalysisView'
 import { download } from './api'
 import { requestAmount, requestTitle, statusOf, when, type Tone } from './lib'
 import { RunDetail } from './RunDetail'
@@ -37,6 +38,8 @@ const MARK: Record<Tone, [LucideIcon, 'brand' | 'mint' | 'gold' | 'stop']> = {
   hold: [Hand, 'gold'],
   stop: [Ban, 'stop'],
 }
+
+const ANALYSIS = 'analysis'
 
 /** One request in the history: how it stands, what was asked, by which agent, and how much. */
 function RunRow({
@@ -104,6 +107,8 @@ export function RunsView({
       .filter(Boolean)
       .some((text) => String(text).toLowerCase().includes(wanted))
   const visible = runs.filter(FILTERS[filter]).filter(matches)
+  // The analysis is a view of the history with an address of its own.
+  const analysing = selectedId === ANALYSIS
   const selected = runs.find((r) => r.id === selectedId)
 
   if (selected) {
@@ -158,36 +163,56 @@ export function RunsView({
         </div>
       </PageHeader>
 
-      <div className="mt-5 flex flex-wrap items-center gap-3">
+      <div className="mt-4">
         <Tabs
-          look="pill"
-          label="Filter"
-          value={filter}
-          onChange={setFilter}
-          options={(Object.keys(FILTERS) as Filter[]).map((id) => ({ id, label: id }))}
-        />
-        <Input
-          type="search"
-          aria-label="Search the history"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by request, customer, merchant or person"
-          className="ml-auto max-w-xs"
+          label="History"
+          value={analysing ? 'analysis' : 'requests'}
+          onChange={(next) => (next === 'analysis' ? onSelect(ANALYSIS) : onBack())}
+          options={[
+            { id: 'requests', label: 'Requests' },
+            { id: 'analysis', label: 'Analysis' },
+          ]}
         />
       </div>
 
-      {visible.length === 0 ? (
-        <p className="mt-4 rounded-2xl bg-sheet p-5 text-sm text-muted">
-          {runs.length === 0 ? 'No requests yet.' : 'Nothing matches this filter.'}
-        </p>
+      {analysing ? (
+        <div className="mt-5">
+          <AnalysisView runs={runs} events={events} mandates={mandates} onSelect={onSelect} />
+        </div>
       ) : (
-        <ul className="mt-4 space-y-2">
-          {visible.map((r, i) => (
-            <li key={r.id} className="enter" style={{ '--i': Math.min(i, 10) } as CSSProperties}>
-              <RunRow run={r} title={names[r.scenario ?? '']} onClick={() => onSelect(r.id)} />
-            </li>
-          ))}
-        </ul>
+        <>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <Tabs
+            look="pill"
+            label="Filter"
+            value={filter}
+            onChange={setFilter}
+            options={(Object.keys(FILTERS) as Filter[]).map((id) => ({ id, label: id }))}
+          />
+          <Input
+            type="search"
+            aria-label="Search the history"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by request, customer, merchant or person"
+            className="ml-auto max-w-xs"
+          />
+        </div>
+
+        {visible.length === 0 ? (
+          <p className="mt-4 rounded-2xl bg-sheet p-5 text-sm text-muted">
+            {runs.length === 0 ? 'No requests yet.' : 'Nothing matches this filter.'}
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-2">
+            {visible.map((r, i) => (
+              <li key={r.id} className="enter" style={{ '--i': Math.min(i, 10) } as CSSProperties}>
+                <RunRow run={r} title={names[r.scenario ?? '']} onClick={() => onSelect(r.id)} />
+              </li>
+            ))}
+          </ul>
+        )}
+        </>
       )}
     </div>
   )
