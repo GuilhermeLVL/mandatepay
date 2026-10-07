@@ -1,3 +1,4 @@
+import { ProviderRecord } from './ProviderRecord'
 import { Banknote, Bot, Check, CircleDot, Hand, Minus, ShieldCheck, UserRound, X } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { Dossier } from './Dossier'
@@ -378,6 +379,8 @@ function ReceiptCard({ run }: { run: Run }) {
         <dt className="text-muted">Signature</dt>
         <dd className="font-mono text-xs break-all">{short(receipt.signature, 32)}</dd>
       </dl>
+      {/* A new payment starts with the comparison closed. */}
+      <ProviderRecord key={receipt.provider_payment_id} run={run} />
     </section>
   )
 }

@@ -89,6 +89,35 @@ export interface Simulation {
   after: Record<Verdict, number>
 }
 
+/** What the payment provider itself holds about a payment. */
+export interface ProviderRecordData {
+  provider: string
+  // Made up by the test gateway: no provider holds it.
+  simulated: boolean
+  payment_id: string
+  item_id: string | null
+  transaction_id: string | null
+  status: string
+  receiver: string | null
+  amount: string | null
+  currency: string | null
+  fee: string | null
+  reference: string | null
+  created_at: string | null
+  completed_at: string | null
+  error: string | null
+  fetched_at: string
+  raw: unknown
+  raw_hash: string
+}
+
+/** The record beside what was asked and approved; `match` is null while the provider has not said. */
+export interface ProviderCheck {
+  record: ProviderRecordData
+  check: { what: string; asked: string | null; approved: string | null; recorded: string | null; match: boolean | null }[]
+  matches: boolean
+}
+
 /** The sign-in header, when someone is signed in. Every request to the server carries it. */
 export function authHeaders(): Record<string, string> {
   const code = storedCode()
@@ -203,6 +232,7 @@ export const api = {
   sendRequest: (body: unknown) => post<Run>('/requests', body),
   previewRequest: (body: unknown) => post<Preview>('/requests/preview', body),
   dossier: (runId: string) => request<DossierData>(`/runs/${runId}/dossier`),
+  providerRecord: (runId: string) => request<ProviderCheck>(`/runs/${runId}/provider-record`),
   setup: () => request<SetupStatus>('/setup'),
   setupCheck: (target: string) =>
     post<{ ok: boolean; detail: string }>('/setup/check', { target }),

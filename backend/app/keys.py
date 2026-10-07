@@ -57,6 +57,7 @@ ROUTE_SCOPES: dict[tuple[str, str], str] = {
     ("GET", "/approvals/insights"): "requests:read",
     ("GET", "/export/runs.csv"): "requests:read",
     ("GET", "/audit"): "requests:read",
+    ("GET", "/runs/{run_id}/provider-record"): "requests:read",
     ("GET", "/audit/verify"): "requests:read",
     ("GET", "/audit/stream"): "requests:read",
     ("POST", "/evidence/verify"): "requests:read",

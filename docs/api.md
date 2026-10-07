@@ -283,7 +283,7 @@ The list is in `backend/app/keys.py`, and a test fails when an endpoint is in no
 | Scope | Opens |
 | :-- | :-- |
 | `requests:write` | `POST /agent/runs`, `POST /agent/preview`, `POST /toolkit/runs`, `POST /toolkit/preview`, `POST /requests`, `POST /requests/preview`, `POST /requests/{run_id}/outcome` |
-| `requests:read` | `GET /runs`, `GET /runs/{run_id}`, `GET /runs/{run_id}/evidence`, `GET /runs/{run_id}/dossier`, `GET /approvals`, `GET /approvals/insights`, `GET /export/runs.csv`, `GET /audit`, `GET /audit/verify`, `GET /audit/stream`, `POST /evidence/verify` |
+| `requests:read` | `GET /runs`, `GET /runs/{run_id}`, `GET /runs/{run_id}/evidence`, `GET /runs/{run_id}/provider-record`, `GET /runs/{run_id}/dossier`, `GET /approvals`, `GET /approvals/insights`, `GET /export/runs.csv`, `GET /audit`, `GET /audit/verify`, `GET /audit/stream`, `POST /evidence/verify` |
 | `decisions:write` | `POST /approvals/{run_id}`, `POST /runs/{run_id}/again` |
 | `rules:read` | `GET /routing`, `GET /routing/observed`, `GET /routing/fields`, `GET /toolkit`, `GET /mandates`, `GET /catalog`, `GET /setup`, `GET /agents` |
 | `rules:write` | `PUT /routing`, `PUT /toolkit/policy`, `POST /routing/customers/import`, `POST /mandates`, `POST /mandates/{mandate_id}/revoke`, `POST /mandates/{mandate_id}/simulate`, `POST /toolkit/selftest`, `PUT /agents/{agent_id}`, `DELETE /agents/{agent_id}` |
@@ -1329,6 +1329,40 @@ rule that applied, or else the message of each mandate limit that did not pass.
 
 ```bash
 curl $BASE/runs/<run-id>/evidence -o evidence.json
+```
+
+### `GET /runs/{run_id}/provider-record`
+
+Reads what the payment provider itself recorded for the payment of a run, and sets it beside
+what the agent asked for and what was approved here. The numbers of a run are this server's;
+this is the provider's side of them. Nothing is kept: the provider is asked each time.
+
+Only a run of the buying agent that paid has one. A request of a registered agent is carried
+out by the agent's own system, which this server cannot read.
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `record.provider` | string | `paypal` or `mock`. |
+| `record.simulated` | boolean | `true` when the test gateway made the record up: no provider holds it. |
+| `record.payment_id`, `record.item_id`, `record.transaction_id` | string | The payout batch, the item in it and the transaction, as PayPal names them. The last two are null until the payout is processed. |
+| `record.status` | string | The provider's status of the payment. |
+| `record.receiver`, `record.amount`, `record.currency`, `record.fee` | | Who was paid, how much, and what the provider charged. Null until the payout is processed. |
+| `record.reference` | string | The id this server sent with the payment (the intent id), as the provider kept it. |
+| `record.created_at`, `record.completed_at`, `record.error` | | |
+| `record.fetched_at` | datetime | When the provider was asked. |
+| `record.raw` | object | The provider's answer as it came. |
+| `record.raw_hash` | string | SHA-256 of `raw` written with sorted keys and no spaces, hexadecimal. |
+| `check[]` | list | One line for each of `amount`, `currency`, `receiver`, `status`, `reference`: `what`, `asked` (by the agent), `approved` (here), `recorded` (by the provider) and `match`. |
+| `check[].match` | boolean or null | Whether the provider's side agrees with what was approved here; null when the provider has not said yet. Amounts are compared as numbers, text without regard to case. In the Sandbox the receiver is compared with the test account that was paid. |
+| `matches` | boolean | `false` when any line differs. |
+
+**Errors** `404` run not found, the run made no payment, or a simulated payment made before the
+server last started (those are kept in memory only); `502` the provider did not give the record.
+
+```bash
+curl $BASE/runs/<run-id>/provider-record
 ```
 
 ### `POST /evidence/verify`

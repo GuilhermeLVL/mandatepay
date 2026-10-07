@@ -1,11 +1,16 @@
 from decimal import Decimal
 from typing import Protocol
 
+from app.payments.record import ProviderRecord
 from app.schemas import PaymentResult
 
 
 class PaymentError(Exception):
     pass
+
+
+class NoRecord(PaymentError):
+    """The provider answered, and holds no record of this payment."""
 
 
 class PaymentGateway(Protocol):
@@ -17,6 +22,10 @@ class PaymentGateway(Protocol):
 
     async def status(self, payment_id: str) -> str:
         """Current provider status of a payment made with pay()."""
+        ...
+
+    async def record(self, payment_id: str) -> ProviderRecord:
+        """Everything the provider holds about a payment made with pay(), as it holds it."""
         ...
 
 

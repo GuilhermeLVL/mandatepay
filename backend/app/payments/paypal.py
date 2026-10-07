@@ -10,6 +10,7 @@ from decimal import Decimal
 import httpx
 
 from app.payments.gateway import PaymentError
+from app.payments.record import ProviderRecord
 from app.schemas import PaymentResult
 
 
@@ -84,14 +85,42 @@ class PayPalGateway:
             raw={"batch_header": header, "receiver": receiver},
         )
 
-    async def status(self, payment_id: str) -> str:
+    async def _payout(self, payment_id: str) -> dict:
         token = await self._access_token()
         resp = await self._client.get(
             f"/v1/payments/payouts/{payment_id}", headers={"Authorization": f"Bearer {token}"}
         )
         if resp.status_code != 200:
             raise PaymentError(f"PayPal status failed ({resp.status_code}): {resp.text[:300]}")
-        body = resp.json()
+        return resp.json()
+
+    async def status(self, payment_id: str) -> str:
+        body = await self._payout(payment_id)
         # One item per batch here, and the item settles before the batch header does.
         items = body.get("items") or []
         return items[0]["transaction_status"] if items else body["batch_header"]["batch_status"]
+
+    async def record(self, payment_id: str) -> ProviderRecord:
+        body = await self._payout(payment_id)
+        header = body.get("batch_header") or {}
+        # One item per batch here. A batch still being processed has none yet.
+        item = (body.get("items") or [{}])[0]
+        sent = item.get("payout_item") or {}
+        amount = sent.get("amount") or {}
+        errors = item.get("errors") or {}
+        return ProviderRecord(
+            provider=self.name,
+            payment_id=header.get("payout_batch_id", payment_id),
+            item_id=item.get("payout_item_id"),
+            transaction_id=item.get("transaction_id"),
+            status=item.get("transaction_status") or header.get("batch_status", "UNKNOWN"),
+            receiver=sent.get("receiver"),
+            amount=amount.get("value"),
+            currency=amount.get("currency"),
+            fee=(item.get("payout_item_fee") or {}).get("value"),
+            reference=(header.get("sender_batch_header") or {}).get("sender_batch_id"),
+            created_at=header.get("time_created"),
+            completed_at=item.get("time_processed") or header.get("time_completed"),
+            error=errors.get("message") or errors.get("name"),
+            raw=body,
+        )

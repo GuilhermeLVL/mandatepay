@@ -12,6 +12,7 @@ from langgraph.types import Command
 
 from app import agents, dossier, keys, notify, routing
 from app.graph.build import Deps, build_graph, judge_alone
+from app.payments import record as record_of
 from app.payments.gateway import SETTLED, PaymentError
 from app.schemas import (
     ApiKey,
@@ -37,6 +38,10 @@ _RESUMING = "resuming"
 RERUNS = 5
 # Why a run ended that was in the middle of its work when the server went down.
 STOPPED = "The server stopped while this run was working."
+
+
+class NoPayment(Exception):
+    """The run made no payment, so no provider holds a record of it."""
 
 
 class RunConflict(Exception):
@@ -957,6 +962,27 @@ class Runtime:
             ok = False
             log.warning("notice for %s failed: %s", run_id, exc)
         self.store.emit("notification_sent" if ok else "notification_failed", {}, run_id)
+
+    async def provider_record(self, run_id: str) -> dict[str, Any]:
+        """What the provider recorded for the payment of a run, beside this server's side.
+
+        Read from the provider each time it is asked: nothing is kept, so it is never older
+        than the moment it is shown. Raises PaymentError when the provider does not give it.
+        """
+        run = self.store.get_run(run_id)
+        if run is None:
+            raise KeyError(run_id)
+        receipt = run.get("receipt")
+        if not receipt:
+            raise NoPayment("This run made no payment, so there is no record to read.")
+        record = await self.deps.gateway.record(receipt["provider_payment_id"])
+        check = record_of.crosscheck(run, record)
+        return {
+            "record": record.model_dump(mode="json"),
+            "check": check,
+            # Nothing the provider said disagrees with what was approved here.
+            "matches": all(row["match"] is not False for row in check),
+        }
 
     async def settle(self, run_id: str, intent_id: str) -> None:
         """Follow a payment the provider accepted but has not finished processing."""

@@ -18,7 +18,7 @@ from app import agents, dossier, evidence, insights, keys, notify, routing, setu
 from app.catalog import MERCHANTS, OFFERS, SCENARIOS
 from app.config import Settings
 from app.graph.build import Deps, assess
-from app.payments.gateway import PaymentGateway
+from app.payments.gateway import NoRecord, PaymentError, PaymentGateway
 from app.payments.mock import MockGateway
 from app.payments.paypal import PayPalGateway
 from app.planner import (
@@ -44,7 +44,14 @@ from app.schemas import (
     ToolkitRunCreate,
     utcnow,
 )
-from app.service import BadAnswer, KeyNameTaken, NotYourDecision, RunConflict, Runtime
+from app.service import (
+    BadAnswer,
+    KeyNameTaken,
+    NoPayment,
+    NotYourDecision,
+    RunConflict,
+    Runtime,
+)
 from app.store import Store
 from app.toolkit import selftest
 from app.toolkit.demo import POLICY, DemoPayPalAPI, HybridAPI, custom_calls
@@ -779,6 +786,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if run is None:
             raise HTTPException(404, "Run not found")
         return evidence.build(run, runtime.store.events(run_id=run_id), runtime.deps.signer)
+
+    @app.get("/runs/{run_id}/provider-record")
+    async def run_provider_record(run_id: str, request: Request) -> dict:
+        """The provider's own record of the payment, beside what was asked and approved."""
+        try:
+            return await rt(request).provider_record(run_id)
+        except KeyError as exc:
+            raise HTTPException(404, "Run not found") from exc
+        except NoPayment as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except NoRecord as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except PaymentError as exc:
+            raise HTTPException(
+                502, "The payment provider did not give its record. Try again."
+            ) from exc
 
     @app.get("/runs/{run_id}/dossier")
     def run_dossier(run_id: str, request: Request) -> dict:
