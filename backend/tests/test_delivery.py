@@ -243,3 +243,16 @@ def test_restarting_the_demo_can_be_switched_off(tmp_path):
     with TestClient(create_app(settings)) as client:
         assert client.post("/demo/reset", headers=CONFIRM).status_code == 403
         assert client.get("/me").json()["can_restart_demo"] is False
+
+
+def test_evidence_of_a_purchase_says_why_a_person_was_asked(client):
+    mandate_id = client.get("/mandates").json()[0]["id"]
+    body = {"task": "t", "mandate_id": mandate_id, "scenario": "needs_approval"}
+    run_id = client.post("/agent/runs", json=body).json()["id"]
+    wait_for(client, run_id, "awaiting_approval")
+    client.post(f"/approvals/{run_id}", json={"approved": True, "approver": "gui"})
+    wait_for(client, run_id, "paid")
+    approval = client.get(f"/runs/{run_id}/evidence").json()["summary"]["decisions"][0]
+    assert approval["action"] == "pay" and approval["approver"] == "gui"
+    assert approval["why_it_needed_a_person"]
+    assert all(isinstance(reason, str) for reason in approval["why_it_needed_a_person"])

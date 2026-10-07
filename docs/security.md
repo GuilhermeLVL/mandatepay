@@ -278,7 +278,6 @@ because a packet holds the entries of one run only.
   look at that address.
 - **With `max_amount` set to null**, amounts in other currencies are not sent to a person.
 - **Invoice totals ignore discounts.** This only overstates the amount.
-- **`POST /agent/preview` does not apply conditional rules.** A real run can be stricter.
 
 ### Operation
 

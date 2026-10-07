@@ -232,3 +232,24 @@ def test_preview_of_a_purchase(client):
     blocked = preview(offer_id="api-credits-10k", payee="x@elsewhere.example")
     assert blocked["verdict"] == "DENY" and blocked["reasons"]
     assert client.get("/runs").json() == []
+
+
+def test_preview_of_a_purchase_applies_the_conditional_rules(client):
+    mandate_id = client.get("/mandates").json()[0]["id"]
+    doc = client.get("/routing").json()
+    doc["rules"].insert(
+        0,
+        {
+            "name": "Every payment goes to Finance",
+            "when": {"actions": ["payment"]},
+            "then": "review",
+            "route": [{"group": "Finance", "approvals": 1}],
+        },
+    )
+    assert client.put("/routing", json=doc).status_code == 200
+    body = {"task": "t", "mandate_id": mandate_id, "custom": {"offer_id": "api-credits-10k"}}
+    preview = client.post("/agent/preview", json=body).json()
+    # Inside the budget, but the rule stops it, as it would stop the real purchase.
+    assert preview["verdict"] == "REVIEW"
+    assert preview["route"] == [{"group": "Finance", "approvals": 1}]
+    assert preview["rule"]["name"] == "Every payment goes to Finance"

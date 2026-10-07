@@ -54,8 +54,9 @@ graph TD
     D --> L
 ```
 
-- **Facts do not come from the model.** The payee and price of a purchase come from a merchant
-  registry. Before a refund, a capture or an invoice goes out, the guard reads the dispute,
+- **Facts do not come from the model.** The payee of a purchase comes from a merchant
+  registry, and the amount the agent asks for is checked against the listed price: more than
+  the tolerance above it stops for a person. Before a refund, a capture or an invoice goes out, the guard reads the dispute,
   order or invoice back from PayPal and decides on that.
 - **Every recipient is traced to where it came from.** An address that appears only in the
   message the agent read, and not on the PayPal record, stops for a person and is labelled so.

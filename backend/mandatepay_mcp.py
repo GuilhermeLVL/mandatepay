@@ -72,14 +72,20 @@ def list_waiting() -> list[dict[str, Any]]:
     waiting = []
     for run in _call("GET", "/approvals"):
         current = run.get("current") or {}
-        route = current.get("routing") or {}
+        # A support request keeps its route on the call that stopped; a purchase, on the run.
+        route = current.get("routing") or run.get("routing") or {}
+        failed = [
+            r["message"]
+            for r in (run.get("decision") or {}).get("rules", [])
+            if r["outcome"] != "ALLOW"
+        ]
         waiting.append(
             {
                 "run_id": run["id"],
                 "task": run["task"],
                 "action": current.get("tool") or "pay",
                 "amount": (current.get("facts") or run.get("intent") or {}).get("amount"),
-                "reasons": route.get("reasons") or (run.get("decision") or {}).get("rules"),
+                "reasons": route.get("reasons") or failed,
                 "route": route.get("route", []),
                 "approved_so_far": [a["approver"] for a in run.get("approvals") or []],
             }

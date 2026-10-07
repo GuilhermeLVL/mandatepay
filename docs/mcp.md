@@ -91,8 +91,9 @@ carries the HTTP status and the API's `detail`.
 | `observed_report` | none | The body of [`GET /routing/observed`](api.md#get-routingobserved). |
 | `list_offers` | none | The offers of the demo catalog, with listed prices. |
 
-For a waiting payment of the buying agent, `list_waiting` reports `action` as `pay`, `route` as
-an empty list, and under `reasons` the result of every rule of the budget, passed or not.
+For a waiting payment of the buying agent, `list_waiting` reports `action` as `pay`, the
+`route` a conditional rule gave it, and under `reasons` the message of each limit or rule that
+stopped it.
 
 ### Customers, groups and rules
 

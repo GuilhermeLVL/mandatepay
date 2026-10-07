@@ -399,7 +399,8 @@ curl -X POST $BASE/agent/runs -H "Content-Type: application/json" -d '{
 
 ### `POST /agent/preview`
 
-Says what the mandate would do with a hand-built purchase. Nothing is paid or stored.
+Says what the mandate and the conditional rules would do with a hand-built purchase. Nothing
+is paid or stored.
 
 **Body** the same as `POST /agent/runs`. `custom` is required.
 
@@ -407,14 +408,13 @@ Says what the mandate would do with a hand-built purchase. Nothing is paid or st
 
 | Field | Type | Meaning |
 | :-- | :-- | :-- |
-| `verdict` | `ALLOW`, `REVIEW` or `DENY` | Answer of the mandate limits. |
-| `reasons` | list of strings | Message of each rule that did not pass. |
-| `route` | list | Always `[]`. |
-| `rule` | null | Always `null`. |
+| `verdict` | `ALLOW`, `REVIEW` or `DENY` | Answer after the mandate limits and the conditional rules. |
+| `reasons` | list of strings | Message of each limit that did not pass, and of the rule that applied. |
+| `route` | list | Who has to approve, in order, when a rule routes the payment. Empty otherwise. |
+| `rule` | object or null | `id` and `name` of the conditional rule that applied. |
 
-This endpoint evaluates the mandate limits only. It does not apply
-[conditional rules](rules.md#what-a-rule-does-to-a-payment), so a real run can be stricter than
-its preview.
+The answer is the one a real run would get: the mandate limits first, then the
+[conditional rules](rules.md#what-a-rule-does-to-a-payment).
 
 **Errors** `404` mandate not found; `422` no `custom`, or an unknown offer.
 
@@ -764,8 +764,8 @@ Builds a signed evidence packet for a run. See
 | `signature` | string | Ed25519 signature of the digest, base64. |
 | `public_key` | string | Public key that signed it, base64. |
 
-For a payment of the buying agent, `why_it_needed_a_person` is empty in the current code. The
-reasons are in `run.decision.rules`.
+For a payment of the buying agent, `why_it_needed_a_person` holds the reasons of the conditional
+rule that applied, or else the message of each mandate limit that did not pass.
 
 **Errors** `404` run not found.
 

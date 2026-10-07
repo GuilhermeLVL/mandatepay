@@ -60,11 +60,20 @@ def decisions(run: dict[str, Any], events: list[AuditEvent]) -> list[dict[str, A
                     "recipients": [intent["payee"]] if intent.get("payee") else [],
                     "recipient_origins": {},
                     "verified_with_paypal": False,
-                    "why_it_needed_a_person": (run.get("decision") or {}).get("reasons", []),
+                    "why_it_needed_a_person": _payment_reasons(run),
                     "log_entry": event.seq,
                 }
             )
     return found
+
+
+def _payment_reasons(run: dict[str, Any]) -> list[str]:
+    """Why a purchase stopped: what the conditional rules said, else the budget rules it failed."""
+    routed = (run.get("routing") or {}).get("reasons")
+    if routed:
+        return routed
+    rules = (run.get("decision") or {}).get("rules", [])
+    return [r["message"] for r in rules if r["outcome"] != "ALLOW"]
 
 
 def _digest(packet: dict[str, Any]) -> str:

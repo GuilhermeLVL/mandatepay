@@ -469,8 +469,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(422, "Only hand-built purchases of a listed offer can be previewed")
         intent = custom_intent(mandate, data.custom.model_dump())
         decision = assess(runtime.deps, intent)
-        failed = [r.message for r in decision.rules if r.outcome != "ALLOW"]
-        return {"verdict": decision.verdict, "reasons": failed, "route": [], "rule": None}
+        # The same second look a real purchase gets: a conditional rule can stop or route it.
+        routed = routing.assess_payment(
+            intent.model_dump(mode="json"), decision.model_dump(mode="json"), runtime.get_routing()
+        )
+        return {key: routed[key] for key in ("verdict", "reasons", "route", "rule")}
 
     @app.post("/toolkit/runs", status_code=202)
     async def start_toolkit_run(data: ToolkitRunCreate, request: Request) -> dict:

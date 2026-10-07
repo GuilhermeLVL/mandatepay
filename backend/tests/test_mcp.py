@@ -83,3 +83,27 @@ def test_observing_and_importing_through_the_tools(api):
             break
         asyncio.run(asyncio.sleep(0.05))
     assert mcp.observed_report()["by_rule"][0]["count"] == 1
+
+
+def test_a_waiting_purchase_reports_its_route_and_only_the_rules_it_failed(api):
+    doc = api.get("/routing").json()
+    doc["rules"].insert(
+        0,
+        {
+            "name": "Every payment goes to Finance",
+            "when": {"actions": ["payment"]},
+            "then": "review",
+            "route": [{"group": "Finance", "approvals": 1}],
+        },
+    )
+    assert api.put("/routing", json=doc).status_code == 200
+    mandate_id = api.get("/mandates").json()[0]["id"]
+    body = {"task": "t", "mandate_id": mandate_id, "scenario": "needs_approval"}
+    run_id = api.post("/agent/runs", json=body).json()["id"]
+    for _ in range(100):
+        waiting = [w for w in mcp.list_waiting() if w["run_id"] == run_id]
+        if waiting:
+            break
+        asyncio.run(asyncio.sleep(0.05))
+    assert waiting[0]["route"] == [{"group": "Finance", "approvals": 1}]
+    assert waiting[0]["reasons"] and all(isinstance(r, str) for r in waiting[0]["reasons"])

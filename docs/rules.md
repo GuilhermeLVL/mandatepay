@@ -200,8 +200,7 @@ For the buying agent the rule receives the answer of the [mandate limits](#manda
   `known_customer: true` never match one, and `known_customer: false` always does.
   `refunds_30d_min` only matches at `0`. `has_signals` looks at the agent's justification.
 
-`POST /agent/preview` does not apply conditional rules. It reports the answer of the mandate
-limits only.
+`POST /agent/preview` applies the same rules, so a preview and a real run get the same answer.
 
 ### Observe-only mode
 
