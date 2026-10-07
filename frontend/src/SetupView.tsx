@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
 import { Integrate } from './Integrate'
 import { Keys } from './Keys'
+import { Restart } from './Limits'
 import type { Navigate } from './route'
 import type { Tone } from './lib'
 import type { SetupStatus } from './types'
@@ -25,9 +26,14 @@ let remembered: SetupStatus | null = null
 
 /** What this server is connected to, how to test it, and how to connect your own accounts. */
 export function SetupView({
+  canRestart,
+  onRestart,
   onGo,
   onError,
 }: {
+  // Only where anyone may approve anyway: starting over wipes the demonstration.
+  canRestart: boolean
+  onRestart: () => Promise<void>
   onGo: Navigate
   onError: (message: string) => void
 }) {
@@ -179,6 +185,9 @@ export function SetupView({
         Settings live in backend/.env on the server. This page never shows, stores or sends a key;
         it only reports what is set and tests the connection from the server.
       </p>
+
+      {/* Clearing everything belongs with the server, apart from the rest, at the very end. */}
+      {canRestart && <Restart onRestart={onRestart} />}
     </div>
   )
 }

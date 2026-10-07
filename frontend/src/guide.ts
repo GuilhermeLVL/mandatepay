@@ -269,45 +269,45 @@ export const TOPICS: Topic[] = [
         steps: [
           {
             text: t(
-              'Open Rules at the top. The page lists the rules with conditions first and the limits under them; "Lists and people" and "Templates" are the other two views.',
-              'Abra Regras no topo. A página lista primeiro as regras com condições e, abaixo, os limites; "Listas e pessoas" e "Modelos" são as outras duas visões.',
-              'Abre Reglas arriba. La página muestra primero las reglas con condiciones y, debajo, los límites; "Listas y personas" y "Plantillas" son las otras dos vistas.',
+              'Open Rules at the top. The page lists the rules with conditions, in the order they are tried. "People and customers", "Try a request" and "Changes" are the other views.',
+              'Abra Regras no topo. A página lista as regras com condições, na ordem em que são testadas. "Pessoas e clientes", "Simular um pedido" e "Alterações" são as outras visões.',
+              'Abre Reglas arriba. La página muestra las reglas con condiciones, en el orden en que se prueban. "Personas y clientes", "Simular una petición" y "Cambios" son las otras vistas.',
             ),
             shot: 'rules',
           },
           {
             text: t(
-              'Limits, support agent: the values sit inside the sentence. Set up to what amount it refunds on its own, the most an order or invoice may be, and the email domains invoices may go to. Save. It applies to tasks started from then on.',
-              'Limites, agente de atendimento: os valores ficam dentro da frase. Defina até que valor ele reembolsa sozinho, o máximo de um pedido ou fatura e os domínios de e-mail para onde faturas podem ir. Salve. Vale para as tarefas iniciadas a partir daí.',
-              'Límites, agente de soporte: los valores están dentro de la frase. Define hasta qué importe reembolsa solo, el máximo de un pedido o factura y los dominios de correo a los que pueden ir las facturas. Guarda. Se aplica a las tareas iniciadas desde entonces.',
+              'The limits of each agent are on its own page: open Agents and click the support agent. The values sit inside the sentence: up to what amount it refunds on its own, the most an order or invoice may be, and the email domains invoices may go to. Save. It applies to tasks started from then on.',
+              'Os limites de cada agente ficam na página dele: abra Agentes e clique no agente de atendimento. Os valores ficam dentro da frase: até que valor ele reembolsa sozinho, o máximo de um pedido ou fatura e os domínios de e-mail para onde faturas podem ir. Salve. Vale para as tarefas iniciadas a partir daí.',
+              'Los límites de cada agente están en su propia página: abre Agentes y haz clic en el agente de soporte. Los valores están dentro de la frase: hasta qué importe reembolsa solo, el máximo de un pedido o factura y los dominios de correo a los que pueden ir las facturas. Guarda. Se aplica a las tareas iniciadas desde entonces.',
             ),
           },
           {
             text: t(
-              'Under the limits, the rules test runs a set of attacks against what you just saved and tells you which ones would get through.',
-              'Abaixo dos limites, o teste das regras roda um conjunto de ataques contra o que você acabou de salvar e diz quais passariam.',
-              'Debajo de los límites, la prueba de reglas ejecuta un conjunto de ataques contra lo que acabas de guardar y te dice cuáles pasarían.',
+              'On the same page, "Test these limits against attacks" runs a set of attacks against what you just saved and tells you which ones would get through.',
+              'Na mesma página, "Testar estes limites contra ataques" roda um conjunto de ataques contra o que você acabou de salvar e diz quais passariam.',
+              'En la misma página, "Probar estos límites contra ataques" ejecuta un conjunto de ataques contra lo que acabas de guardar y te dice cuáles pasarían.',
             ),
           },
           {
             text: t(
-              'Rules with conditions: click "New rule", or start from one in "Templates", and say when it applies and what happens, such as "refunds above $100 need two people from finance". Click a rule to change it; the "Code" view shows it as the API takes it. Groups of people and customers are under "Lists and people".',
-              'Regras com condições: clique em "Nova regra", ou comece por uma de "Modelos", e diga quando ela vale e o que acontece, como "reembolsos acima de US$ 100 precisam de duas pessoas do financeiro". Clique numa regra para mudá-la; a visão "Código" mostra como a API a recebe. Grupos de pessoas e clientes ficam em "Listas e pessoas".',
-              'Reglas con condiciones: haz clic en "Nueva regla", o empieza por una de "Plantillas", y di cuándo se aplica y qué pasa, como "reembolsos de más de US$ 100 necesitan dos personas de finanzas". Haz clic en una regla para cambiarla; la vista "Código" la muestra como la recibe la API. Los grupos de personas y los clientes están en "Listas y personas".',
+              'Back in Rules: click "New rule", or "Start from a template", and say when it applies and what happens, such as "refunds above $100 need two people from finance". Click a rule to change it; the "Code" view shows it as the API takes it. Groups of people and customers are under "People and customers".',
+              'De volta a Regras: clique em "Nova regra", ou em "Começar de um modelo", e diga quando ela vale e o que acontece, como "reembolsos acima de US$ 100 precisam de duas pessoas do financeiro". Clique numa regra para mudá-la; a visão "Código" mostra como a API a recebe. Grupos de pessoas e clientes ficam em "Pessoas e clientes".',
+              'De vuelta en Reglas: haz clic en "Nueva regla", o en "Empezar con una plantilla", y di cuándo se aplica y qué pasa, como "reembolsos de más de US$ 100 necesitan dos personas de finanzas". Haz clic en una regla para cambiarla; la vista "Código" la muestra como la recibe la API. Los grupos de personas y los clientes están en "Personas y clientes".',
             ),
           },
           {
             text: t(
-              'Buying agent: its budget is a signed document, so it is not edited. To change it, revoke the current one and sign a new one.',
-              'Agente de compras: o orçamento dele é um documento assinado, então não se edita. Para mudar, revogue o atual e assine um novo.',
-              'Agente de compras: su presupuesto es un documento firmado, así que no se edita. Para cambiarlo, revoca el actual y firma uno nuevo.',
+              'Buying agent, on its page under Agents: its budget is a signed document, so it is not edited. To change it, revoke the current one and sign a new one.',
+              'Agente de compras, na página dele em Agentes: o orçamento é um documento assinado, então não se edita. Para mudar, revogue o atual e assine um novo.',
+              'Agente de compras, en su página dentro de Agentes: su presupuesto es un documento firmado, así que no se edita. Para cambiarlo, revoca el actual y firma uno nuevo.',
             ),
           },
           {
             text: t(
-              '"Start over", at the end of the page, clears every task and puts budget and rules back to the beginning. Use it when the budget runs out or before showing the product to someone.',
-              '"Recomeçar", no fim da página, apaga todas as tarefas e devolve orçamento e regras ao início. Use quando o orçamento acabar ou antes de mostrar o produto a alguém.',
-              '"Reiniciar", al final de la página, borra todas las tareas y devuelve presupuesto y reglas al inicio. Úsalo cuando se acabe el presupuesto o antes de mostrar el producto a alguien.',
+              '"Start over", at the end of the connection page (top right), clears every task and puts budget and rules back to the beginning. Use it when the budget runs out or before showing the product to someone.',
+              '"Recomeçar", no fim da página de conexão (canto superior direito), apaga todas as tarefas e devolve orçamento e regras ao início. Use quando o orçamento acabar ou antes de mostrar o produto a alguém.',
+              '"Reiniciar", al final de la página de conexión (arriba a la derecha), borra todas las tareas y devuelve presupuesto y reglas al inicio. Úsalo cuando se acabe el presupuesto o antes de mostrar el producto a alguien.',
             ),
           },
         ],

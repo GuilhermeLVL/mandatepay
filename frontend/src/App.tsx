@@ -263,31 +263,37 @@ export default function App() {
                 )}
                 {view === 'rules' && (
                   <RulesView
-                    runs={runs}
                     events={events}
                     mandates={mandates}
                     catalog={catalog}
-                    toolkit={toolkit}
-                    canRestart={me?.can_restart_demo ?? false}
-                    onChange={refresh}
-                    onToolkitChange={setToolkit}
-                    onRestart={restartDemo}
                     part={route.id}
                     onPart={(part) => navigate('rules', part)}
                     onTasks={(agent) => navigate('test', agent)}
+                    onAgents={(agent) => navigate('agents', agent)}
                     onError={setError}
                   />
                 )}
                 {view === 'agents' && (
                   <AgentsView
+                    agent={route.id}
                     runs={runs}
                     mandates={mandates}
                     catalog={catalog}
                     toolkit={toolkit}
                     onGo={navigate}
+                    onChange={refresh}
+                    onToolkitChange={setToolkit}
+                    onError={setError}
                   />
                 )}
-                {view === 'setup' && <SetupView onGo={navigate} onError={setError} />}
+                {view === 'setup' && (
+                  <SetupView
+                    canRestart={me?.can_restart_demo ?? false}
+                    onRestart={restartDemo}
+                    onGo={navigate}
+                    onError={setError}
+                  />
+                )}
                 {view === 'learn' && <LearnView topic={route.id} setup={setup} onGo={navigate} />}
                 {view === 'audit' && (
                   <div className="mx-auto w-full max-w-4xl py-7">

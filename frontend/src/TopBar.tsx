@@ -66,7 +66,7 @@ export function TopBar({
         aria-label="Sections"
         className="order-last flex w-full justify-center lg:order-none lg:mx-auto lg:w-auto"
       >
-        <ul ref={list} className="relative flex gap-1 rounded-full bg-line/70 p-1">
+        <ul ref={list} className="scroll-thin relative flex max-w-full gap-1 overflow-x-auto rounded-full bg-line/70 p-1">
           {pill && (
             <li
               aria-hidden
@@ -79,7 +79,7 @@ export function TopBar({
               <button
                 onClick={() => onGo(section)}
                 aria-current={current === section ? 'page' : undefined}
-                className="pressable relative flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold text-muted hover:text-ink aria-[current=page]:text-ink"
+                className="pressable relative flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold whitespace-nowrap sm:px-4 text-muted hover:text-ink aria-[current=page]:text-ink"
               >
                 {name}
                 {section === 'home' && waiting > 0 && (

@@ -4,7 +4,6 @@ import {
   ArrowUp,
   Eye,
   Lock,
-  Pencil,
   Plus,
   Trash2,
 } from 'lucide-react'
@@ -121,7 +120,6 @@ export function RoutingEditor({
   onPart,
   agent,
   onAgent,
-  onEditing,
   onError,
 }: {
   events: AuditEvent[]
@@ -131,8 +129,6 @@ export function RoutingEditor({
   // The agent whose rules are in focus, or null for all of them.
   agent: AgentId | null
   onAgent: (next: AgentId | null) => void
-  // Tells the page a rule is open, so the rest steps aside.
-  onEditing: (open: boolean) => void
   onError: (message: string) => void
 }) {
   const [doc, setDoc] = useState<RoutingDoc | null>(remembered.doc)
@@ -149,8 +145,6 @@ export function RoutingEditor({
   // Groups inside groups: the form cannot show them, so the conditions are left as they are.
   const [deep, setDeep] = useState(false)
   const [catalog, setCatalog] = useState<FieldInfo[]>(remembered.catalog)
-  const isOpen = editing !== null && part === 'rules'
-  useEffect(() => onEditing(isOpen), [isOpen, onEditing])
   const [imported, setImported] = useState<string | null>(null)
 
   useEffect(() => {
@@ -450,24 +444,8 @@ export function RoutingEditor({
 
       {part === 'rules' && editing === null && (
         <section>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="font-bold text-ink">Rules with conditions</h2>
-              <p className="mt-1 max-w-prose text-sm text-muted">
-                Tried from top to bottom; the first one that matches decides. When none matches,
-                the limits below apply.
-              </p>
-            </div>
-            <span className="flex gap-2">
-              <Button onClick={() => onPart('templates')}>Templates</Button>
-              <Button variant="primary" onClick={() => open('new', EMPTY)}>
-                <Plus className="size-4" aria-hidden /> New rule
-              </Button>
-            </span>
-          </div>
-
           {(doc.unreadable?.length ?? 0) > 0 && (
-            <p role="alert" className="mt-4 rounded-2xl bg-stop-soft p-4 text-sm text-stop">
+            <p role="alert" className="mb-4 rounded-2xl bg-stop-soft p-4 text-sm text-stop">
               <strong>
                 A saved rule could not be read and was left out:{' '}
                 <span translate="no">{doc.unreadable!.join(', ')}</span>.
@@ -479,8 +457,18 @@ export function RoutingEditor({
               </Button>
             </p>
           )}
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted">
-            <span>Show the rules of</span>
+          {doc.observe_only && (
+            <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-hold-soft px-4 py-3 text-sm text-hold">
+              <Eye className="size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1">
+                Every rule is only observing: they record what they would do and the limits of
+                each agent decide.
+              </span>
+              <Button onClick={() => change({ observe_only: false })}>Let the rules decide</Button>
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Tabs
               look="pill"
               label="Which agent"
@@ -492,37 +480,13 @@ export function RoutingEditor({
                 { id: 'buyer' as const, label: 'Buying agent' },
               ]}
             />
-          </div>
-          <label className="mt-3 flex items-start gap-3 rounded-2xl bg-sheet p-4 text-sm">
-            <input
-              type="checkbox"
-              className="mt-1"
-              checked={doc.observe_only ?? false}
-              onChange={(e) => change({ observe_only: e.target.checked })}
-            />
-            <span>
-              <span className="flex items-center gap-1.5 font-bold text-ink">
-                <Eye className="size-4" aria-hidden /> Only observe
-              </span>
-              <span className="block text-muted">
-                Work out and record what these rules would do, but let only the limits below
-                decide. Use it to try new rules before they change anything.
-              </span>
+            <span className="ml-auto flex gap-2">
+              <Button onClick={() => onPart('templates')}>Start from a template</Button>
+              <Button variant="primary" onClick={() => open('new', EMPTY)}>
+                <Plus className="size-4" aria-hidden /> New rule
+              </Button>
             </span>
-          </label>
-          {observed && observed.total > 0 && (
-            <div className="mt-2 rounded-2xl bg-sheet p-4 text-sm">
-              <p className="font-bold">What the rules would have changed while observing</p>
-              <ul className="mt-1 space-y-0.5">
-                {observed.by_rule.map((row) => (
-                  <li key={row.rule} className="flex justify-between gap-4">
-                    <span translate="no">{row.rule}</span>
-                    <span className="font-semibold">{row.count}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          </div>
 
           {doc.rules.length === 0 ? (
             <p className="mt-3 rounded-2xl bg-sheet p-5 text-sm text-muted">
@@ -530,7 +494,7 @@ export function RoutingEditor({
             </p>
           ) : agent && !doc.rules.some((rule) => agentsOf(rule).includes(agent)) ? (
             <p className="mt-3 rounded-2xl bg-sheet p-5 text-sm text-muted">
-              No rule with conditions is about this agent. Only the limits below apply to it.
+              No rule with conditions is about this agent. Only its limits apply to it.
             </p>
           ) : (
             <ol className="mt-3 space-y-2">
@@ -539,7 +503,7 @@ export function RoutingEditor({
                   key={rule.id ?? rule.name}
                   // The place in the whole list stays: it is the order the rules are tried in.
                   hidden={agent !== null && !agentsOf(rule).includes(agent)}
-                  className={`row rounded-2xl bg-sheet px-5 py-4 ${rule.enabled ? '' : 'opacity-60'}`}
+                  className={`row group rounded-2xl bg-sheet px-5 py-4 ${rule.enabled ? '' : 'opacity-60'}`}
                 >
                   <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                     <span translate="no" className="pt-0.5 text-sm font-bold text-muted">
@@ -565,7 +529,8 @@ export function RoutingEditor({
                       </span>
                     ))}
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-1 pl-6">
+                  {/* What is done to a rule stays out of the way until the rule is pointed at. */}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-6">
                     <span className="mr-auto text-xs text-muted">
                       {used[rule.id ?? ''] === undefined
                         ? 'Not used yet'
@@ -573,66 +538,86 @@ export function RoutingEditor({
                           ? 'Used once'
                           : `Used ${used[rule.id ?? '']} times`}
                     </span>
-                    <label className="mr-1 flex items-center gap-1.5 text-xs text-muted">
-                      <input
-                        type="checkbox"
-                        checked={rule.enabled}
-                        onChange={(e) =>
-                          change({
-                            rules: doc.rules.map((r, j) =>
-                              j === i ? { ...r, enabled: e.target.checked } : r,
-                            ),
-                          })
-                        }
-                      />
-                      On
-                    </label>
-                    <IconButton label="Edit rule" onClick={() => open(i, rule)}>
-                      <Pencil className="size-4" aria-hidden />
-                    </IconButton>
-                    <IconButton label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
-                      <ArrowUp className="size-4" aria-hidden />
-                    </IconButton>
-                    <IconButton
-                      label="Move down"
-                      disabled={i === doc.rules.length - 1}
-                      onClick={() => move(i, 1)}
-                    >
-                      <ArrowDown className="size-4" aria-hidden />
-                    </IconButton>
-                    <IconButton
-                      label="Delete rule"
-                      onClick={() => change({ rules: doc.rules.filter((_, j) => j !== i) })}
-                    >
-                      <Trash2 className="size-4" aria-hidden />
-                    </IconButton>
+                    <span className="flex gap-1 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 max-lg:opacity-100">
+                      <IconButton label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
+                        <ArrowUp className="size-4" aria-hidden />
+                      </IconButton>
+                      <IconButton
+                        label="Move down"
+                        disabled={i === doc.rules.length - 1}
+                        onClick={() => move(i, 1)}
+                      >
+                        <ArrowDown className="size-4" aria-hidden />
+                      </IconButton>
+                      <IconButton
+                        label="Delete rule"
+                        onClick={() => change({ rules: doc.rules.filter((_, j) => j !== i) })}
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </IconButton>
+                    </span>
                   </div>
                 </li>
               ))}
             </ol>
           )}
 
-          <div className="mt-6">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-muted">
-              <Lock className="size-4" aria-hidden /> What no rule can undo
-            </h2>
-            <ul className="mt-2 space-y-1 rounded-2xl bg-sheet p-4 text-sm text-muted">
-              <li>A rule never lifts a block set by the limits.</li>
-              <li>
-                "Goes through alone" never applies to a request that looks manipulated or could
-                not be confirmed with PayPal.
-              </li>
-              <li>
-                The buying agent never spends beyond the signed budget: a rule can only add a
-                stop to a purchase.
-              </li>
-            </ul>
+          <div className="mt-5 space-y-2">
+            <details className="rounded-2xl bg-sheet px-5 py-3 text-sm">
+              <summary className="flex cursor-pointer items-center gap-2 font-semibold text-muted">
+                <Lock className="size-4" aria-hidden /> What no rule can undo
+              </summary>
+              <ul className="mt-2 space-y-1 text-muted">
+                <li>A rule never lifts a block set by the limits.</li>
+                <li>
+                  "Goes through alone" never applies to a request that looks manipulated or could
+                  not be confirmed with PayPal.
+                </li>
+                <li>
+                  The buying agent never spends beyond the signed budget: a rule can only add a
+                  stop to a purchase.
+                </li>
+              </ul>
+            </details>
+            <details className="rounded-2xl bg-sheet px-5 py-3 text-sm">
+              <summary className="flex cursor-pointer items-center gap-2 font-semibold text-muted">
+                <Eye className="size-4" aria-hidden /> Try every rule without letting any decide
+              </summary>
+              <label className="mt-2 flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={doc.observe_only ?? false}
+                  onChange={(e) => change({ observe_only: e.target.checked })}
+                />
+                <span className="text-muted">
+                  Work out and record what the rules would do, but let only the limits of each
+                  agent decide. To try one rule, set its own state to "Only observing" instead.
+                </span>
+              </label>
+              {observed && observed.total > 0 && (
+                <div className="mt-3 border-t border-line pt-3">
+                  <p className="font-bold">What the rules would have changed while observing</p>
+                  <ul className="mt-1 space-y-0.5">
+                    {observed.by_rule.map((row) => (
+                      <li key={row.rule} className="flex justify-between gap-4">
+                        <span translate="no">{row.rule}</span>
+                        <span className="font-semibold">{row.count}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </details>
           </div>
         </section>
       )}
 
       {part === 'templates' && (
         <section>
+          <TextLink onClick={() => onPart('rules')} className="mb-3 text-sm">
+            <ArrowLeft className="size-4" aria-hidden /> All rules
+          </TextLink>
           <p className="max-w-prose text-sm text-muted">
             Rules for problems seen before. A template only fills in the editor: you change what
             you want, and nothing applies until you save it.

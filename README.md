@@ -191,16 +191,20 @@ Sandbox, or simulated.
 - **Decide**: described above.
 - **History**: every request, searchable and filtered by how it ended. A request opens on a
   page of its own, with the proof file; the tamper-evident log is one link away.
-- **Rules**: limits for the support agent, who decides (conditional rules with their state and
-  how often each was used, groups, customers), the buying agent's signed budget, and starting
-  the demonstration over.
+- **Rules**: the rules with conditions as one list, each read as a sentence, with an editor
+  for open conditions (any field, groups, your own fields), templates, a view that tries a
+  request and shows which rule decides, and the record of who changed what. Groups and
+  customers are under "People and customers".
+- **Agents**: each agent on a page of its own, with what became of its requests, what it may
+  do on its own (the support agent's limits, the buying agent's signed budget) and the rules
+  about it. How to connect your own agent is here too.
 - **Test**: send a request through the rules. Ready-made examples follow a script and end the
   same way every time; "My own test" hands your text to a real model, or builds the case field
   by field. The result says who wrote the request and what reached PayPal, with the PayPal ID
   when there is one. A test that stops also lands in Decide.
 
 Two links sit at the top right: **Connect PayPal** (what this server is connected to, with a
-connection test) and **Guide** (nine step-by-step tutorials, from a first tour to getting a
+connection test, the keys for agents and systems, and starting the demonstration over) and **Guide** (nine step-by-step tutorials, from a first tour to getting a
 model key, checking a proof file and using the console from an assistant over MCP).
 
 Every screen has its own address (`#console`, `#console/test`, `#console/run/<id>`...), so the
