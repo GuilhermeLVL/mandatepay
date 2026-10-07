@@ -1,3 +1,4 @@
+import { agentName } from './agents'
 import { GitBranch, Plus, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
@@ -59,6 +60,9 @@ function shown(test: Test, info: FieldInfo): ReactNode {
       <span translate="no">{money(String(value))}</span>
     ) : info.type === 'choice' && info.choices?.includes(String(value)) && CHOICE_LABEL[String(value)] ? (
       choice(String(value))
+    ) : test.field === 'agent' ? (
+      // An agent the owner registered goes by the name they gave it, not by its id.
+      <span translate="no">{agentName(String(value))}</span>
     ) : (
       <span translate="no">{String(value)}</span>
     )
@@ -78,7 +82,11 @@ function TestTag({ test, catalog }: { test: Test; catalog: FieldInfo[] }) {
   const flag = info.type === 'bool' || test.op === 'exists' || test.op === 'seen_before'
   return (
     <span className="rounded-lg bg-paper px-2 py-0.5 font-semibold text-ink">
-      {flag ? (
+      {test.op === 'exists' && test.value === false ? (
+        <>
+          <FieldName name={test.field} /> is absent
+        </>
+      ) : flag ? (
         <>
           {test.value === false && <>Not: </>}
           <FieldName name={test.field} />
@@ -104,14 +112,16 @@ export function ConditionTags({ rows, catalog }: { rows: Row[]; catalog: FieldIn
           <TestTag key={i} test={row} catalog={catalog} />
         ) : (
           <span key={i} className="flex flex-wrap items-center gap-1.5">
-            <span className="text-muted">(</span>
+            {/* Each bracket stays with the tag next to it, so none is left alone on a line;
+                one test alone needs none. */}
             {row.any.map((test, j) => (
               <span key={j} className="flex items-center gap-1.5">
                 {j > 0 && <span className="text-muted">or</span>}
+                {j === 0 && row.any.length > 1 && <span className="text-muted">(</span>}
                 <TestTag test={test} catalog={catalog} />
+                {j === row.any.length - 1 && row.any.length > 1 && <span className="text-muted">)</span>}
               </span>
             ))}
-            <span className="text-muted">)</span>
           </span>
         ),
       )}

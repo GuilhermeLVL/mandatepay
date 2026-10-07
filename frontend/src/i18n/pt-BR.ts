@@ -2033,6 +2033,7 @@ export const exact: Record<string, string> = {
   'is not one of the values accepted.': 'não é um dos valores aceitos.',
   'Why it went through alone': 'Por que passou sozinho',
   'Why it was blocked': 'Por que foi bloqueado',
+  'is absent': 'está ausente',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
