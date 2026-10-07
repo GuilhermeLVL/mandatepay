@@ -2,9 +2,9 @@
 
 ## Onde estou
 
-- **Fase:** 1 (primeira impressão, propósito, rodada de perguntas)
+- **Fase:** 2 (auditoria). A rodada de perguntas já foi feita: não há mais paradas.
 - **Mudança do OpenSpec:** nenhuma ainda
-- **Próxima ação:** terminar as capturas "antes", rodar o teste da primeira impressão, escrever `01-produto.md` e a galeria `evidence/fase1-opcoes.html`, fazer a rodada de perguntas.
+- **Próxima ação:** jornadas por subagente (uma por vez, MCP do Playwright), sonda de decisão (`probe-decision.cjs`), inventário funcional, gravar achados em `02-achados.md`.
 
 ## Horários
 
@@ -29,9 +29,15 @@
 - Frontend da auditoria: porta 5501, pid 33064.
 - Os servidores do dono em 8000 e 5500 não são meus: não tocar.
 
-## Respostas do dono na Fase 1
+## Respostas do dono na Fase 1 (2026-10-07)
 
-Ainda não perguntado.
+- **Pacote:** quem aprova + demonstração. Abre na Inbox, casca com barra lateral; a primeira visita ganha uma demonstração guiada feita com as telas reais, sem segunda casca.
+- **Cortes:** nível (b). **Títulos:** serifa só nos "momentos". **Densidade:** mais arejado.
+- Registrado em `PRODUCT.md`.
+
+## Navegador
+
+O MCP do Chrome DevTools não abre nesta máquina (outro Chrome usa o mesmo perfil). Navegador do trabalho interativo e das jornadas: **MCP do Playwright**. Capturas e sondas: scripts Playwright em `docs/audit/evidence/`.
 
 ## Mudanças do OpenSpec
 
