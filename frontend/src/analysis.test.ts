@@ -150,7 +150,7 @@ describe('analysis', () => {
     const first = { ...buy('95', 'paid'), created_at: ago(48) }
     const again = { ...buy('95', 'paid'), created_at: ago(2) }
     const huge = { ...buy('4000', 'paid'), created_at: ago(1) }
-    const found = exceptions([...usual, first, again, huge], [100, 5000])
+    const found = exceptions([...usual, first, again, huge], { buyer: [100, 5000] })
     const of = (kind: string) => found.filter((x) => x.kind === kind).map((x) => x.run.id)
     expect(of('twice')).toEqual([again.id])
     expect(found.find((x) => x.kind === 'twice')?.against).toBe(first.id)

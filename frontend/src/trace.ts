@@ -93,7 +93,9 @@ function factsOf(type: string, p: Record<string, unknown>): Fact[] {
   if (status && status in STATUS) facts.push(['Status', STATUS[status as RunStatus].label, true])
   else add('Status', p.status ?? p.provider_status)
   add('Note', p.note)
-  add('Why', p.reason ?? (Array.isArray(p.reasons) ? (p.reasons as unknown[]).filter(text).join(' ') : null))
+  // The server's own sentences, which the page can put in its language.
+  const why = text(p.reason ?? (Array.isArray(p.reasons) ? (p.reasons as unknown[]).filter(text).join(' ') : null))
+  if (why) facts.push(['Why', why, true])
   add('Error', p.error)
   return facts
 }
@@ -164,7 +166,11 @@ export function summary(run: Run, list: Step[]): Summary {
   return {
     total: list.at(-1)?.sinceStart ?? 0,
     waited,
-    failed: run.status === 'failed' || traced.outcome?.executed === false || list.some((s) => s.level === 'error'),
+    // A notice that could not be sent is a problem of the notice, not of the request.
+    failed:
+      run.status === 'failed' ||
+      traced.outcome?.executed === false ||
+      list.some((s) => s.level === 'error' && s.type !== 'notification_failed'),
     cost: costs.length ? costs.reduce((a, b) => a + b, 0) : null,
     currency: uses.find((u) => u.cost_currency)?.cost_currency ?? 'USD',
     tokens: tokens.length ? tokens.reduce((a, b) => a + b, 0) : null,

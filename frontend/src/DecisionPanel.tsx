@@ -116,14 +116,16 @@ export function DecisionPanel({
       (d) => {
         if (!current) return
         setSignals((d.signals ?? []).filter((s) => SIGNALS[s]?.warn))
-        setTwin(sameAmountBefore(d.related ?? [], run.id, run.intent?.amount ?? run.current?.facts.amount))
+        setTwin(
+          sameAmountBefore(d.related ?? [], run.id, run.intent?.amount ?? run.current?.facts.amount ?? run.amount),
+        )
       },
       () => {},
     )
     return () => {
       current = false
     }
-  }, [run.id, run.intent?.amount, run.current?.facts.amount])
+  }, [run.id, run.intent?.amount, run.current?.facts.amount, run.amount])
 
   const what = requestTitle(run)
   const amount = asked
@@ -233,7 +235,9 @@ export function DecisionPanel({
 
       <div className="border-t border-line bg-wash px-6 py-6 sm:px-8">
         <Decide
-          key={approved.length}
+          // A new turn each time the request is theirs to answer again: after one approval of
+          // several, and after it is handed to another group.
+          key={`${approved.length}:${routeOf(run).map((s) => s.group).join('>')}`}
           runId={run.id}
           approveLabel={
             <>

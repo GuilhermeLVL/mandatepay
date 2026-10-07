@@ -101,7 +101,7 @@ export function Decide({
       if (what === 'return') await api.answer(runId, { action: 'return', approver, note: note.trim() })
       else if (what === 'forward')
         await api.answer(runId, { action: 'forward', approver, forward_to: group || more!.groups[0], note: note.trim() })
-      else if (what === 'less') await api.answer(runId, { action: 'approve', approver, amount: less })
+      else if (what === 'less') await api.answer(runId, { action: 'approve', approver, amount: typed })
       else await api.again(runId, { agent: other || more?.agent || null, note: note.trim(), approver })
       setDone(
         what === 'forward'
@@ -121,7 +121,9 @@ export function Decide({
       setBusy(false)
     }
   }
-  const lower = Number(less)
+  // "1.250,50" is how an amount is typed in Portuguese and Spanish.
+  const typed = less.includes(',') ? less.replace(/\./g, '').replace(',', '.').trim() : less.trim()
+  const lower = Number(typed)
   const lessOk = Boolean(more?.asked) && lower > 0 && lower <= Number(more!.asked!.amount)
 
   return (

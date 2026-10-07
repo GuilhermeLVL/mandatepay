@@ -439,7 +439,9 @@ export function needs(template: Template): string[] {
 /**
  * The rules a template stands for, ready to save: named in the person's language by `say`,
  * routed to the first group large enough, and only observing, so that what each would do
- * shows before it decides. With `agent`, each rule is about that agent alone.
+ * shows before it decides. With `agent`, each rule is about that agent alone. A rule keeps the
+ * number of people its template says: with no group that large the server refuses it, which is
+ * better than a rule for two people that quietly asks for one (see `lacks`).
  */
 export function rulesOf(
   template: Template,
@@ -449,7 +451,6 @@ export function rulesOf(
 ): RoutingRule[] {
   return template.rules.map((rule) => {
     const group = groups.find((g) => g.members.length >= rule.approvals) ?? groups[0]
-    const approvals = Math.min(rule.approvals, Math.max(group?.members.length ?? 1, 1))
     const own = 'all' in rule.match ? rule.match.all : [rule.match]
     return {
       name: say(rule.name ?? template.title),
@@ -458,9 +459,18 @@ export function rulesOf(
       then: rule.then,
       when: {},
       match: agent ? all(t('agent', 'is', agent), ...own) : rule.match,
-      route: rule.then === 'review' && group ? [{ group: group.name, approvals }] : [],
+      route: rule.then === 'review' && group ? [{ group: group.name, approvals: rule.approvals }] : [],
     }
   })
+}
+
+/**
+ * How many people a template needs in one group when no group has that many; null when the
+ * groups there are will do. One person needs no group: anyone answers.
+ */
+export function lacks(template: Template, groups: { name: string; members: string[] }[]): number | null {
+  const most = Math.max(0, ...template.rules.filter((r) => r.then === 'review').map((r) => r.approvals))
+  return most > 1 && !groups.some((g) => g.members.length >= most) ? most : null
 }
 
 /** Templates of one area, or all, that say `text` somewhere in what `say` makes of them. */

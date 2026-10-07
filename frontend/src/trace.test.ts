@@ -25,7 +25,7 @@ describe('trace', () => {
     expect(list.map((s) => s.sincePrevious)).toEqual([0, 1000, 0, 60000, 1000])
     expect(list[3]).toMatchObject({ level: 'ok', sinceStart: 61000 })
     expect(list[3].facts).toEqual([['By', 'ana'], ['Answer', 'approved', true], ['Note', 'ok']])
-    expect(list[1].facts).toEqual([['Verdict', 'Needs approval', true], ['Why', 'Too much. No recipient.']])
+    expect(list[1].facts).toEqual([['Verdict', 'Needs approval', true], ['Why', 'Too much. No recipient.', true]])
     expect(list[4].facts[0]).toEqual(['Status', 'Done', true])
     const sum = summary(run, list)
     expect(sum).toMatchObject({ total: 62000, waited: 60000, failed: false, cost: null })

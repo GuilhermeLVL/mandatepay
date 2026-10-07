@@ -101,7 +101,7 @@ const rise = (i: number) => ({ className: 'rise', style: { '--i': i } as CSSProp
 
 export function Landing({ onEnter }: { onEnter: () => void }) {
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-svh bg-paper">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
         <p
           translate="no"

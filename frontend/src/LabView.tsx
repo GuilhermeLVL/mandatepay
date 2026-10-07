@@ -262,7 +262,7 @@ export function LabView({
                   onClick={() => setPicked(n.id)}
                   aria-pressed={picked === n.id}
                   style={{ left: n.x, top: n.y, width: n.w, height: NODE.h }}
-                  className={`pressable absolute flex items-center gap-2.5 rounded-xl border-2 bg-sheet px-3 text-left shadow-card transition-opacity duration-150 ${TONE[n.tone ?? 'neutral']} ${on ? 'ring-2 ring-brand' : ''} ${dim(n) ? 'opacity-30' : n.quiet ? 'opacity-60' : ''}`}
+                  className={`pressable absolute flex items-center gap-2.5 rounded-xl border-2 bg-sheet px-3 text-left shadow-card ${TONE[n.tone ?? 'neutral']} ${on ? 'ring-2 ring-brand' : ''} ${dim(n) ? 'opacity-30' : n.quiet ? 'opacity-60' : ''}`}
                 >
                   <Icon className="size-4 shrink-0 text-muted" aria-hidden />
                   <span className="min-w-0 flex-1">

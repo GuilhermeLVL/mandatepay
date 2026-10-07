@@ -382,11 +382,13 @@ export function YourAgentPage({
         </TextLink>
         <PageHeader
           title={
-            <span className="flex items-center gap-3">
+            <span className="flex items-start gap-3">
               <Glyph>
                 <Bot className="size-4.5" aria-hidden />
               </Glyph>
-              <span translate="no">{agent.name}</span>
+              <span translate="no" className="min-w-0 self-center">
+                {agent.name}
+              </span>
             </span>
           }
           lead={recipe?.does ?? 'An agent of yours. It asks here before it acts.'}

@@ -25,7 +25,7 @@ import {
   type Row,
 } from './conditions'
 import { tr } from './i18n'
-import { AREAS, TEMPLATES, find, needs, rulesOf, type Area, type Template } from './templates'
+import { AREAS, TEMPLATES, find, lacks, needs, rulesOf, type Area, type Template } from './templates'
 import { money, type Tone } from './lib'
 import type { AuditEvent, RoutingDoc, RoutingRule } from './types'
 import { Button, Input, Pill, Sheet, Tabs, TextLink } from './ui'
@@ -181,7 +181,9 @@ export function RoutingEditor({
     change({ rules })
   }
 
-  const stage = draft.route[0] ?? { group: doc.groups[0]?.name ?? '', approvals: 1 }
+  // A rule saved with no step is answered by anyone, once. Opened again it stays that way
+  // instead of becoming "the first group".
+  const stage = draft.route[0] ?? { group: editing === 'new' ? (doc.groups[0]?.name ?? '') : '', approvals: 1 }
   // A rule that needs approval has at least one step.
   const steps = draft.route.length ? draft.route : [stage]
   const setStep = (index: number, patch: Partial<typeof stage>) =>
@@ -194,7 +196,7 @@ export function RoutingEditor({
   const asSent: RoutingRule = {
     ...draft,
     name: draft.name.trim(),
-    route: draft.then === 'review' && stage.group ? steps : [],
+    route: draft.then === 'review' ? steps.filter((s) => s.group) : [],
     // The form holds every condition as a line, the older fixed ones included.
     ...(deep ? {} : { when: {}, match: toMatch(rows) }),
   }
@@ -202,6 +204,9 @@ export function RoutingEditor({
   const unbounded = draft.then === 'allow' && !deep && !bounded(rows)
   // Nor may it depend on what the request says about itself.
   const selfGranted = draft.then === 'allow' && !deep && suppliedByRequest(rows).length > 0
+  // Lines left empty are not checked, so a rule with none filled in is about everything. That
+  // is allowed, and said before it is saved.
+  const everything = !deep && rows.length > 0 && toMatch(rows) === null
 
   async function saveRule() {
     const rules =
@@ -280,7 +285,14 @@ export function RoutingEditor({
                       conditions are kept as they are; change them through the API.
                     </p>
                   ) : (
-                    <ConditionRows rows={rows} catalog={catalog} onChange={setRows} />
+                    <>
+                      <ConditionRows rows={rows} catalog={catalog} onChange={setRows} />
+                      {everything && (
+                        <p className="mt-2 text-sm font-semibold text-hold">
+                          No condition is filled in: this rule is about every request of every agent.
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -328,6 +340,7 @@ export function RoutingEditor({
                             className={input}
                             translate="no"
                           >
+                            {(steps.length === 1 || !step.group) && <option value="">Anyone</option>}
                             {doc.groups.map((g) => (
                               <option key={g.name}>{g.name}</option>
                             ))}
@@ -339,7 +352,8 @@ export function RoutingEditor({
                             type="number"
                             min="1"
                             max="5"
-                            value={step.approvals}
+                            value={step.group ? step.approvals : 1}
+                            disabled={!step.group}
                             onChange={(e) => setStep(i, { approvals: Number(e.target.value) || 1 })}
                             className={input}
                           />
@@ -387,7 +401,11 @@ export function RoutingEditor({
             </label>
             <span className="ml-auto flex gap-2">
               <Button onClick={() => setEditing(null)}>Cancel</Button>
-              <Button variant="primary" disabled={!draft.name.trim() || unbounded || selfGranted} onClick={saveRule}>
+              <Button
+                variant="primary"
+                disabled={!draft.name.trim() || unbounded || selfGranted}
+                onClick={saveRule}
+              >
                 {editing === 'new' ? 'Add at the top' : 'Save rule'}
               </Button>
             </span>
@@ -656,7 +674,19 @@ export function RoutingEditor({
                     </span>
                   </p>
                 )}
-                <Button className="mt-4 self-start" onClick={() => fromTemplate(template)}>
+                {lacks(template, doc.groups) != null && (
+                  <p className="mt-3 text-xs font-semibold text-hold">
+                    It needs a group with <span translate="no">{lacks(template, doc.groups)}</span> people.{' '}
+                    <TextLink onClick={() => onPart('people')} className="text-xs">
+                      Set up the group
+                    </TextLink>
+                  </p>
+                )}
+                <Button
+                  className="mt-4 self-start"
+                  disabled={lacks(template, doc.groups) != null}
+                  onClick={() => fromTemplate(template)}
+                >
                   {template.rules.length > 1 ? 'Add these rules, observing' : 'Use this template'}
                 </Button>
               </li>

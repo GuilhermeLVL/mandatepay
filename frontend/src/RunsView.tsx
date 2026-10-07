@@ -39,12 +39,15 @@ interface Props {
   onError: (message: string) => void
 }
 
+// A filter holds the rows whose label says the same: a yes the agent then could not carry out
+// is a failure, and a no is a no whoever said it.
+const undone = (r: Run) => r.outcome?.executed === false
 const FILTERS = {
   All: () => true,
   Waiting: (r: Run) => r.status === 'awaiting_approval',
-  Completed: (r: Run) => r.status === 'paid' || r.status === 'completed',
-  Blocked: (r: Run) => r.status === 'denied',
-  Failed: (r: Run) => r.status === 'failed',
+  Completed: (r: Run) => (r.status === 'paid' || r.status === 'completed') && !undone(r),
+  'Not allowed': (r: Run) => r.status === 'denied',
+  Failed: (r: Run) => r.status === 'failed' || undone(r),
 } satisfies Record<string, (r: Run) => boolean>
 type Filter = keyof typeof FILTERS
 
@@ -73,23 +76,31 @@ function RunRow({
   return (
     <button
       onClick={onClick}
-      className="pressable row flex w-full items-center gap-4 rounded-2xl bg-sheet px-5 py-3.5 text-left"
+      className="pressable row flex w-full items-center gap-3 rounded-2xl bg-sheet px-4 py-3.5 text-left sm:gap-4 sm:px-5"
     >
       <Glyph tone={tone}>
         <Icon className="size-4.5" aria-hidden />
       </Glyph>
       <span className="min-w-0 flex-1">
-        <span className="block truncate">
+        {/* On a phone the request takes two lines instead of being cut after a word or two. */}
+        <span className="line-clamp-2 sm:line-clamp-1">
           <strong className="font-bold">{status.label}</strong>
           <span className="text-muted"> · </span>
           {requestTitle(run)}
         </span>
-        <span className="block truncate text-sm text-muted">
-          <span translate="no">{agentName(agentId(run))}</span>
-          {title && <> · {title}</>} · <span translate="no">{when(run.created_at)}</span>
+        {/* The time comes first on a phone, where a long agent name would push it out. */}
+        <span className="flex gap-1 text-sm text-muted max-sm:flex-row-reverse max-sm:justify-end">
+          <span className="min-w-0 truncate">
+            <span translate="no">{agentName(agentId(run))}</span>
+            {title && <> · {title}</>}
+          </span>
+          <span aria-hidden>·</span>
+          <span translate="no" className="shrink-0">
+            {when(run.created_at)}
+          </span>
         </span>
       </span>
-      <span translate="no" className="figure">
+      <span translate="no" className="figure shrink-0 max-sm:text-sm">
         {requestAmount(run) ?? ''}
       </span>
     </button>

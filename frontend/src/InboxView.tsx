@@ -216,7 +216,7 @@ export function InboxView({
           </Sheet>
         ) : (
           <>
-            <div className="mb-3 flex items-center justify-between gap-4 px-1 text-sm text-muted">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1 text-sm text-muted">
               {queue.length === 1 ? (
                 <p>One request is waiting for your answer</p>
               ) : (
@@ -227,11 +227,11 @@ export function InboxView({
                   requests waiting for your answer
                 </p>
               )}
-              <span className="flex gap-1.5" aria-hidden>
+              <span className="flex max-w-full gap-1.5 overflow-hidden" aria-hidden>
                 {queue.map((r) => (
                   <span
                     key={r.id}
-                    className={`pip h-1 rounded-full ${r.id === selected.id ? 'w-9 bg-brand' : 'w-5 bg-line'}`}
+                    className={`pip h-1 shrink-0 rounded-full ${r.id === selected.id ? 'w-9 bg-brand' : 'w-5 bg-line'}`}
                   />
                 ))}
               </span>

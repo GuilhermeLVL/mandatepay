@@ -1,4 +1,4 @@
-import { CircleX, EyeOff } from 'lucide-react'
+import { CircleX, EyeOff, Hand } from 'lucide-react'
 
 /**
  * What was handed to the agent, with anything a person reading it would not see set apart:
@@ -33,10 +33,14 @@ export function Message({ text }: { text: string }) {
 }
 
 /** Why a task did not go through, said once under its path. */
-export function Stopped({ reason }: { reason: string }) {
+export function Stopped({ reason, waiting = false }: { reason: string; waiting?: boolean }) {
+  // Held for a person is not a refusal: it reads as a wait, not as an error.
+  const Icon = waiting ? Hand : CircleX
   return (
-    <p className="enter mt-5 flex gap-2.5 rounded-lg bg-stop-soft px-4 py-3 text-sm font-normal text-stop">
-      <CircleX className="mt-0.5 size-4 shrink-0" aria-hidden />
+    <p
+      className={`enter mt-5 flex gap-2.5 rounded-lg px-4 py-3 text-sm font-normal ${waiting ? 'bg-hold-soft text-hold' : 'bg-stop-soft text-stop'}`}
+    >
+      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>{reason}</span>
     </p>
   )

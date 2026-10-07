@@ -72,7 +72,7 @@ function outcomeOf(run: Run): string | null {
   const path: Path = pathOf(run)
   if (path === 'alone') return ALONE
   if (path === 'blocked') return BLOCKED
-  if (path === 'approved' || path === 'rejected' || path === 'waiting') {
+  if (path === 'approved' || path === 'rejected' || path === 'returned' || path === 'expired' || path === 'waiting') {
     const group = routeOf(run)[0]?.group
     return group ? groupNode(group) : ANYONE
   }
@@ -82,7 +82,7 @@ function outcomeOf(run: Run): string | null {
 const endOf = (run: Run): string | null => {
   const path = pathOf(run)
   if (path === 'alone' || path === 'approved') return DONE
-  if (path === 'rejected' || path === 'blocked') return NOTHING
+  if (path === 'rejected' || path === 'returned' || path === 'expired' || path === 'blocked') return NOTHING
   return null
 }
 
@@ -106,6 +106,8 @@ export function build(
 
   const ids = rules.map(ruleNode)
   const entry = ids[0] ?? LIMITS
+  // A request sent again is counted as its copy.
+  runs = runs.filter((r) => pathOf(r) !== 'replaced')
   for (const run of runs) {
     const agent = agentNode(agentId(run))
     const out = outcomeOf(run)
@@ -133,7 +135,9 @@ export function build(
   })
 
   // The groups a rule sends to, then every other group there is.
-  const named = [...new Set([...rules.flatMap((r) => (r.then === 'review' ? r.route.slice(0, 1).map((s) => s.group) : [])), ...groups])]
+  // And any group a request was handed to that is no longer on the list.
+  const held = runs.flatMap((r) => routeOf(r).slice(0, 1).map((s) => s.group))
+  const named = [...new Set([...rules.flatMap((r) => (r.then === 'review' ? r.route.slice(0, 1).map((s) => s.group) : [])), ...groups, ...held])]
   const outcomes: [string, string, LabNode['tone']][] = [
     [ALONE, 'Goes through alone', 'ok'],
     ...named.map((g): [string, string, LabNode['tone']] => [groupNode(g), g, 'hold']),
@@ -177,6 +181,16 @@ export function build(
   })
   nodes.push({ id: DONE, kind: 'end', label: 'It is carried out', x: COLUMN.ends.x, w: COLUMN.ends.w, y: 0, count: through.get(DONE) ?? 0, tone: 'ok' })
   nodes.push({ id: NOTHING, kind: 'end', label: 'Nothing happens', x: COLUMN.ends.x, w: COLUMN.ends.w, y: (outcomes.length - 1) * step, count: through.get(NOTHING) ?? 0, tone: 'stop' })
+
+  // A request does not always end where its rule points: a person can hand it to another group,
+  // and a copy keeps the route of the request it came from. Those ways are drawn too, so the
+  // lines out of a rule add up to what came into it.
+  const drawn = new Set(edges.map((e) => `${e.from}>${e.to}`))
+  const there = new Set(nodes.map((x) => x.id))
+  for (const [pair, n] of tally) {
+    const [from, to] = pair.split('>')
+    if (!drawn.has(pair) && there.has(from) && there.has(to)) edges.push({ from, to, count: n, kind: 'flow' })
+  }
 
   const rows = Math.max(agents.length, rules.length + 1, outcomes.length)
   return { nodes, edges, width: COLUMN.ends.x + COLUMN.ends.w, height: rows * step - NODE.gap }

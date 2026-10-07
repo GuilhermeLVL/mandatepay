@@ -2,7 +2,7 @@ import { Check, X } from 'lucide-react'
 import { agentName } from './agents'
 import { ACTION_LABEL } from './conditions'
 import { Dossier } from './Dossier'
-import { money, requestReasons, statusOf } from './lib'
+import { byPerson, money, requestReasons, statusOf } from './lib'
 import { ProofButton } from './ProofButton'
 import { Message, Stopped } from './TaskParts'
 import type { Run } from './types'
@@ -41,7 +41,7 @@ export function RequestDetail({
             {run.status !== 'running' && <ProofButton runId={run.id} onError={onError} />}
           </div>
         </div>
-        <h2 translate="no" className="mt-2 text-lg font-bold text-ink">
+        <h2 translate="no" className="mt-2 text-lg font-bold [overflow-wrap:anywhere] text-ink">
           {run.summary ?? run.task}
         </h2>
         {run.status === 'awaiting_approval' && onDecide && (
@@ -54,7 +54,9 @@ export function RequestDetail({
             </Button>
           </p>
         )}
-        {run.reason && run.status !== 'completed' && <Stopped reason={run.reason} />}
+        {run.reason && run.status !== 'completed' && (
+          <Stopped reason={run.reason} waiting={run.status === 'awaiting_approval'} />
+        )}
         <p className="mt-4 text-sm text-muted">
           This server only answers yes, no or wait, and keeps the record. The agent's own system
           carries the action out after a yes.
@@ -62,11 +64,11 @@ export function RequestDetail({
       </Sheet>
 
       <Sheet className="p-5">
-        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[11rem_1fr]">
+        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[11rem_minmax(0,1fr)]">
           {facts.map((fact) => (
             <div key={fact.label} className="contents">
               <dt className="text-muted">{fact.label}</dt>
-              <dd translate={fact.own ? 'no' : undefined} className="font-semibold">
+              <dd translate={fact.own ? 'no' : undefined} className="font-semibold [overflow-wrap:anywhere]">
                 {fact.value}
               </dd>
             </div>
@@ -75,13 +77,13 @@ export function RequestDetail({
         {fields.length > 0 && (
           <>
             <p className="eyebrow mt-5">Sent by the agent, not checked</p>
-            <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[11rem_1fr]">
+            <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
               {fields.map(([key, value]) => (
                 <div key={key} className="contents">
-                  <dt translate="no" className="font-mono text-muted">
+                  <dt translate="no" className="font-mono [overflow-wrap:anywhere] text-muted max-sm:mt-1.5">
                     {key}
                   </dt>
-                  <dd translate="no" className="break-words">
+                  <dd translate="no" className="[overflow-wrap:anywhere]">
                     {value}
                   </dd>
                 </div>
@@ -95,7 +97,7 @@ export function RequestDetail({
         <Sheet className="p-5">
           <p className="eyebrow">What the agent did after the yes</p>
           {run.outcome ? (
-            <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[11rem_1fr]">
+            <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[11rem_minmax(0,1fr)]">
               <dt className="text-muted">Carried out</dt>
               <dd className={`font-semibold ${run.outcome.executed ? '' : 'text-stop'}`}>
                 {run.outcome.executed ? 'yes' : 'no'}
@@ -103,13 +105,13 @@ export function RequestDetail({
               {run.outcome.reference && (
                 <>
                   <dt className="text-muted">Reference</dt>
-                  <dd translate="no">{run.outcome.reference}</dd>
+                  <dd translate="no" className="[overflow-wrap:anywhere]">{run.outcome.reference}</dd>
                 </>
               )}
               {run.outcome.error && (
                 <>
                   <dt className="text-muted">Error</dt>
-                  <dd translate="no" className="break-words text-stop">
+                  <dd translate="no" className="[overflow-wrap:anywhere] text-stop">
                     {run.outcome.error}
                   </dd>
                 </>
@@ -135,7 +137,14 @@ export function RequestDetail({
         <Sheet className="p-5">
           {reasons.length > 0 && (
             <>
-              <h3 className="font-semibold">Why it did not go through alone</h3>
+              <h3 className="font-semibold">
+                {/* The same list explains a yes with nobody looking and a stop. */}
+                {run.status === 'completed' && !byPerson(run)
+                  ? 'Why it went through alone'
+                  : run.status === 'denied' && !byPerson(run)
+                    ? 'Why it was blocked'
+                    : 'Why it did not go through alone'}
+              </h3>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
                 {reasons.map((reason) => (
                   <li key={reason}>{reason}</li>

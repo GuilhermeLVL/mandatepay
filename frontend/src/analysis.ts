@@ -4,13 +4,29 @@
 import { agentId, byPerson, requestParty } from './lib'
 import type { AuditEvent, Run } from './types'
 
-export type Path = 'alone' | 'approved' | 'rejected' | 'blocked' | 'waiting' | 'failed' | 'running'
-export const PATHS: Path[] = ['alone', 'approved', 'waiting', 'rejected', 'blocked', 'failed', 'running']
+export type Path =
+  | 'alone'
+  | 'approved'
+  | 'rejected'
+  | 'returned'
+  | 'expired'
+  | 'blocked'
+  | 'waiting'
+  | 'failed'
+  | 'running'
+  | 'replaced'
+// 'replaced' is left out: a request sent again is the same piece of work as its copy, and the
+// copy is the one that counts.
+export const PATHS: Path[] = ['alone', 'approved', 'waiting', 'rejected', 'returned', 'expired', 'blocked', 'failed', 'running']
 
 /** How a request ended, or where it stands. */
 export function pathOf(run: Run): Path {
   if (run.status === 'awaiting_approval') return 'waiting'
   if (run.status === 'failed') return 'failed'
+  // Three ways the server ends a request with a no that are not a person rejecting it.
+  if (run.superseded_by) return 'replaced'
+  if (run.status === 'denied' && run.returned) return 'returned'
+  if (run.status === 'denied' && run.decided_by === 'timeout') return 'expired'
   if (run.status === 'denied') return byPerson(run) ? 'rejected' : 'blocked'
   if (run.status === 'paid' || run.status === 'completed') return byPerson(run) ? 'approved' : 'alone'
   return 'running'
@@ -22,14 +38,36 @@ export function amountOf(run: Run): number | null {
     run.kind === 'toolkit'
       ? (run.current?.facts.amount ?? run.amount)
       : run.kind === 'request'
-        ? run.amount
+        ? // A yes to less than was asked moved the smaller amount.
+          (run.approved_amount ?? run.amount)
         : run.intent?.amount
   const number = value == null || value === '' ? NaN : Number(value)
   return Number.isFinite(number) ? number : null
 }
 
 export const agentOf = agentId
-const wentThrough = (run: Run) => pathOf(run) === 'alone' || pathOf(run) === 'approved'
+
+/** The currency a request is in. */
+export const currencyOf = (run: Run): string =>
+  run.currency ?? run.intent?.currency ?? run.current?.facts.currency ?? 'USD'
+
+/** The currencies the requests with money are in, the most used first. */
+export function currenciesOf(runs: Run[]): string[] {
+  const count = new Map<string, number>()
+  for (const run of runs) if (amountOf(run) != null) count.set(currencyOf(run), (count.get(currencyOf(run)) ?? 0) + 1)
+  return [...count.entries()].sort((a, b) => b[1] - a[1]).map(([currency]) => currency)
+}
+
+/**
+ * The requests a figure of money may be worked out from: those in one currency, and those that
+ * move no money. Reais and dollars added together are not an amount of anything.
+ */
+export function inCurrency(runs: Run[], currency: string): Run[] {
+  return runs.filter((r) => amountOf(r) == null || currencyOf(r) === currency)
+}
+// A yes the agent then could not carry out moved no money.
+const wentThrough = (run: Run) =>
+  (pathOf(run) === 'alone' || pathOf(run) === 'approved') && run.outcome?.executed !== false
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 
 /** Requests of one agent, or all, started within the last `days`; all of them when null. */
@@ -56,7 +94,7 @@ export function flow(runs: Run[]): Step[] {
 
 /** The share of answered requests that went through with nobody looking; null with none. */
 export function aloneShare(runs: Run[]): number | null {
-  const answered = runs.filter((r) => !['waiting', 'running', 'failed'].includes(pathOf(r)))
+  const answered = runs.filter((r) => !['waiting', 'running', 'failed', 'replaced'].includes(pathOf(r)))
   return answered.length ? answered.filter((r) => pathOf(r) === 'alone').length / answered.length : null
 }
 
@@ -97,7 +135,7 @@ export function rulesReport(runs: Run[], events: AuditEvent[]): RuleUse[] {
       row.stopped += 1
       const path = pathOf(run)
       if (path === 'approved') row.approved += 1
-      else if (path === 'rejected') row.rejected += 1
+      else if (path === 'rejected' || path === 'returned') row.rejected += 1
       else if (path === 'waiting') row.waiting += 1
     }
   }
@@ -132,7 +170,7 @@ export interface Waits {
   answered: number
 }
 
-const ANSWERS = new Set(['human_decision', 'tool_call_reviewed', 'approval_recorded'])
+const ANSWERS = new Set(['human_decision', 'tool_call_reviewed', 'approval_recorded', 'request_reviewed'])
 
 /** How long requests wait for a person: those waiting now, and those already answered. */
 export function waits(runs: Run[], events: AuditEvent[], now = Date.now()): Waits {
@@ -217,8 +255,13 @@ export function median(values: number[]): number {
 export function modifiedZ(value: number, values: number[]): number | null {
   if (values.length < 8) return null
   const mid = median(values)
-  const mad = median(values.map((v) => Math.abs(v - mid)))
-  return mad ? (0.6745 * (value - mid)) / mad : null
+  const away = values.map((v) => Math.abs(v - mid))
+  const mad = median(away)
+  if (mad) return (0.6745 * (value - mid)) / mad
+  // More than half the values are the same, so the median deviation is zero: the same authors
+  // then use the mean deviation, which one value far away does move.
+  const mean = away.reduce((a, b) => a + b, 0) / away.length
+  return mean ? (value - mid) / (1.253314 * mean) : null
 }
 
 const NEAR = 0.9
@@ -227,10 +270,12 @@ const TWICE_WITHIN = 30 * 86_400_000
 
 /**
  * Requests worth a second look: the same amount to the same party twice within 30 days, an
- * amount just under a limit (from 90% of it), and an amount far from what is usual.
+ * amount just under a limit of its own agent (from 90% of it), and an amount far from what is
+ * usual. `limits` holds the limits of each agent by its id.
  */
-export function exceptions(runs: Run[], limits: number[]): Exception[] {
+export function exceptions(runs: Run[], limits: Record<string, number[]>): Exception[] {
   const found: Exception[] = []
+  runs = runs.filter((r) => pathOf(r) !== 'replaced')
   const through = runs.filter(wentThrough).filter((r) => amountOf(r))
   const oldestFirst = [...through].sort((a, b) => a.created_at.localeCompare(b.created_at))
   const last = new Map<string, Run>()
@@ -252,7 +297,9 @@ export function exceptions(runs: Run[], limits: number[]): Exception[] {
   for (const run of runs) {
     const amount = amountOf(run)
     if (!amount) continue
-    const limit = limits.filter((l) => l > 0 && amount >= l * NEAR && amount < l).sort((a, b) => a - b)[0]
+    const limit = (limits[agentOf(run)] ?? [])
+      .filter((l) => l > 0 && amount >= l * NEAR && amount < l)
+      .sort((a, b) => a - b)[0]
     if (limit != null) found.push({ run, kind: 'under a limit', against: String(limit) })
     const z = wentThrough(run) ? modifiedZ(Math.log10(amount), logs) : null
     if (z != null && z > FAR) found.push({ run, kind: 'far from the usual', against: String(median(amounts)) })
@@ -274,9 +321,9 @@ export function byAgent(runs: Run[]): AgentLine[] {
   // The two that ship always show; one the owner registered shows once it has asked something.
   const agents = [...new Set(['support', 'buyer', ...runs.map(agentOf)])]
   return agents.map((agent) => {
-    const own = runs.filter((r) => agentOf(r) === agent)
+    const own = runs.filter((r) => agentOf(r) === agent && pathOf(r) !== 'replaced')
     const approved = own.filter((r) => pathOf(r) === 'approved').length
-    const rejected = own.filter((r) => pathOf(r) === 'rejected').length
+    const rejected = own.filter((r) => pathOf(r) === 'rejected' || pathOf(r) === 'returned').length
     const amounts = own.map(amountOf).filter((a): a is number => a != null && a > 0)
     return {
       agent,
@@ -349,7 +396,8 @@ export function benford(runs: Run[]): { digit: number; share: number; expected: 
 /** A length of time in the largest unit that fits: "3 min", "2 h", "4 d". */
 export function span(ms: number): string {
   if (ms < 60_000) return `${Math.max(1, Math.round(ms / 1000))} s`
-  if (ms < 3_600_000) return `${Math.round(ms / 60_000)} min`
-  if (ms < 86_400_000) return `${Math.round(ms / 3_600_000)} h`
+  // Rounded first, so 59.5 minutes is an hour and not "60 min".
+  if (Math.round(ms / 60_000) < 60) return `${Math.round(ms / 60_000)} min`
+  if (Math.round(ms / 3_600_000) < 24) return `${Math.round(ms / 3_600_000)} h`
   return `${Math.round(ms / 86_400_000)} d`
 }

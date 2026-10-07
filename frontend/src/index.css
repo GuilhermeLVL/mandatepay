@@ -45,6 +45,10 @@
 
 html {
   scroll-behavior: smooth;
+  /* On a phone: no grey flash on tap (every control has its own press state) and no text
+     inflated in landscape. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
 }
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -54,6 +58,29 @@ html {
 
 body {
   @apply bg-paper text-ink font-sans antialiased;
+  /* A word longer than its box (an invoice key, an e-mail) breaks instead of being cut. */
+  overflow-wrap: break-word;
+}
+
+/* A tap answers at once: no wait for a second tap that would zoom. */
+button,
+a,
+[role='tab'] {
+  touch-action: manipulation;
+}
+@media (pointer: coarse) {
+  /* iOS zooms into a field with text under 16px and does not zoom back. */
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+  /* Holding a finger on a control does not select its label. */
+  button,
+  [role='tab'] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
 }
 
 input[type='checkbox'],
@@ -72,6 +99,7 @@ input[type='radio'] {
   letter-spacing: -0.02em;
   line-height: 1.2;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .title em {
   font-style: normal;
@@ -97,12 +125,12 @@ input[type='radio'] {
 
 /* One full-screen step of the guide sliding in from the side it comes from. */
 .screen {
-  animation: screen-in 420ms var(--ease-out) both;
+  animation: screen-in 320ms var(--ease-out) both;
 }
 @keyframes screen-in {
   from {
     opacity: 0;
-    transform: translateX(40px);
+    transform: translateX(24px);
   }
 }
 .medal {
@@ -111,18 +139,18 @@ input[type='radio'] {
 @keyframes medal-in {
   from {
     opacity: 0;
-    transform: scale(0.4);
+    transform: scale(0.85);
   }
 }
 
 /* A section of the console, or the request open beside a list, coming into view. */
 .view {
-  animation: view-in 280ms var(--ease-out) both;
+  animation: view-in 200ms var(--ease-out) both;
 }
 @keyframes view-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(6px);
   }
 }
 /* The pill under the section that is on, sliding to the next. */
@@ -133,12 +161,12 @@ input[type='radio'] {
 }
 /* The request put in front of you: dealt onto the page like the next card of a stack. */
 .deal {
-  animation: deal-in var(--duration-slow) var(--ease-out) both;
+  animation: deal-in var(--duration-base) var(--ease-out) both;
 }
 @keyframes deal-in {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.975);
+    transform: translateY(10px) scale(0.985);
   }
 }
 /* A row of a list that opens something: it rises a little under the pointer. */
@@ -147,9 +175,12 @@ input[type='radio'] {
     transform var(--duration-fast) var(--ease-out),
     box-shadow var(--duration-base) var(--ease-out);
 }
-.row:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-card);
+/* Only where there is a pointer that hovers: a finger would leave the row lifted. */
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-card);
+  }
 }
 /* One mark per waiting request; the one in front of you stretches. */
 .pip {
@@ -170,12 +201,12 @@ input[type='radio'] {
 }
 /* A count that just changed. */
 .pop {
-  animation: pop-in 360ms var(--ease-out) both;
+  animation: pop-in 200ms var(--ease-out) both;
 }
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: scale(0.5);
+    transform: scale(0.9);
   }
 }
 /* The side bar opening and closing. */
@@ -195,17 +226,19 @@ input[type='radio'] {
     box-shadow 220ms var(--ease-out),
     background-color 150ms ease;
 }
-.lift:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-overlay);
+@media (hover: hover) and (pointer: fine) {
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-overlay);
+  }
 }
 
 /* Sheet that rises from the bottom for whatever is one step away from the main path. */
 .drawer-veil {
-  animation: veil-in 260ms ease both;
+  animation: veil-in 200ms ease both;
 }
 .drawer {
-  animation: drawer-in 460ms var(--ease-out) both;
+  animation: drawer-in 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 @keyframes veil-in {
   from {
@@ -228,6 +261,7 @@ input[type='radio'] {
 .pressable {
   transition:
     transform 160ms var(--ease-out),
+    opacity 150ms ease,
     background-color 150ms ease,
     border-color 150ms ease,
     color 150ms ease;
@@ -314,18 +348,18 @@ input[type='radio'] {
     background-color 200ms ease,
     border-color 200ms ease,
     color 200ms ease,
-    opacity 280ms var(--ease-out) calc(var(--i, 0) * 170ms),
-    transform 380ms var(--ease-out) calc(var(--i, 0) * 170ms);
+    opacity 220ms var(--ease-out) calc(var(--i, 0) * 70ms),
+    transform 260ms var(--ease-out) calc(var(--i, 0) * 70ms);
 
   @starting-style {
     opacity: 0;
-    transform: scale(0.55);
+    transform: scale(0.9);
   }
 }
 .station-text {
   transition:
-    opacity 300ms var(--ease-out) calc(var(--i, 0) * 170ms + 90ms),
-    transform 300ms var(--ease-out) calc(var(--i, 0) * 170ms + 90ms);
+    opacity 220ms var(--ease-out) calc(var(--i, 0) * 70ms + 40ms),
+    transform 220ms var(--ease-out) calc(var(--i, 0) * 70ms + 40ms);
 
   @starting-style {
     opacity: 0;
@@ -335,7 +369,7 @@ input[type='radio'] {
 .segment {
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 360ms var(--ease-in-out) calc(var(--i, 0) * 170ms + 110ms);
+  transition: transform 240ms var(--ease-in-out) calc(var(--i, 0) * 70ms + 50ms);
 }
 .segment-on {
   transform: scaleX(1);
@@ -346,7 +380,7 @@ input[type='radio'] {
 }
 /* Where the path was cut short: one short shake as it lands. */
 .station-stop {
-  animation: station-stop 420ms var(--ease-out) calc(var(--i, 0) * 170ms + 320ms) both;
+  animation: station-stop 320ms var(--ease-out) calc(var(--i, 0) * 70ms + 200ms) both;
 }
 @keyframes station-stop {
   30% {
@@ -427,7 +461,7 @@ input[type='radio'] {
       background-color 200ms ease,
       border-color 200ms ease,
       color 200ms ease,
-      opacity 240ms ease calc(var(--i, 0) * 140ms);
+      opacity 200ms ease calc(var(--i, 0) * 60ms);
 
     @starting-style {
       transform: none;
@@ -437,7 +471,7 @@ input[type='radio'] {
   .segment {
     transform: none;
     opacity: 0;
-    transition: opacity 240ms ease calc(var(--i, 0) * 140ms + 80ms);
+    transition: opacity 200ms ease calc(var(--i, 0) * 60ms + 40ms);
   }
   .segment-on {
     opacity: 1;

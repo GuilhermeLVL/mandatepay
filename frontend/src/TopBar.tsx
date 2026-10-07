@@ -46,6 +46,9 @@ export function TopBar({
       setPill(on ? { left: on.offsetLeft, width: on.offsetWidth } : null)
     }
     measure()
+    // On a phone the bar scrolls sideways: the section that is on is never left out of sight.
+    const on = bar.querySelector<HTMLElement>('[aria-current=page]')
+    if (on) bar.scrollLeft = Math.max(0, on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2)
     // Labels change width when the font arrives or the count of waiting requests changes.
     const watch = new ResizeObserver(measure)
     watch.observe(bar)

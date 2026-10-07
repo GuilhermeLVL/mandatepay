@@ -1,8 +1,27 @@
 import { numberLocale } from './i18n'
 import type { AuditEvent, Decision, Mandate, Run, RunStatus, SpendIntent } from './types'
 
+/**
+ * An amount in its currency. It is never shown as another amount: decimals beyond the usual
+ * ones of the currency stay when rounding would change what was sent (999.9999 is not 1,000.00;
+ * a cost of 0.0004 is not 0.00). A figure worked out here, like an average, is rounded as usual.
+ */
 export function money(amount: string | number, currency = 'USD'): string {
-  return new Intl.NumberFormat(numberLocale(), { style: 'currency', currency }).format(Number(amount))
+  const value = Number(amount)
+  const usual = new Intl.NumberFormat(numberLocale(), { style: 'currency', currency })
+  const digits = usual.resolvedOptions().maximumFractionDigits ?? 2
+  const sent = typeof amount === 'string' ? (amount.split('.')[1] ?? '').replace(/0+$/, '').length : 0
+  // A figure that is not zero and would read as zero keeps its first digit that says something.
+  const small =
+    value !== 0 && Math.abs(value) < 0.5 / 10 ** digits ? Math.ceil(-Math.log10(Math.abs(value))) : 0
+  const needed = Math.min(Math.max(sent, small), 8)
+  if (!Number.isFinite(value) || needed <= digits) return usual.format(value)
+  return new Intl.NumberFormat(numberLocale(), {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: needed,
+  }).format(value)
 }
 
 export function clock(iso: string): string {
@@ -518,7 +537,9 @@ export function requestAmount(run: Run): string | null {
 export function when(iso: string, now = new Date()): string {
   const at = new Date(iso)
   if (at.toDateString() === now.toDateString()) return clock(iso)
-  const day = at.toLocaleDateString(numberLocale(), { day: 'numeric', month: 'short' })
+  // The year only when it is another one: a key that ends next October says so.
+  const year = at.getFullYear() === now.getFullYear() ? {} : ({ year: 'numeric' } as const)
+  const day = at.toLocaleDateString(numberLocale(), { day: 'numeric', month: 'short', ...year })
   return `${day}, ${at.toLocaleTimeString(numberLocale(), { hour12: false, hour: '2-digit', minute: '2-digit' })}`
 }
 
@@ -534,7 +555,7 @@ export function sameAmountBefore(
       r.run_id !== runId &&
       r.amount != null &&
       Number(r.amount) === Number(amount) &&
-      /approved|paid|went through|executed/i.test(r.outcome),
+      /approved|paid|went through|executed|allowed/i.test(r.outcome),
   )
   return twin ? { at: twin.at } : null
 }

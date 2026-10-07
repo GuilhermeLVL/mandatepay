@@ -296,6 +296,9 @@ export function agentsOf(
       .flatMap((t) => list(t.value))
   const named = values('agent')
   if (named.length) return [...new Set(named)]
+  // "Every agent but this one" is about the others.
+  const left = tests.filter((t) => t.field === 'agent' && (t.op === 'is_not' || t.op === 'not_in')).flatMap((t) => list(t.value))
+  if (left.length) all = all.filter((a) => !left.includes(a))
   const actions = values('action')
   if (!actions.length) return all
   // A purchase is only ever the buying agent's; any other action is anyone else's.

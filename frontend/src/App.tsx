@@ -172,7 +172,7 @@ export default function App() {
 
   return (
     <WorldContext value={sandbox ? 'sandbox' : 'simulated'}>
-    <div className="flex h-screen flex-col bg-paper">
+    <div className="flex h-dvh flex-col bg-paper">
       <TopBar
         view={view}
         waiting={waiting.length}

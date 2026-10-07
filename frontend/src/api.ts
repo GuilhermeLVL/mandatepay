@@ -15,6 +15,7 @@ import type {
   ToolkitInfo,
   Verdict,
 } from './types'
+import { UNREACHABLE, problem } from './problems'
 
 const CODE_KEY = 'mandatepay.approver-code'
 
@@ -96,16 +97,25 @@ export function authHeaders(): Record<string, string> {
 
 /** Saves a file the server makes. A plain link could not send the sign-in header. */
 export async function download(path: string, filename: string): Promise<void> {
-  const resp = await fetch(`/api${path}`, { headers: authHeaders() })
-  if (!resp.ok) throw new Error(`Request failed (${resp.status})`)
+  const resp = await reach(`/api${path}`, { headers: authHeaders() })
+  if (!resp.ok) throw new Error(problem(resp.status, await resp.json().catch(() => null)))
   const url = URL.createObjectURL(await resp.blob())
   const link = Object.assign(document.createElement('a'), { href: url, download: filename })
   link.click()
   URL.revokeObjectURL(url)
 }
 
+/** A call that never gets an answer says so in plain words, not "Failed to fetch". */
+async function reach(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init)
+  } catch {
+    throw new Error(UNREACHABLE)
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const resp = await fetch(`/api${path}`, {
+  const resp = await reach(`/api${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
@@ -114,12 +124,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   })
   if (!resp.ok) {
-    const body = await resp.json().catch(() => null)
-    // Validation errors come as a list; show what the server said was wrong.
-    const detail = Array.isArray(body?.detail)
-      ? body.detail.map((d: { msg?: string }) => d.msg).join(' ')
-      : body?.detail
-    throw new Error(typeof detail === 'string' && detail ? detail : `Request failed (${resp.status})`)
+    throw new Error(problem(resp.status, await resp.json().catch(() => null)))
   }
   return resp.json() as Promise<T>
 }

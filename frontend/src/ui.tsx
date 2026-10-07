@@ -98,7 +98,7 @@ export function PageHeader({
 }) {
   return (
     <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div>
+      <div className="min-w-0">
         <h1 className="title text-title">{title}</h1>
         {lead && <p className="mt-1 max-w-prose text-muted">{lead}</p>}
       </div>
@@ -129,7 +129,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={`flex shrink-0 flex-wrap gap-1 ${look === 'line' ? 'border-b border-line' : ''}`}
+      className={`flex max-w-full shrink-0 flex-wrap gap-1 ${look === 'line' ? 'border-b border-line' : ''}`}
     >
       {options.map((o) => (
         <button
@@ -137,9 +137,10 @@ export function Tabs<T extends string>({
           role="tab"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`flex items-center gap-2 font-semibold text-muted hover:text-ink ${tab}`}
+          className={`flex max-w-full items-center gap-2 font-semibold text-muted hover:text-ink ${tab}`}
         >
-          {o.label}
+          {/* A long name (an agent's) is cut here; the page it filters shows it in full. */}
+          <span className="max-w-56 truncate">{o.label}</span>
           {o.count != null && (
             <span
               translate="no"
@@ -264,7 +265,7 @@ export function Drawer({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="drawer scroll-thin relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-paper px-5 pt-3 pb-8 sm:px-7 text-left"
+        className="drawer scroll-thin relative max-h-[90dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-2xl bg-paper px-5 pt-3 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-7 text-left"
       >
         <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-line" />
         {children}

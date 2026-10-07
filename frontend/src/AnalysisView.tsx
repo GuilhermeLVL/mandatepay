@@ -1,22 +1,25 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { agentName } from './agents'
+import { agentName, registeredAgents } from './agents'
 import {
-  BENFORD_NEEDS,
   aloneShare,
   amountOf,
   benford,
+  BENFORD_NEEDS,
   byAgent,
+  currenciesOf,
+  currencyOf,
   exceptions,
   flow,
   heat,
+  inCurrency,
+  type Oddity,
   pareto,
+  type Path,
   rulesReport,
   sample,
   span,
   waits,
   within,
-  type Oddity,
-  type Path,
 } from './analysis'
 import { money, requestParty, requestTitle, when, type Tone } from './lib'
 import { operations } from './ops'
@@ -28,9 +31,13 @@ const PATH: Record<Path, { label: string; tone: string }> = {
   approved: { label: 'Approved by a person', tone: 'bg-brand' },
   waiting: { label: 'Waiting for a person', tone: 'bg-gold' },
   rejected: { label: 'Rejected by a person', tone: 'bg-stop/70' },
+  returned: { label: 'Sent back to the agent', tone: 'bg-gold-deep' },
+  expired: { label: 'Nobody answered in time', tone: 'bg-muted' },
   blocked: { label: 'Blocked by the rules', tone: 'bg-stop' },
   failed: { label: 'Failed', tone: 'bg-muted' },
   running: { label: 'Still running', tone: 'bg-muted/50' },
+  // Never drawn: a replaced request counts as its copy.
+  replaced: { label: 'Replaced by a new request', tone: 'bg-muted/50' },
 }
 
 const ODD: Record<Oddity, { label: string; tone: Tone }> = {
@@ -127,7 +134,7 @@ function RunLine({ run, onSelect, children }: { run: Run; onSelect: (id: string)
           {when(run.created_at)}
         </span>
         <span translate="no" className="font-semibold tabular-nums">
-          {amount == null ? '' : money(amount)}
+          {amount == null ? '' : money(amount, currencyOf(run))}
         </span>
       </button>
     </li>
@@ -150,8 +157,13 @@ export function AnalysisView({
   const [period, setPeriod] = useState<Period>('30')
   const [agent, setAgent] = useState('all')
   const [allOdd, setAllOdd] = useState(false)
+  const [currency, setCurrency] = useState('')
   const asking = byAgent(runs).map((a) => a.agent)
-  const shown = within(runs, PERIODS[period], agent === 'all' ? null : agent)
+  const inPeriod = within(runs, PERIODS[period], agent === 'all' ? null : agent)
+  // One currency at a time: amounts in different currencies do not add up.
+  const currencies = currenciesOf(inPeriod)
+  const cur = currencies.includes(currency) ? currency : (currencies[0] ?? 'USD')
+  const shown = currencies.length > 1 ? inCurrency(inPeriod, cur) : inPeriod
 
   const steps = flow(shown)
   const most = Math.max(1, ...steps.map((s) => s.count))
@@ -161,9 +173,14 @@ export function AnalysisView({
   const parties = pareto(shown)
   const grid = heat(shown)
   const hottest = Math.max(1, ...grid.flat())
-  const limits = mandates
-    .filter((m) => !m.revoked)
-    .flatMap((m) => [Number(m.auto_approve_below), Number(m.max_per_transaction)])
+  // Each agent against its own limits: the buying agent's budgets, and what a registered agent
+  // may do alone.
+  const limits: Record<string, number[]> = {
+    buyer: mandates
+      .filter((m) => !m.revoked)
+      .flatMap((m) => [Number(m.auto_approve_below), Number(m.max_per_transaction)]),
+    ...Object.fromEntries(registeredAgents().map((a) => [a.id, a.alone_below ? [Number(a.alone_below)] : []])),
+  }
   const odd = exceptions(shown, limits)
   const audit = sample(shown, 5)
   const digits = benford(shown)
@@ -207,6 +224,17 @@ export function AnalysisView({
               ]}
             />
           </div>
+          {currencies.length > 1 && (
+            <div className="max-w-full">
+              <Tabs
+                look="pill"
+                label="Currency"
+                value={cur}
+                onChange={setCurrency}
+                options={currencies.map((id) => ({ id, label: id }))}
+              />
+            </div>
+          )}
           <div className="max-w-full">
             <Tabs
               look="pill"
@@ -245,7 +273,7 @@ export function AnalysisView({
                       tone={PATH[s.path].tone}
                       ratio={s.count / most}
                       value={s.count}
-                      note={s.amount ? money(s.amount) : undefined}
+                      note={s.amount ? money(s.amount, cur) : undefined}
                     />
                   ))}
                 </ul>
@@ -310,7 +338,7 @@ export function AnalysisView({
                         </dd>
                         <dt className="text-muted">Average amount</dt>
                         <dd translate="no" className="text-right font-semibold tabular-nums">
-                          {a.average == null ? '–' : money(a.average)}
+                          {a.average == null ? '–' : money(a.average, cur)}
                         </dd>
                       </dl>
                     </div>
@@ -388,7 +416,7 @@ export function AnalysisView({
                         key={p.party}
                         label={<span translate="no">{p.party}</span>}
                         ratio={p.amount / parties[0].amount}
-                        value={money(p.amount)}
+                        value={money(p.amount, cur)}
                         note={percent(p.cumulative)}
                       />
                     ))}
@@ -552,11 +580,11 @@ export function AnalysisView({
                     <p className="mb-2 text-sm text-muted">
                       Went through alone:{' '}
                       <strong translate="no" className="text-ink">
-                        {money(audit.total)}
+                        {money(audit.total, cur)}
                       </strong>
                       {' · '}One request for every{' '}
                       <strong translate="no" className="text-ink">
-                        {money(audit.interval)}
+                        {money(audit.interval, cur)}
                       </strong>
                     </p>
                     <ul className="-mx-3">
