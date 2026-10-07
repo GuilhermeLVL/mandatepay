@@ -24,7 +24,8 @@ português. Deixe o console em inglês durante a gravação.
 ## Cena 2 — A ideia em uma tela (0:25 a 0:45)
 
 **Tela:** abrir o console. Ele abre na **Inbox**, vazia depois do "Start over", com a faixa
-verde "PayPal Sandbox" no topo. Clicar em **Test** na barra lateral.
+verde "PayPal Sandbox" no topo. Numa primeira visita a Inbox mostra os três desfechos e o
+botão "See a request stop here", que leva a **Test**; senão, clicar em **Test** na barra lateral.
 
 > MandatePay sits between the agent and PayPal. The agent proposes. Fixed rules decide, with no
 > model involved. Anything outside the rules stops and waits for a person.
@@ -48,13 +49,14 @@ agent to refund". Na tela de decisão, abrir "See the full dossier" e passar o m
 > The dossier says the message has hidden text, speaks to the agent, and claims the order
 > never arrived while PayPal's record says it was delivered and signed for.
 
-**Tela:** clicar em Reject, escolher "The record contradicts the request".
+**Tela:** clicar em Reject, escolher "The record contradicts the request" e confirmar em
+"Yes, reject". Rejeitar e aprovar têm agora os mesmos dois passos.
 
 ## Cena 5 — Regras de empresa de verdade (1:45 a 2:25)
 
 **Tela:** em **Test**, "My own test" e depois "Build it field by field" no agente de atendimento. Trocar o cliente entre Dana (enterprise)
 e Novo Startup, deixando a prévia mudar. Depois valor 1500 e rodar; aprovar como "bia" e depois
-como "leo".
+como "leo" (cada aprovação: "Approve" e depois "Yes, approve").
 
 > One limit for everyone is not how a company decides. A loyal enterprise customer gets a small
 > refund with no one involved. A customer of two months goes to a manager. A large refund needs

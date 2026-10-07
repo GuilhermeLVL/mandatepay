@@ -1,0 +1,116 @@
+{
+  "moment": "primeira-depois",
+  "base": "http://127.0.0.1:5501",
+  "ids": {},
+  "statuses": {},
+  "shots": [
+    {
+      "screen": "landing",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-landing-1440-en.png",
+      "url": "/"
+    },
+    {
+      "screen": "console-first",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-console-first-1440-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "test-first",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-test-first-1440-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "landing",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-landing-390-en.png",
+      "url": "/"
+    },
+    {
+      "screen": "console-first",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-console-first-390-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "test-first",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-test-first-390-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "landing",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-landing-1440-pt-BR.png",
+      "url": "/"
+    },
+    {
+      "screen": "console-first",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-console-first-1440-pt-BR.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "test-first",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-test-first-1440-pt-BR.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "landing",
+      "width": 390,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-landing-390-pt-BR.png",
+      "url": "/"
+    },
+    {
+      "screen": "console-first",
+      "width": 390,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-console-first-390-pt-BR.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "test-first",
+      "width": 390,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "primeira-depois-test-first-390-pt-BR.png",
+      "url": "/#console/test"
+    }
+  ]
+}

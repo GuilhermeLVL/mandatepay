@@ -171,9 +171,13 @@ no API key: every scenario has a scripted agent.
 
 The console opens on the **Inbox**: the requests an agent could not do alone, most urgent
 first, with the decision beside the list (amount, action, the reasons that matter most,
-approve or reject). `J`/`K` move through the list, `A` approves, `R` rejects, and the list
-moves on by itself. Two more tabs hold what waits on other groups and what people already
-answered. A bar at the top always says which world this is: PayPal Sandbox, or simulated.
+approve or reject). Approving and rejecting take the same two steps: the second one says what
+will run, for how much, to whom and in which world, and that it cannot be undone. `J`/`K` move
+through the list; `A` and `R` only open that second step, so a stray key never moves money.
+After an answer the inbox says what was done and links to the proof. A "Decided" tab holds
+what people already answered, and with sign-in on a third tab holds what waits on other
+groups. A waiting request is answered here and nowhere else: Activity shows it read-only.
+A bar at the top always says which world this is: PayPal Sandbox, or simulated.
 
 The side bar has the other sections:
 
@@ -232,8 +236,9 @@ through the API; the console says so.
 
 ### Setup page and first visit
 
-The console opens with a four-step guide and a choice: start with the ready-made tasks, or
-connect your own accounts. The Setup page reports what the server is connected to (flags only,
+On a first visit the empty inbox says whom the console is for and the three things that can
+happen to a request, and offers an example to run or the way to connect your own accounts.
+The Setup page reports what the server is connected to (flags only,
 never a key), tests the PayPal and model connections from the server, and gives the steps and
 the exact `.env` lines for a PayPal Sandbox, a model and approver sign-in.
 

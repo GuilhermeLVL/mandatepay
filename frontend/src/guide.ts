@@ -128,16 +128,16 @@ export const TOPICS: Topic[] = [
           },
           {
             text: t(
-              'Click a request to see why it stopped. Approve or reject on the right; rejecting asks for a reason, which is kept with the record. The list moves on by itself.',
-              'Clique em um pedido para ver por que parou. Aprove ou rejeite à direita; rejeitar pede um motivo, que fica guardado no registro. A lista avança sozinha.',
-              'Haz clic en una petición para ver por qué se detuvo. Aprueba o rechaza a la derecha; rechazar pide un motivo, que queda guardado en el registro. La lista avanza sola.',
+              'Click a request to see why it stopped. Approve or reject on the right. Either answer has a second step that says what will happen and asks you to confirm; rejecting also asks for a reason, which is kept with the record.',
+              'Clique em um pedido para ver por que parou. Aprove ou rejeite à direita. As duas respostas têm um segundo passo, que diz o que vai acontecer e pede a sua confirmação; rejeitar também pede um motivo, que fica guardado no registro.',
+              'Haz clic en una petición para ver por qué se detuvo. Aprueba o rechaza a la derecha. Las dos respuestas tienen un segundo paso, que dice lo que va a pasar y pide tu confirmación; rechazar también pide un motivo, que queda guardado en el registro.',
             ),
           },
           {
             text: t(
-              'With the keyboard: J and K move through the list, A approves, R rejects.',
-              'Pelo teclado: J e K andam pela lista, A aprova, R rejeita.',
-              'Con el teclado: J y K recorren la lista, A aprueba, R rechaza.',
+              'With the keyboard: J and K move through the list. A and R open the answer; nothing is sent until you confirm.',
+              'Pelo teclado: J e K andam pela lista. A e R abrem a resposta; nada é enviado até você confirmar.',
+              'Con el teclado: J y K recorren la lista. A y R abren la respuesta; no se envía nada hasta que confirmes.',
             ),
           },
           {

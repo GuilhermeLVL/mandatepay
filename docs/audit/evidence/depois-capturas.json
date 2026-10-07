@@ -1,0 +1,634 @@
+{
+  "moment": "depois",
+  "base": "http://127.0.0.1:5501",
+  "ids": {
+    "paid": "run_d0066ea13fe1",
+    "blocked": "run_9fe5f75d5c10",
+    "approved": "run_4323f51e728a",
+    "supportDone": "run_4218929ccd04",
+    "waiting": "run_65de21a7ffc4",
+    "supportWaiting": "run_1a6485107cba"
+  },
+  "statuses": {
+    "run_1a6485107cba": "awaiting_approval",
+    "run_65de21a7ffc4": "awaiting_approval",
+    "run_4218929ccd04": "completed",
+    "run_4323f51e728a": "paid",
+    "run_9fe5f75d5c10": "denied",
+    "run_d0066ea13fe1": "paid"
+  },
+  "shots": [
+    {
+      "screen": "landing",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-landing-1440-en.png",
+      "url": "/"
+    },
+    {
+      "screen": "test",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-test-1440-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "test-own",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-test-own-1440-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "run-decide",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-decide-1440-en.png",
+      "url": "/#console/run/run_65de21a7ffc4"
+    },
+    {
+      "screen": "run-decide-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-decide-support-1440-en.png",
+      "url": "/#console/run/run_1a6485107cba"
+    },
+    {
+      "screen": "run-result-paid",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-result-paid-1440-en.png",
+      "url": "/#console/run/run_d0066ea13fe1"
+    },
+    {
+      "screen": "run-result-blocked",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-result-blocked-1440-en.png",
+      "url": "/#console/run/run_9fe5f75d5c10"
+    },
+    {
+      "screen": "inbox",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-inbox-1440-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "inbox-item-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-inbox-item-support-1440-en.png",
+      "url": "/#console/inbox/run_1a6485107cba"
+    },
+    {
+      "screen": "inbox-decided",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-inbox-decided-1440-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "activity",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-1440-en.png",
+      "url": "/#console/activity"
+    },
+    {
+      "screen": "activity-waiting",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-waiting-1440-en.png",
+      "url": "/#console/activity/run_65de21a7ffc4"
+    },
+    {
+      "screen": "activity-waiting-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-waiting-support-1440-en.png",
+      "url": "/#console/activity/run_1a6485107cba"
+    },
+    {
+      "screen": "activity-paid",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-paid-1440-en.png",
+      "url": "/#console/activity/run_d0066ea13fe1"
+    },
+    {
+      "screen": "activity-blocked",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-blocked-1440-en.png",
+      "url": "/#console/activity/run_9fe5f75d5c10"
+    },
+    {
+      "screen": "audit",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-audit-1440-en.png",
+      "url": "/#console/audit"
+    },
+    {
+      "screen": "rules-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-support-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-who-decides",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-who-decides-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-groups",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-groups-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-customers",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-customers-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-buying",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-buying-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-start-over",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-start-over-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "setup",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-setup-1440-en.png",
+      "url": "/#console/setup"
+    },
+    {
+      "screen": "guide",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-guide-1440-en.png",
+      "url": "/#console/learn"
+    },
+    {
+      "screen": "guide-topic",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-guide-topic-1440-en.png",
+      "url": "/#console/learn/rules"
+    },
+    {
+      "screen": "landing",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-landing-390-en.png",
+      "url": "/"
+    },
+    {
+      "screen": "test",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-test-390-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "test-own",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-test-own-390-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "run-decide",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-decide-390-en.png",
+      "url": "/#console/run/run_65de21a7ffc4"
+    },
+    {
+      "screen": "run-decide-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-decide-support-390-en.png",
+      "url": "/#console/run/run_1a6485107cba"
+    },
+    {
+      "screen": "run-result-paid",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-result-paid-390-en.png",
+      "url": "/#console/run/run_d0066ea13fe1"
+    },
+    {
+      "screen": "run-result-blocked",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-result-blocked-390-en.png",
+      "url": "/#console/run/run_9fe5f75d5c10"
+    },
+    {
+      "screen": "inbox",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-inbox-390-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "inbox-item-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-inbox-item-support-390-en.png",
+      "url": "/#console/inbox/run_1a6485107cba"
+    },
+    {
+      "screen": "inbox-decided",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-inbox-decided-390-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "activity",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-390-en.png",
+      "url": "/#console/activity"
+    },
+    {
+      "screen": "activity-waiting",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-waiting-390-en.png",
+      "url": "/#console/activity/run_65de21a7ffc4"
+    },
+    {
+      "screen": "activity-waiting-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-waiting-support-390-en.png",
+      "url": "/#console/activity/run_1a6485107cba"
+    },
+    {
+      "screen": "activity-paid",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-paid-390-en.png",
+      "url": "/#console/activity/run_d0066ea13fe1"
+    },
+    {
+      "screen": "activity-blocked",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-blocked-390-en.png",
+      "url": "/#console/activity/run_9fe5f75d5c10"
+    },
+    {
+      "screen": "audit",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-audit-390-en.png",
+      "url": "/#console/audit"
+    },
+    {
+      "screen": "rules-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-support-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-who-decides",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-who-decides-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-groups",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-groups-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-customers",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-customers-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-buying",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-buying-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-start-over",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-start-over-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "setup",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-setup-390-en.png",
+      "url": "/#console/setup"
+    },
+    {
+      "screen": "guide",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-guide-390-en.png",
+      "url": "/#console/learn"
+    },
+    {
+      "screen": "guide-topic",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "depois-guide-topic-390-en.png",
+      "url": "/#console/learn/rules"
+    },
+    {
+      "screen": "landing",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-landing-1440-pt-BR.png",
+      "url": "/"
+    },
+    {
+      "screen": "test",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-test-1440-pt-BR.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "run-decide",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-decide-1440-pt-BR.png",
+      "url": "/#console/run/run_65de21a7ffc4"
+    },
+    {
+      "screen": "run-decide-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-decide-support-1440-pt-BR.png",
+      "url": "/#console/run/run_1a6485107cba"
+    },
+    {
+      "screen": "run-result-paid",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-result-paid-1440-pt-BR.png",
+      "url": "/#console/run/run_d0066ea13fe1"
+    },
+    {
+      "screen": "run-result-blocked",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-run-result-blocked-1440-pt-BR.png",
+      "url": "/#console/run/run_9fe5f75d5c10"
+    },
+    {
+      "screen": "inbox",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-inbox-1440-pt-BR.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "inbox-item-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-inbox-item-support-1440-pt-BR.png",
+      "url": "/#console/inbox/run_1a6485107cba"
+    },
+    {
+      "screen": "activity",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-1440-pt-BR.png",
+      "url": "/#console/activity"
+    },
+    {
+      "screen": "activity-waiting",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-waiting-1440-pt-BR.png",
+      "url": "/#console/activity/run_65de21a7ffc4"
+    },
+    {
+      "screen": "activity-waiting-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-waiting-support-1440-pt-BR.png",
+      "url": "/#console/activity/run_1a6485107cba"
+    },
+    {
+      "screen": "activity-paid",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-paid-1440-pt-BR.png",
+      "url": "/#console/activity/run_d0066ea13fe1"
+    },
+    {
+      "screen": "activity-blocked",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-activity-blocked-1440-pt-BR.png",
+      "url": "/#console/activity/run_9fe5f75d5c10"
+    },
+    {
+      "screen": "audit",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-audit-1440-pt-BR.png",
+      "url": "/#console/audit"
+    },
+    {
+      "screen": "rules-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-rules-support-1440-pt-BR.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "setup",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-setup-1440-pt-BR.png",
+      "url": "/#console/setup"
+    },
+    {
+      "screen": "guide",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-guide-1440-pt-BR.png",
+      "url": "/#console/learn"
+    },
+    {
+      "screen": "guide-topic",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "depois-guide-topic-1440-pt-BR.png",
+      "url": "/#console/learn/rules"
+    }
+  ]
+}
