@@ -3,6 +3,7 @@
 import json
 import sqlite3
 import threading
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -95,6 +96,26 @@ class Store:
                 "INSERT OR REPLACE INTO keys (id, hash, created_at, data) VALUES (?, ?, ?, ?)",
                 (key.id, key.hash, key.created_at.isoformat(), key.model_dump_json()),
             )
+
+    def change_key(self, key_id: str, change: Callable[[ApiKey], ApiKey | None]) -> ApiKey | None:
+        """Read a key, change it and write it back as one step.
+
+        `change` gets the key as stored and returns what to store, or None to leave it. The
+        key as it stands afterwards is returned. Two changes to the same key can therefore not
+        write over each other: marking a key as used never undoes a revocation.
+        """
+        with self._lock, self._db:
+            row = self._db.execute("SELECT data FROM keys WHERE id = ?", (key_id,)).fetchone()
+            if row is None:
+                return None
+            key = ApiKey.model_validate_json(row["data"])
+            changed = change(key)
+            if changed is None:
+                return key
+            self._db.execute(
+                "UPDATE keys SET data = ? WHERE id = ?", (changed.model_dump_json(), key_id)
+            )
+            return changed
 
     def get_key(self, key_id: str) -> ApiKey | None:
         with self._lock:

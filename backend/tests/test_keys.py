@@ -14,7 +14,6 @@ from app.main import create_app
 from app.schemas import utcnow
 
 GUI = {"Authorization": "Bearer code-1"}
-ALL_BUT_DECIDING = ["requests:write", "requests:read", "rules:read", "rules:write"]
 
 
 @pytest.fixture
@@ -140,14 +139,16 @@ def test_a_key_cannot_both_send_requests_and_decide_them(client):
 def test_managing_keys_and_resetting_are_for_people_only(mode, request):
     api = request.getfixturevalue(mode)
     person = GUI if mode == "locked" else None
-    strong = make(api, "strong", ALL_BUT_DECIDING, person)
+    # The widest keys the rules allow: one that asks, one that writes rules, one that decides.
+    asker = make(api, "asker", ["requests:write", "requests:read", "rules:read"], person)
+    strong = make(api, "strong", ["requests:read", "rules:read", "rules:write"], person)
     decider = make(api, "decider", ["decisions:write"], person)
     for method, path in sorted(keys.PEOPLE_ONLY):
-        for key in (strong, decider):
+        for key in (asker, strong, decider):
             resp = api.request(method, url_of(path), headers=bearer(key), json={})
             assert resp.status_code == 403, f"{method} {path} answered {resp.status_code}"
             assert resp.json()["detail"] == keys.PEOPLE_ONLY_MESSAGE
-    assert len(api.get("/keys", headers=person).json()) == 2
+    assert len(api.get("/keys", headers=person).json()) == 3
 
 
 def test_with_sign_in_on_keys_are_managed_with_a_personal_code(locked):
@@ -421,3 +422,44 @@ def test_a_receipt_names_a_key_as_a_key_and_a_person_as_a_person():
     assert _authorized_by(None) == "policy"
     assert _authorized_by({"approver": "ana"}) == "human:ana"
     assert _authorized_by({"approver": "key:ci"}) == "key:ci"
+
+
+def test_a_key_cannot_both_send_requests_and_change_the_rules(client):
+    # With both, a key could raise a limit and then send the request that passes under it.
+    body = {"name": "both", "scopes": ["requests:write", "rules:write"]}
+    resp = client.post("/keys", json=body)
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == keys.ASKS_AND_APPROVES
+    assert client.get("/keys").json() == []
+    # Reading the rules beside sending requests stays allowed.
+    fine = {"name": "agent", "scopes": ["requests:write", "rules:read", "requests:read"]}
+    assert client.post("/keys", json=fine).status_code == 201
+
+
+def test_marking_a_key_as_used_never_undoes_a_revocation(client):
+    from datetime import timedelta
+
+    from app.schemas import utcnow
+
+    made = client.post("/keys", json={"name": "racer", "scopes": ["requests:read"]}).json()
+    store = client.app.state.runtime.store
+    stale = store.get_key(made["id"])  # the copy a request read before the revocation
+    assert client.delete(f"/keys/{made['id']}").json()["status"] == "revoked"
+    # The request that held the stale copy now records its use.
+    after = store.change_key(
+        stale.id,
+        lambda k: None if k.revoked_at else k.model_copy(update={"last_used_at": utcnow()}),
+    )
+    assert after.revoked_at is not None
+    assert store.get_key(made["id"]).revoked_at is not None
+    headers = {"Authorization": f"Bearer {made['secret']}"}
+    assert client.get("/runs", headers=headers).status_code == 401
+    # And a key whose last use is old enough to be written again is still refused once revoked.
+    other = client.post("/keys", json={"name": "old", "scopes": ["requests:read"]}).json()
+    store.change_key(
+        other["id"], lambda k: k.model_copy(update={"last_used_at": utcnow() - timedelta(hours=1)})
+    )
+    client.delete(f"/keys/{other['id']}")
+    headers = {"Authorization": f"Bearer {other['secret']}"}
+    assert client.get("/runs", headers=headers).status_code == 401
+    assert store.get_key(other["id"]).revoked_at is not None

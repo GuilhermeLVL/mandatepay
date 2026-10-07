@@ -292,8 +292,10 @@ A key without the scope of the endpoint it calls answers `403`.
 
 ### Rules that no setting turns off
 
-1. **Who asks does not approve.** A key cannot hold both `requests:write` and
-   `decisions:write`. Asking for both answers `422`.
+1. **Who asks does not approve.** A key that holds `requests:write` cannot also hold
+   `decisions:write` or `rules:write`: with the second it could answer its own request, with
+   the third it could raise a limit or sign a budget and then send the request that passes
+   under it. Asking for such a pair answers `422`.
 2. **Keys and resets are for people.** `GET /keys`, `POST /keys`, `DELETE /keys/{key_id}`,
    `POST /demo/reset` and `POST /setup/check` answer `403` to every key. With sign-in on they
    need an approver code. With sign-in off they are open, as the rest of the server is.
@@ -347,7 +349,7 @@ program reads its secrets; the server keeps a hash and cannot show it again.
 | `secret` | string | The key itself: `mp_test_` followed by 43 characters. |
 
 **Errors** `401`; `403` a key was sent; `409` an active key already has that name; `422`
-validation, or both `requests:write` and `decisions:write`.
+validation, or `requests:write` together with `decisions:write` or `rules:write`.
 
 ```bash
 curl -X POST $BASE/keys -H "Content-Type: application/json" \

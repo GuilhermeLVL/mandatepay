@@ -77,10 +77,22 @@ AGENT_ROUTES: dict[str, str] = {"buyer": "/agent/", "support": "/toolkit/"}
 PREFIX = "mp_"
 DEFAULT_DAYS, MAX_DAYS = 90, 365
 
+# Who asks does not approve, and does not write the rules it is held to either: with
+# `rules:write` a key could raise a limit or sign a budget and then send the request that
+# passes under it, which is approving its own request by another door.
+NOT_WITH_ASKING: frozenset[str] = frozenset({"decisions:write", "rules:write"})
 ASKS_AND_APPROVES = (
-    "A key that sends requests cannot also decide them: "
-    "choose requests:write or decisions:write, not both"
+    "A key that sends requests cannot also decide them or change the rules: "
+    "requests:write does not go with decisions:write or rules:write"
 )
+
+
+def asks_and_approves(scopes: list[str]) -> bool:
+    """Whether a set of scopes would let one key both ask and let its own request through."""
+    held = set(scopes)
+    return "requests:write" in held and bool(held & NOT_WITH_ASKING)
+
+
 PEOPLE_ONLY_MESSAGE = "A key cannot do this: it takes a person signed in with their own code"
 NO_SCOPE_MESSAGE = "This route is not open to keys"
 UNKNOWN_MESSAGE = "This key is not valid"

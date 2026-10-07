@@ -58,10 +58,12 @@ export function Keys({ onError }: { onError: (message: string) => void }) {
   }, [onError])
 
   const has = (scope: Scope) => scopes.includes(scope)
-  // Who asks does not approve: the two cannot be on the same key.
+  // Who asks does not approve, nor write the rules it is held to: a key that sends requests
+  // cannot also answer them or change the rules.
+  const guards: Scope[] = ['decisions:write', 'rules:write']
   const barred = (scope: Scope) =>
-    (scope === 'decisions:write' && has('requests:write')) ||
-    (scope === 'requests:write' && has('decisions:write'))
+    (guards.includes(scope) && has('requests:write')) ||
+    (scope === 'requests:write' && guards.some(has))
   const toggle = (scope: Scope) =>
     setScopes(has(scope) ? scopes.filter((s) => s !== scope) : [...scopes, scope])
 
@@ -225,7 +227,7 @@ export function Keys({ onError }: { onError: (message: string) => void }) {
                 ))}
               </ul>
               <p className="mt-2 text-xs text-muted">
-                Who asks does not approve: a key that sends requests can never answer them.
+                Who asks does not approve: a key that sends requests can never answer them or change the rules.
               </p>
             </fieldset>
 

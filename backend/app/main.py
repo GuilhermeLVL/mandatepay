@@ -3,7 +3,7 @@ import csv
 import hmac
 import io
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -138,6 +138,11 @@ def make_toolkit(settings: Settings, store: Store) -> ToolkitDeps:
     )
 
 
+def _used(key: ApiKey, now: datetime) -> ApiKey | None:
+    """The key marked as used now, or None when it is revoked and must stay as it is."""
+    return None if key.revoked_at else key.model_copy(update={"last_used_at": now})
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
 
@@ -209,14 +214,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if key is None:
             raise HTTPException(401, keys.UNKNOWN_MESSAGE)
         now = utcnow()
+        # Often enough to tell a key in use from a forgotten one, without a write per call. The
+        # write changes the row as it is now, never the copy read above: a revocation that
+        # lands in between must not be written over.
+        if key.last_used_at is None or now - key.last_used_at >= timedelta(minutes=1):
+            key = store.change_key(key.id, lambda k: _used(k, now)) or key
         status = key.status(now)
         if status != "active":
             sentence = keys.REVOKED_MESSAGE if status == "revoked" else keys.EXPIRED_MESSAGE
             raise HTTPException(401, sentence)
-        # Often enough to tell a key in use from a forgotten one, without a write per call.
-        if key.last_used_at is None or now - key.last_used_at >= timedelta(minutes=1):
-            key = key.model_copy(update={"last_used_at": now})
-            store.save_key(key)
         return key
 
     def key_name(request: Request) -> str | None:
@@ -301,7 +307,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def create_key(data: KeyCreate, request: Request) -> dict:
         """Create a key. The answer carries its secret, and nothing ever will again."""
         by = require_person(request) or "console"
-        if {"requests:write", "decisions:write"} <= set(data.scopes):
+        if keys.asks_and_approves(data.scopes):
             raise HTTPException(422, keys.ASKS_AND_APPROVES)
         try:
             key, secret = rt(request).create_key(data, by)

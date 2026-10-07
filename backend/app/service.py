@@ -118,12 +118,18 @@ class Runtime:
         return key, secret
 
     def revoke_key(self, key_id: str, by: str) -> ApiKey | None:
-        key = self.store.get_key(key_id)
-        if key is None or key.revoked_at:
-            return key
-        key.revoked_at = utcnow()
-        self.store.save_key(key)
-        self.store.emit("key_revoked", key.summary() | {"by": by})
+        revoked_now = False
+
+        def revoke(key: ApiKey) -> ApiKey | None:
+            nonlocal revoked_now
+            if key.revoked_at:
+                return None
+            revoked_now = True
+            return key.model_copy(update={"revoked_at": utcnow()})
+
+        key = self.store.change_key(key_id, revoke)
+        if key is not None and revoked_now:
+            self.store.emit("key_revoked", key.summary() | {"by": by})
         return key
 
     # -- customers, groups and conditional rules --------------------------------

@@ -266,8 +266,8 @@ because a packet holds the entries of one run only.
   expiry, no rotation and no second factor. All approvers have the same rights apart from group
   membership.
 - **Keys limit a program, not a person.** An [API key](api.md#keys) has scopes, an expiry of at
-  most 365 days, and can be revoked; only its SHA-256 hash is stored. A key cannot both send
-  requests and decide them, cannot manage keys or reset the demo, and is in no group. What is
+  most 365 days, and can be revoked; only its SHA-256 hash is stored. A key that sends requests
+  cannot also decide them or change the rules, cannot manage keys or reset the demo, and is in no group. What is
   missing: a key has no spending cap, rate limit or origin restriction of its own, there is no
   rotation with an overlap (create a new key, then revoke the old one), and a key that reads
   requests reads all of them, not only those it sent. In demo mode anyone who reaches the

@@ -1490,6 +1490,8 @@ export const exact: Record<string, string> = {
   'Key not found': 'Clave no encontrada',
   'Sign-in is off: anyone who reaches this server can call it. A key limits what its holder may do; it does not close the server.': 'El inicio de sesión está desactivado: quien alcanza este servidor puede llamarlo. Una clave limita lo que puede hacer quien la tiene; no cierra el servidor.',
   'Sign-in is on: send a key, or your personal code, as Authorization: Bearer.': 'El inicio de sesión está activo: envía una clave, o tu código personal, como Authorization: Bearer.',
+  'Who asks does not approve: a key that sends requests can never answer them or change the rules.': 'Quien pide no aprueba: una clave que envía peticiones nunca puede responderlas ni cambiar las reglas.',
+  'A key that sends requests cannot also decide them or change the rules: requests:write does not go with decisions:write or rules:write': 'Una clave que envía peticiones no puede también decidirlas ni cambiar las reglas: requests:write no va junto con decisions:write ni rules:write',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
