@@ -391,7 +391,13 @@ class Runtime:
         more = {"usage": sent["usage"], "follows": sent["follows"], "rerun_note": note}
         if again:
             # `again` is the run this one is a copy of, sent by a person and not by the agent.
-            more |= {"rerun_of": again["id"], "rerun_by": started_by}
+            # Who stands behind the name is settled now and kept: a key revoked later, or
+            # its name taken by a key of someone else, must not change who sent this.
+            more |= {
+                "rerun_of": again["id"],
+                "rerun_by": started_by,
+                "rerun_person": self._person(started_by),
+            }
         record |= {k: v for k, v in more.items() if v}
         self.store.create_run(run_id, RunStatus.RUNNING, record)
         self.store.emit("run_started", self._started(record, started_by), run_id)
@@ -584,7 +590,7 @@ class Runtime:
         # Whoever sent a request again never approves the copy, at any step and whatever its
         # route: one member of a group could otherwise bring back what a colleague refused
         # and let it through. Without sign-in there is no telling who is who.
-        again_by = run.get("rerun_by")
+        again_by = self._sent_again_by(run)
         if approving and identified and again_by and self._same_person(again_by, approver):
             raise NotYourDecision(
                 "The person who sent a request again cannot be the one to approve it"
@@ -614,6 +620,10 @@ class Runtime:
         # Newest first, so a name used again after a revocation means the key that holds it.
         key = next((k for k in self.store.list_keys() if f"key:{k.name}" == name), None)
         return key.created_by if key else name
+
+    def _sent_again_by(self, run: dict[str, Any]) -> str | None:
+        """The person who sent this copy, as settled when it was made."""
+        return run.get("rerun_person") or self._person(run.get("rerun_by"))
 
     def _same_person(self, one: str | None, other: str | None) -> bool:
         """Whether two names are one person: the same name, or a person and a key of theirs."""
@@ -645,9 +655,9 @@ class Runtime:
         asked = sum(s["approvals"] for s in new[index:] if s["group"] == to)
         out = {a["approver"] for a in approvals[:before]} | {f.get("by") for f in handed} | {by}
         free = set(doc.members(to)) - out
-        if identified and run.get("rerun_by"):
+        if identified and self._sent_again_by(run):
             # Nor is whoever sent the request again, who never approves the copy.
-            free = {m for m in free if not self._same_person(m, run["rerun_by"])}
+            free = {m for m in free if not self._same_person(m, self._sent_again_by(run))}
         if len(free) < asked:
             raise BadAnswer(
                 f"The {to} group has {len(free)} people who can still approve this, "

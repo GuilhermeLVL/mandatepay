@@ -368,6 +368,23 @@ def test_a_key_of_the_person_who_sent_it_again_is_that_person(locked):  # noqa: 
     assert say(locked, other["id"], BIA, action="approve").status_code == 202
 
 
+def test_who_sent_a_copy_stays_that_person_when_the_key_is_revoked_and_its_name_reused(locked):  # noqa: F811
+    register(locked, headers=GUI)
+    rules(locked, headers=GUI)
+    first = sent(locked, GUI)
+    mine = key(locked, "bot", ["decisions:write"], GUI)
+    new = copy(locked, first["id"], mine)
+    assert new["rerun_by"] == "key:bot"
+    # The key is revoked and someone else makes one with its name: the copy was still sent by
+    # the first person, who cannot approve it with their own code.
+    made = [k for k in locked.get("/keys", headers=GUI).json() if k["name"] == "bot"]
+    assert locked.delete(f"/keys/{made[0]['id']}", headers=GUI).status_code in (200, 204)
+    key(locked, "bot", ["decisions:write"], BIA)
+    refused = say(locked, new["id"], GUI, action="approve")
+    assert refused.status_code == 403 and refused.json()["detail"] == CANNOT
+    assert say(locked, new["id"], BIA, action="approve").status_code == 202
+
+
 def test_with_sign_in_off_nobody_is_told_apart_so_the_copy_is_not_held_to_who_sent_it(client):  # noqa: F811
     register(client, alone_below="5000")
     run_id = sent(client, amount="1840.00")["id"]
