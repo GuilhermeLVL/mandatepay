@@ -279,7 +279,7 @@ export default function App() {
                 {view === 'audit' && (
                   <div className="mx-auto w-full max-w-4xl py-7">
                     <TextLink onClick={() => navigate('activity')} className="mb-4 text-sm">
-                      <ArrowLeft className="size-4" aria-hidden /> Back to activity
+                      <ArrowLeft className="size-4" aria-hidden /> Back to the history
                     </TextLink>
                     <AuditView events={events} chain={chain} />
                   </div>

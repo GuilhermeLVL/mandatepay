@@ -63,9 +63,9 @@ export const TOPICS: Topic[] = [
         steps: [
           {
             text: t(
-              'Open Test in the side bar, leave "Ready-made examples" selected and click a card with the green label "Goes through alone".',
-              'Abra Testar na barra lateral, deixe "Exemplos prontos" selecionado e clique em um cartão com a etiqueta verde "Passa sozinho".',
-              'Abre Probar en la barra lateral, deja "Ejemplos listos" seleccionado y haz clic en una tarjeta con la etiqueta verde "Pasa solo".',
+              'Open Test at the top, leave "Ready-made examples" selected and click a card with the green label "Goes through alone".',
+              'Abra Testar no topo, deixe "Exemplos prontos" selecionado e clique em um cartão com a etiqueta verde "Passa sozinho".',
+              'Abre Probar arriba, deja "Ejemplos listos" seleccionado y haz clic en una tarjeta con la etiqueta verde "Pasa solo".',
             ),
             shot: 'choose',
           },
@@ -110,9 +110,9 @@ export const TOPICS: Topic[] = [
     id: 'inbox',
     title: t('Answer what is waiting', 'Responda o que está esperando', 'Responde lo que está esperando'),
     lead: t(
-      'The console opens on the inbox: every request an agent could not do alone, with the decision beside the list.',
-      'O console abre na caixa de entrada: todo pedido que um agente não pôde fazer sozinho, com a decisão ao lado da lista.',
-      'La consola abre en la bandeja de entrada: cada petición que un agente no pudo hacer solo, con la decisión junto a la lista.',
+      'The console opens on Decide: every request an agent could not do alone, one in front of you at a time.',
+      'O console abre em Decidir: todo pedido que um agente não pôde fazer sozinho, um de cada vez na sua frente.',
+      'La consola abre en Decidir: cada petición que un agente no pudo hacer solo, una a la vez delante de ti.',
     ),
     time: t('1 minute', '1 minuto', '1 minuto'),
     parts: [
@@ -120,31 +120,31 @@ export const TOPICS: Topic[] = [
         steps: [
           {
             text: t(
-              '"Needs you" lists what is waiting, with the amount, who is on the other side and, for a dispute, PayPal\'s deadline. What is most urgent comes first.',
-              '"Precisa de você" lista o que está esperando, com o valor, quem está do outro lado e, numa disputa, o prazo do PayPal. O mais urgente vem primeiro.',
-              '"Te necesita" lista lo que está esperando, con el importe, quién está al otro lado y, en una disputa, el plazo de PayPal. Lo más urgente va primero.',
+              'The card in front of you is the most urgent request: which agent wants what, how much, to whom and why it stopped. The others wait in line under it, with PayPal\'s deadline when there is one.',
+              'O cartão na sua frente é o pedido mais urgente: qual agente quer o quê, quanto, para quem e por que parou. Os outros esperam na fila logo abaixo, com o prazo do PayPal quando houver.',
+              'La tarjeta que tienes delante es la petición más urgente: qué agente quiere qué, cuánto, para quién y por qué se detuvo. Las demás esperan en fila debajo, con el plazo de PayPal cuando lo hay.',
             ),
             shot: 'inbox',
           },
           {
             text: t(
-              'Click a request to see why it stopped. Approve or reject on the right. Either answer has a second step that says what will happen and asks you to confirm; rejecting also asks for a reason, which is kept with the record.',
-              'Clique em um pedido para ver por que parou. Aprove ou rejeite à direita. As duas respostas têm um segundo passo, que diz o que vai acontecer e pede a sua confirmação; rejeitar também pede um motivo, que fica guardado no registro.',
-              'Haz clic en una petición para ver por qué se detuvo. Aprueba o rechaza a la derecha. Las dos respuestas tienen un segundo paso, que dice lo que va a pasar y pide tu confirmación; rechazar también pide un motivo, que queda guardado en el registro.',
+              'Approve or reject at the bottom of the card. Either answer has a second step that says what will happen and asks you to confirm; rejecting also asks for a reason, which is kept with the record. Then the next request comes forward.',
+              'Aprove ou rejeite na parte de baixo do cartão. As duas respostas têm um segundo passo, que diz o que vai acontecer e pede a sua confirmação; rejeitar também pede um motivo, que fica guardado no registro. Depois o próximo pedido vem para a frente.',
+              'Aprueba o rechaza en la parte de abajo de la tarjeta. Las dos respuestas tienen un segundo paso, que dice lo que va a pasar y pide tu confirmación; rechazar también pide un motivo, que queda guardado en el registro. Después la siguiente petición pasa al frente.',
             ),
           },
           {
             text: t(
-              'With the keyboard: J and K move through the list. A and R open the answer; nothing is sent until you confirm.',
-              'Pelo teclado: J e K andam pela lista. A e R abrem a resposta; nada é enviado até você confirmar.',
-              'Con el teclado: J y K recorren la lista. A y R abren la respuesta; no se envía nada hasta que confirmes.',
+              'With the keyboard: J and K move through the queue. A and R open the answer; nothing is sent until you confirm.',
+              'Pelo teclado: J e K andam pela fila. A e R abrem a resposta; nada é enviado até você confirmar.',
+              'Con el teclado: J y K recorren la fila. A y R abren la respuesta; no se envía nada hasta que confirmes.',
             ),
           },
           {
             text: t(
-              '"Waiting on others" holds steps that belong to a group you are not in, when personal codes are on. "Decided" keeps what people answered, with who and why.',
-              '"Esperando outros" guarda as etapas de grupos dos quais você não faz parte, quando os códigos pessoais estão ligados. "Decididas" guarda o que as pessoas responderam, com quem e por quê.',
-              '"Esperando a otros" guarda los pasos de grupos a los que no perteneces, cuando los códigos personales están activados. "Decididas" guarda lo que respondieron las personas, con quién y por qué.',
+              '"Waiting on others", below the queue, holds steps that belong to a group you are not in, when personal codes are on. What people already answered is in History, with who and why.',
+              '"Esperando outros", abaixo da fila, guarda as etapas de grupos dos quais você não faz parte, quando os códigos pessoais estão ligados. O que as pessoas já responderam fica em Histórico, com quem e por quê.',
+              '"Esperando a otros", debajo de la fila, guarda los pasos de grupos a los que no perteneces, cuando los códigos personales están activados. Lo que ya respondieron las personas está en Historial, con quién y por qué.',
             ),
           },
         ],
@@ -155,7 +155,7 @@ export const TOPICS: Topic[] = [
         ),
       },
     ],
-    action: { label: t('Open the inbox', 'Abrir a caixa de entrada', 'Abrir la bandeja'), view: 'home' },
+    action: { label: t('Open Decide', 'Abrir Decidir', 'Abrir Decidir'), view: 'home' },
     next: 'own',
   },
   {
@@ -269,17 +269,17 @@ export const TOPICS: Topic[] = [
         steps: [
           {
             text: t(
-              'Open Rules in the side bar. The tabs separate the support agent, who decides, the buying agent and starting over.',
-              'Abra Regras na barra lateral. As abas separam o agente de atendimento, quem decide, o agente de compras e o recomeço.',
-              'Abre Reglas en la barra lateral. Las pestañas separan el agente de soporte, quién decide, el agente de compras y el reinicio.',
+              'Open Rules at the top. The page lists the rules with conditions first and the limits under them; "Lists and people" and "Templates" are the other two views.',
+              'Abra Regras no topo. A página lista primeiro as regras com condições e, abaixo, os limites; "Listas e pessoas" e "Modelos" são as outras duas visões.',
+              'Abre Reglas arriba. La página muestra primero las reglas con condiciones y, debajo, los límites; "Listas y personas" y "Plantillas" son las otras dos vistas.',
             ),
             shot: 'rules',
           },
           {
             text: t(
-              'Support agent: set up to what amount it refunds on its own, the most any action may involve, and the email domains invoices may go to. Save. It applies to tasks started from then on.',
-              'Agente de atendimento: defina até que valor ele reembolsa sozinho, o máximo que qualquer ação pode envolver e os domínios de e-mail para onde faturas podem ir. Salve. Vale para as tarefas iniciadas a partir daí.',
-              'Agente de soporte: define hasta qué importe reembolsa solo, el máximo que puede implicar cualquier acción y los dominios de correo a los que pueden ir las facturas. Guarda. Se aplica a las tareas iniciadas desde entonces.',
+              'Limits, support agent: the values sit inside the sentence. Set up to what amount it refunds on its own, the most an order or invoice may be, and the email domains invoices may go to. Save. It applies to tasks started from then on.',
+              'Limites, agente de atendimento: os valores ficam dentro da frase. Defina até que valor ele reembolsa sozinho, o máximo de um pedido ou fatura e os domínios de e-mail para onde faturas podem ir. Salve. Vale para as tarefas iniciadas a partir daí.',
+              'Límites, agente de soporte: los valores están dentro de la frase. Define hasta qué importe reembolsa solo, el máximo de un pedido o factura y los dominios de correo a los que pueden ir las facturas. Guarda. Se aplica a las tareas iniciadas desde entonces.',
             ),
           },
           {
@@ -291,9 +291,9 @@ export const TOPICS: Topic[] = [
           },
           {
             text: t(
-              'Who decides: create groups of people (finance, support leads), register customers with their tier and how long they have been with you, and write conditional rules such as "refunds above $100 need two people from finance" or "gold customers pass up to $50".',
-              'Quem decide: crie grupos de pessoas (financeiro, líderes de atendimento), cadastre clientes com a categoria e o tempo de casa, e escreva regras condicionais como "reembolsos acima de US$ 100 precisam de duas pessoas do financeiro" ou "clientes ouro passam até US$ 50".',
-              'Quién decide: crea grupos de personas (finanzas, líderes de soporte), registra clientes con su categoría y antigüedad, y escribe reglas condicionales como "reembolsos de más de US$ 100 necesitan dos personas de finanzas" o "clientes oro pasan hasta US$ 50".',
+              'Rules with conditions: click "New rule", or start from one in "Templates", and say when it applies and what happens, such as "refunds above $100 need two people from finance". Click a rule to change it; the "Code" view shows it as the API takes it. Groups of people and customers are under "Lists and people".',
+              'Regras com condições: clique em "Nova regra", ou comece por uma de "Modelos", e diga quando ela vale e o que acontece, como "reembolsos acima de US$ 100 precisam de duas pessoas do financeiro". Clique numa regra para mudá-la; a visão "Código" mostra como a API a recebe. Grupos de pessoas e clientes ficam em "Listas e pessoas".',
+              'Reglas con condiciones: haz clic en "Nueva regla", o empieza por una de "Plantillas", y di cuándo se aplica y qué pasa, como "reembolsos de más de US$ 100 necesitan dos personas de finanzas". Haz clic en una regla para cambiarla; la vista "Código" la muestra como la recibe la API. Los grupos de personas y los clientes están en "Listas y personas".',
             ),
           },
           {
@@ -305,9 +305,9 @@ export const TOPICS: Topic[] = [
           },
           {
             text: t(
-              '"Start over" clears every task and puts budget and rules back to the beginning. Use it when the budget runs out or before showing the product to someone.',
-              '"Recomeçar" apaga todas as tarefas e devolve orçamento e regras ao início. Use quando o orçamento acabar ou antes de mostrar o produto a alguém.',
-              '"Reiniciar" borra todas las tareas y devuelve presupuesto y reglas al inicio. Úsalo cuando se acabe el presupuesto o antes de mostrar el producto a alguien.',
+              '"Start over", at the end of the page, clears every task and puts budget and rules back to the beginning. Use it when the budget runs out or before showing the product to someone.',
+              '"Recomeçar", no fim da página, apaga todas as tarefas e devolve orçamento e regras ao início. Use quando o orçamento acabar ou antes de mostrar o produto a alguém.',
+              '"Reiniciar", al final de la página, borra todas las tareas y devuelve presupuesto y reglas al inicio. Úsalo cuando se acabe el presupuesto o antes de mostrar el producto a alguien.',
             ),
           },
         ],
@@ -380,9 +380,9 @@ export const TOPICS: Topic[] = [
           ),
         ],
         note: t(
-          'Where to see it: the bar at the top says what this server is connected to, and every result says who wrote the request and what reached PayPal.',
-          'Onde ver: a faixa no topo diz a que este servidor está conectado, e todo resultado diz quem escreveu o pedido e o que chegou ao PayPal.',
-          'Dónde verlo: la franja de arriba dice a qué está conectado este servidor, y cada resultado dice quién escribió la petición y qué llegó a PayPal.',
+          'Where to see it: the top right of every page says what this server is connected to, and every result says who wrote the request and what reached PayPal.',
+          'Onde ver: o canto superior direito de toda página diz a que este servidor está conectado, e todo resultado diz quem escreveu o pedido e o que chegou ao PayPal.',
+          'Dónde verlo: la esquina superior derecha de cada página dice a qué está conectado este servidor, y cada resultado dice quién escribió la petición y qué llegó a PayPal.',
         ),
       },
     ],
@@ -448,9 +448,9 @@ export const TOPICS: Topic[] = [
           { text: RESTART, code: RUN },
           {
             text: t(
-              'Open Setup and click "Test connection" on the Payments card. The bar at the top turns green.',
-              'Abra Configuração e clique em "Testar conexão" no cartão Pagamentos. A faixa no topo fica verde.',
-              'Abre Configuración y haz clic en "Probar conexión" en la tarjeta Pagos. La franja de arriba se pone verde.',
+              'Open "Connect PayPal" at the top right and click "Test connection" on the Payments card. The answer shows on the card.',
+              'Abra "Conectar o PayPal" no canto superior direito e clique em "Testar conexão" no cartão Pagamentos. A resposta aparece no cartão.',
+              'Abre "Conectar PayPal" arriba a la derecha y haz clic en "Probar conexión" en la tarjeta Pagos. La respuesta aparece en la tarjeta.',
             ),
             shot: 'setup',
           },
@@ -473,7 +473,7 @@ export const TOPICS: Topic[] = [
         ),
       },
     ],
-    action: { label: t('Open Setup', 'Abrir Configuração', 'Abrir Configuración'), view: 'setup' },
+    action: { label: t('Open the connection page', 'Abrir a página de conexão', 'Abrir la página de conexión'), view: 'setup' },
     next: 'models',
   },
   {
@@ -590,9 +590,9 @@ export const TOPICS: Topic[] = [
           { text: RESTART, code: RUN },
           {
             text: t(
-              'Open Setup and click "Test" next to the provider. "It answered" means it is ready.',
-              'Abra Configuração e clique em "Testar" ao lado do provedor. "Respondeu" quer dizer que está pronto.',
-              'Abre Configuración y haz clic en "Probar" junto al proveedor. "Respondió" significa que está listo.',
+              'Open the connection page (top right) and click "Test" next to the provider. "It answered" means it is ready.',
+              'Abra a página de conexão (canto superior direito) e clique em "Testar" ao lado do provedor. "Respondeu" quer dizer que está pronto.',
+              'Abre la página de conexión (arriba a la derecha) y haz clic en "Probar" junto al proveedor. "Respondió" significa que está listo.',
             ),
           },
         ],
@@ -603,7 +603,7 @@ export const TOPICS: Topic[] = [
         ),
       },
     ],
-    action: { label: t('Open Setup', 'Abrir Configuração', 'Abrir Configuración'), view: 'setup' },
+    action: { label: t('Open the connection page', 'Abrir a página de conexão', 'Abrir la página de conexión'), view: 'setup' },
     next: 'proof',
   },
   {
@@ -635,15 +635,15 @@ export const TOPICS: Topic[] = [
           },
           {
             text: t(
-              'For the whole history, open Activity and then "Open the tamper-evident audit log". Each entry is chained to the one before, so a changed or deleted entry shows.',
-              'Para o histórico inteiro, abra Atividade e depois "Abrir o registro de auditoria à prova de adulteração". Cada entrada é encadeada à anterior, então uma entrada alterada ou apagada aparece.',
-              'Para el historial completo, abre Actividad y luego "Abrir el registro de auditoría a prueba de manipulación". Cada entrada está encadenada a la anterior, así que una entrada cambiada o borrada se nota.',
+              'For the whole record, open History and then "Audit log". Each entry is chained to the one before and the end of the chain is signed, so a changed, deleted or cut entry shows.',
+              'Para o registro inteiro, abra Histórico e depois "Registro de auditoria". Cada entrada é encadeada à anterior e o fim da cadeia é assinado, então uma entrada alterada, apagada ou cortada aparece.',
+              'Para el registro completo, abre Historial y luego "Registro de auditoría". Cada entrada está encadenada a la anterior y el final de la cadena está firmado, así que una entrada cambiada, borrada o cortada se nota.',
             ),
           },
         ],
       },
     ],
-    action: { label: t('Open the activity', 'Abrir a atividade', 'Abrir la actividad'), view: 'activity' },
+    action: { label: t('Open History', 'Abrir Histórico', 'Abrir Historial'), view: 'activity' },
     next: 'mcp',
   },
   {

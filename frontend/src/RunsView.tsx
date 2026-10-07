@@ -178,7 +178,7 @@ export function RunsView({
 
       {visible.length === 0 ? (
         <p className="mt-4 rounded-2xl bg-sheet p-5 text-sm text-muted">
-          {runs.length === 0 ? 'No activity yet.' : 'Nothing matches this filter.'}
+          {runs.length === 0 ? 'No requests yet.' : 'Nothing matches this filter.'}
         </p>
       ) : (
         <ul className="mt-4 space-y-2">

@@ -236,7 +236,7 @@ export function RunFocus({
           onError={onError}
         />
         <TextLink onClick={() => onGo('home')} className="mt-6 text-sm">
-          <Inbox className="size-4" aria-hidden /> Decide later, from the inbox
+          <Inbox className="size-4" aria-hidden /> Decide later
         </TextLink>
       </div>
     )

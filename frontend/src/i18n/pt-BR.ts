@@ -1050,8 +1050,6 @@ export const exact: Record<string, string> = {
     "Uma chamada de sandbox é um pedido de verdade aos servidores do PayPal com dinheiro de teste. Simulado quer dizer que nunca saiu deste servidor.",
   "A real model is reading the request, so this can take a few seconds.":
     "Um modelo de verdade está lendo o pedido, então isto pode levar alguns segundos.",
-  "Decide later":
-    "Decidir depois",
   "Already connected on this server":
     "Já conectado neste servidor",
   "Next topic:":
@@ -1400,6 +1398,9 @@ export const exact: Record<string, string> = {
   'This server asks for a personal code': 'Este servidor pede um código pessoal',
   'Nothing is shown and nothing can be started without one. Whoever runs the server hands the codes out.': 'Sem ele nada é mostrado e nada pode ser iniciado. Quem cuida do servidor distribui os códigos.',
   'There is no listed price to compare the amount with.': 'Não há preço de tabela para comparar com o valor.',
+  'Decide it now': 'Decidir agora',
+  'Decide later': 'Decidir depois',
+  'No requests yet.': 'Nenhum pedido ainda.',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

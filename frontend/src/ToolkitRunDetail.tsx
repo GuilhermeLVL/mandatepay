@@ -74,7 +74,7 @@ export function ToolkitRunDetail({ run, events, risk, onDecide, onError }: Props
               <span className="hold-dot" aria-hidden /> This request is waiting for an answer.
             </span>
             <Button variant="primary" onClick={onDecide}>
-              Decide it in the inbox
+              Decide it now
             </Button>
           </p>
         )}

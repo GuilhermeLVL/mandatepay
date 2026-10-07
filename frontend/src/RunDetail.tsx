@@ -55,7 +55,7 @@ export function RunDetail({ run, events, mandate, merchants, onDecide, onError }
               <span className="hold-dot" aria-hidden /> This request is waiting for an answer.
             </span>
             <Button variant="primary" onClick={onDecide}>
-              Decide it in the inbox
+              Decide it now
             </Button>
           </p>
         )}
