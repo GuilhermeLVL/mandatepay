@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from 'react'
 import { Decide } from './Decide'
 import { Dossier } from './Dossier'
 import { ProofButton } from './ProofButton'
+import { Message, Stopped } from './TaskParts'
 import { useTurn } from './useTurn'
 import {
   clock,
@@ -10,7 +11,6 @@ import {
   isFresh,
   money,
   pipeline,
-  pipelineProgress,
   spendDiff,
   STATUS,
   type DiffRow,
@@ -43,17 +43,16 @@ export function RunDetail({ run, events, mandate, merchants, decide = true, onEr
   return (
     <div className="space-y-6">
       <Sheet className="p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h2 className="max-w-[40ch] text-xl font-semibold text-balance">{run.task}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="eyebrow">Task handed to the buying agent</p>
           <div className="flex items-center gap-2">
-            {run.status !== 'running' && <ProofButton runId={run.id} onError={onError} />}
             <Pill tone={STATUS[run.status].tone}>{STATUS[run.status].label}</Pill>
+            {run.status !== 'running' && <ProofButton runId={run.id} onError={onError} />}
           </div>
         </div>
+        <Message text={run.task} />
         <Pipeline stations={pipeline(run)} />
-        {run.status === 'failed' && run.reason && (
-          <p className="mt-4 rounded-xl bg-stop-soft p-3 text-sm text-stop">{run.reason}</p>
-        )}
+        {run.status === 'failed' && run.reason && <Stopped reason={run.reason} />}
       </Sheet>
 
       {run.status === 'awaiting_approval' && run.intent && run.decision && (
@@ -140,30 +139,44 @@ const STATION_STYLE: Record<StationState, string> = {
   skipped: 'border-dashed border-line bg-sheet text-muted',
 }
 
+// The line into a station takes the colour of what happened there.
+const SEGMENT: Partial<Record<StationState, string>> = {
+  active: 'bg-brand',
+  done: 'bg-brand-deep',
+  skipped: 'bg-brand-deep',
+  hold: 'bg-gold-deep',
+  stop: 'bg-stop',
+}
+
 /** The four stops between the agent's idea and money leaving the account. */
 export function Pipeline({ stations }: { stations: Station[] }) {
-  const blocked = stations.some((s) => s.state === 'stop')
   return (
     <ol className="relative mt-6 grid grid-cols-4">
-      {/* Track runs between the centres of the first and last station. */}
-      <li aria-hidden className="absolute top-5 right-[12.5%] left-[12.5%] h-0.5 bg-line">
-        <div
-          className={`track-fill h-full ${blocked ? 'bg-stop' : 'bg-brand-deep'}`}
-          style={{ transform: `scaleX(${pipelineProgress(stations)})` }}
-        />
-      </li>
-      {stations.map((s) => {
+      {stations.map((s, i) => {
         const Icon = s.state === 'skipped' ? Minus : STATION_ICON[s.key]
+        const next = stations[i + 1]
         return (
-          <li key={s.key} className="relative flex flex-col items-center px-1 text-center">
+          <li
+            key={s.key}
+            style={{ '--i': i } as CSSProperties}
+            className="relative flex flex-col items-center px-1 text-center"
+          >
+            {/* From the centre of this station to the centre of the next. */}
+            {next && (
+              <span aria-hidden className="absolute top-5 left-1/2 h-0.5 w-full bg-line">
+                <span
+                  className={`segment block h-full ${next.state === 'idle' ? '' : `segment-on ${SEGMENT[next.state]}`}`}
+                />
+              </span>
+            )}
             <span
-              className={`station grid size-10 place-items-center rounded-full border-2 ${STATION_STYLE[s.state]}`}
+              className={`station relative z-10 grid size-10 place-items-center rounded-full border-2 ${STATION_STYLE[s.state]} ${s.state === 'stop' ? 'station-stop' : ''}`}
             >
               <Icon className="size-5" aria-hidden />
             </span>
-            <span className="mt-2 text-sm font-semibold">{s.label}</span>
+            <span className="station-text mt-2 text-sm font-semibold">{s.label}</span>
             <span
-              className={`text-xs ${s.state === 'stop' ? 'font-semibold text-stop' : s.state === 'hold' ? 'font-semibold text-hold' : 'text-muted'}`}
+              className={`station-text text-xs ${s.state === 'stop' ? 'font-semibold text-stop' : s.state === 'hold' ? 'font-semibold text-hold' : 'text-muted'}`}
             >
               {s.note}
             </span>

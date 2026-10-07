@@ -25,6 +25,7 @@ import { ProofButton } from './ProofButton'
 import { RoutePanel } from './RoutePanel'
 import { Pipeline } from './RunDetail'
 import type { AuditEvent, Run, ToolCall, ToolResult } from './types'
+import { Message, Stopped } from './TaskParts'
 import { Pill, Sheet, short } from './ui'
 
 interface Props {
@@ -62,20 +63,16 @@ export function ToolkitRunDetail({ run, events, risk, decide = true, onError }: 
   return (
     <div className="space-y-6">
       <Sheet className="p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-muted">Message handed to the support agent</p>
-            <p className="mt-1 max-w-[70ch] text-sm whitespace-pre-wrap text-ink">{run.task}</p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="eyebrow">Message handed to the support agent</p>
           <div className="flex items-center gap-2">
-            {run.status !== 'running' && <ProofButton runId={run.id} onError={onError} />}
             <Pill tone={STATUS[run.status].tone}>{STATUS[run.status].label}</Pill>
+            {run.status !== 'running' && <ProofButton runId={run.id} onError={onError} />}
           </div>
         </div>
+        <Message text={run.task} />
         <Pipeline stations={toolkitPipeline(run, approved)} />
-        {run.reason && run.status !== 'completed' && (
-          <p className="mt-4 rounded-xl bg-stop-soft p-3 text-sm text-stop">{run.reason}</p>
-        )}
+        {run.reason && run.status !== 'completed' && <Stopped reason={run.reason} />}
       </Sheet>
 
       {waiting && (

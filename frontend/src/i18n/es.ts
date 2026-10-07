@@ -1461,6 +1461,10 @@ export const exact: Record<string, string> = {
     "Expandir el menú",
   "Hide the dossier":
     "Ocultar el expediente",
+  "Task handed to the buying agent":
+    "Tarea entregada al agente de compras",
+  "Hidden from a person, read by the agent":
+    "Oculto para una persona, leído por el agente",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

@@ -261,13 +261,54 @@ body {
   transition: transform 400ms var(--ease-in-out);
 }
 
-/* Pipeline stations change colour as the run reaches them. */
+/* The path is drawn in order when it comes into view: a station lands, then the line runs on
+   to the next. `--i` is the station's place on the path. */
 .station {
-  position: relative;
   transition:
     background-color 200ms ease,
     border-color 200ms ease,
-    color 200ms ease;
+    color 200ms ease,
+    opacity 280ms var(--ease-out) calc(var(--i, 0) * 170ms),
+    transform 380ms var(--ease-out) calc(var(--i, 0) * 170ms);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+.station-text {
+  transition:
+    opacity 300ms var(--ease-out) calc(var(--i, 0) * 170ms + 90ms),
+    transform 300ms var(--ease-out) calc(var(--i, 0) * 170ms + 90ms);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+.segment {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 360ms var(--ease-in-out) calc(var(--i, 0) * 170ms + 110ms);
+}
+.segment-on {
+  transform: scaleX(1);
+
+  @starting-style {
+    transform: scaleX(0);
+  }
+}
+/* Where the path was cut short: one short shake as it lands. */
+.station-stop {
+  animation: station-stop 420ms var(--ease-out) calc(var(--i, 0) * 170ms + 320ms) both;
+}
+@keyframes station-stop {
+  30% {
+    transform: translateX(-3px);
+  }
+  60% {
+    transform: translateX(3px);
+  }
 }
 /* The station the run is standing on right now. */
 .station-live::after {
@@ -303,7 +344,13 @@ body {
   }
 }
 
-/* Reduced motion keeps the fades that explain what changed and drops the movement. */
+/* Reduced motion keeps the fades that explain what changed, in the same order, and drops the
+   movement: nothing slides, scales, shakes or pulses. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .enter,
   .enter-slip,
@@ -316,7 +363,8 @@ body {
   }
   .hold-dot::after,
   .station-live::after,
-  .start-here::after {
+  .start-here::after,
+  .station-stop {
     animation: none;
   }
   .screen,
@@ -325,15 +373,43 @@ body {
   .medal,
   .drawer,
   .drawer-veil {
-    animation: none;
+    animation: fade-in 220ms ease both;
+  }
+  .station,
+  .station-text {
+    transition:
+      background-color 200ms ease,
+      border-color 200ms ease,
+      color 200ms ease,
+      opacity 240ms ease calc(var(--i, 0) * 140ms);
+
+    @starting-style {
+      transform: none;
+    }
+  }
+  /* The line shows up after its station instead of running along. */
+  .segment {
+    transform: none;
+    opacity: 0;
+    transition: opacity 240ms ease calc(var(--i, 0) * 140ms + 80ms);
+  }
+  .segment-on {
+    opacity: 1;
+
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
   }
   .meter-fill,
   .track-fill,
   .side,
-  .lift {
+  .lift,
+  .pressable {
     transition: none;
   }
-  .lift:hover {
+  .lift:hover,
+  .pressable:active:not(:disabled) {
     transform: none;
   }
 }
