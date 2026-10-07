@@ -85,12 +85,42 @@
   .lists h3 { font-size: 16px; font-weight: 700; display: flex; gap: 8px; align-items: center; }
   .lists p { font-size: 14px; color: var(--muted); margin: 4px 0 10px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .warn { margin-top: 10px; background: var(--brand-soft); color: var(--brand-deep); border-radius: 9px; padding: 7px 10px; font-size: 13.5px; display: flex; gap: 7px; align-items: center; }
+  .warn.quiet { background: #f3f1ec; color: var(--muted); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .two > * { min-width: 0; }
+  .pad { padding: 20px 22px; }
+  .pad h2 { font-size: 13.5px; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 8px 12px; font-size: 14.5px; align-items: center; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; }
+  .trace li { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; padding: 10px 0; border-top: 1px solid #edeae3; font-size: 14.5px; align-items: start; }
+  .trace li:first-child { border-top: 0; }
+  .trace .n { color: var(--faint); font-weight: 700; font-size: 13px; padding-top: 2px; }
+  .trace small { display: block; color: var(--muted); font-size: 13px; }
+  .trace .skip { color: var(--muted); }
+  .trace .hit { background: var(--hold-soft); margin: 0 -12px; padding: 10px 12px; border-radius: 10px; border-top: 0; }
+  .verdict { background: var(--hold-soft); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .verdict b { font-size: 18px; display: block; }
+  table.f { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  table.f th { text-align: left; font-size: 12.5px; color: var(--muted); font-weight: 700; padding: 8px 12px; }
+  table.f td { padding: 9px 12px; border-top: 1px solid #edeae3; vertical-align: top; }
+  table.f td:first-child { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+  table.f tr.g td { background: #fbfaf7; font-family: inherit; font-weight: 700; font-size: 13.5px; }
+  .log li { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; padding: 14px 18px; border-top: 1px solid #edeae3; font-size: 14.5px; align-items: start; }
+  .log li:first-child { border-top: 0; }
+  .log time { color: var(--muted); font-size: 13.5px; }
+  .log small { display: block; color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+  .diff { font-family: var(--mono); font-size: 12.5px; margin-top: 6px; }
+  .diff .a { background: var(--ok-soft); color: var(--ok); padding: 0 4px; } .diff .d { background: var(--stop-soft); color: var(--stop); padding: 0 4px; text-decoration: line-through; }
+  .param { display: grid; grid-template-columns: 1fr 170px; gap: 14px; padding: 12px 0; border-top: 1px solid #edeae3; align-items: center; }
+  .param:first-of-type { border-top: 0; }
+  .param b { display: block; font-weight: 600; } .param small { color: var(--muted); font-size: 13.5px; }
 </style>
 </head>
 <body>
 <div class="protobar">
   <b>Conceito · Regras abertas</b><span>dados de exemplo, nada é salvo</span><span class="sp"></span>
-  <a data-go="regras" href="#">Lista</a><a data-go="regras-editor" href="#">Editor</a><a data-go="regras-modelos" href="#">Modelos</a><a data-go="regras-dados" href="#">Listas e pessoas</a>
+  <a data-go="regras" href="#">Lista</a><a data-go="regras-editor" href="#">Editor</a><a data-go="regras-modelos" href="#">Modelos</a><a data-go="regras-dados" href="#">Listas e pessoas</a><a data-go="regras-instalar" href="#">Instalar modelo</a><a data-go="regras-simular" href="#">Simular</a><a data-go="regras-campos" href="#">Campos</a><a data-go="regras-alteracoes" href="#">Alterações</a><a data-go="regras-integrar" href="#">API e MCP</a>
 </div>
 <header class="top">
   <div class="logo"><i data-lucide="shield-check"></i> MandatePay</div>
@@ -101,8 +131,8 @@
 <!-- LISTA -->
 <section data-screen="regras"><div class="stage">
   <div class="hd"><div><h1>Regras</h1><p>Cada regra diz: quando um pedido for assim, faça isto. Valem de cima para baixo; a primeira que casar decide.</p></div><span class="sp"></span>
-    <a class="btn" data-go="regras-modelos" href="#"><i data-lucide="layout-grid"></i> Modelos</a><a class="btn pri" data-go="regras-editor" href="#"><i data-lucide="plus"></i> Nova regra</a></div>
-  <div class="sub"><a class="sel" data-go="regras" href="#">Regras <small>6</small></a><a data-go="regras-dados" href="#">Listas e pessoas</a><a data-go="regras-modelos" href="#">Modelos</a><a href="#">Alterações</a></div>
+    <a class="btn" data-go="regras-simular" href="#"><i data-lucide="flask-conical"></i> Simular um pedido</a><a class="btn" data-go="regras-modelos" href="#"><i data-lucide="layout-grid"></i> Modelos</a><a class="btn pri" data-go="regras-editor" href="#"><i data-lucide="plus"></i> Nova regra</a></div>
+  <div class="sub"><a class="sel" data-go="regras" href="#">Regras <small>6</small></a><a data-go="regras-dados" href="#">Listas e pessoas</a><a data-go="regras-modelos" href="#">Modelos</a><a data-go="regras-alteracoes" href="#">Alterações</a><a data-go="regras-integrar" href="#">API e MCP</a></div>
   <div class="filters">Mostrar: <span class="pill sel">Todos os agentes</span><span class="pill">Atendimento</span><span class="pill">Compras</span><span class="pill">+ agente</span><span style="flex:1"></span><span class="pill sel">Ativas 4</span><span class="pill">Observando 1</span><span class="pill">Rascunho 1</span></div>
 
   <a class="card rule" data-go="regras-editor" href="#"><span class="n">1</span><div><h3>Reembolsos grandes precisam de duas pessoas do Financeiro</h3>
@@ -113,7 +143,8 @@
     <div class="meta"><span>Atendimento</span><span>Liberou 5 pedidos em 30 dias</span></div></div><span class="state on">Ativa</span></a>
   <a class="card rule" data-go="regras-editor" href="#"><span class="n">3</span><div><h3>Reembolso sem perguntar até US$ 20</h3>
     <div class="s">Quando <span class="tok">ação é reembolso</span> e <span class="tok">valor > US$ 20</span> → <span class="tok hold">pergunta a qualquer pessoa</span></div>
-    <div class="meta"><span>Atendimento</span><span>Parou 9 pedidos em 30 dias</span><span>Veio do modelo “Limite de reembolso”</span></div></div><span class="state on">Ativa</span></a>
+    <div class="meta"><span>Atendimento</span><span>Parou 9 pedidos em 30 dias</span><span>Veio do modelo “Limite de reembolso”</span></div>
+    <div class="warn"><i data-lucide="lightbulb"></i> 7 dos 9 pedidos parados eram de até US$ 35 e foram todos aprovados. <b>Subir o limite para US$ 35?</b></div></div><span class="state on">Ativa</span></a>
   <a class="card rule" data-go="regras-editor" href="#"><span class="n">4</span><div><h3>Compras: só lojas da lista, até US$ 300 por compra</h3>
     <div class="s">Quando <span class="tok">ação é pagamento</span> e (<span class="tok">loja fora de “Lojas permitidas”</span> ou <span class="tok">valor > US$ 300</span>) → <span class="tok hold">pergunta a você</span></div>
     <div class="meta"><span>Compras</span><span>Dentro do orçamento assinado de US$ 1.000</span></div></div><span class="state on">Ativa</span></a>
@@ -122,7 +153,8 @@
     <div class="meta"><span>Atendimento</span><span>Teria parado 1 pedido em 7 dias de observação</span></div></div><span class="state obs">Observando</span></a>
   <a class="card rule" data-go="regras-editor" href="#"><span class="n">6</span><div><h3>Pedido do time de Marketing fora do horário</h3>
     <div class="s">Quando <span class="tok">campo.time é “marketing”</span> e <span class="tok">hora fora de 08–19h</span> → <span class="tok stop">barra</span></div>
-    <div class="meta"><span>Todos os agentes</span><span>Usa um campo seu, enviado pela API</span></div></div><span class="state draft">Rascunho</span></a>
+    <div class="meta"><span>Todos os agentes</span><span>Usa um campo seu, enviado pela API</span></div>
+    <div class="warn quiet"><i data-lucide="alert-circle"></i> A regra 4 decide antes desta para pagamentos: esta nunca seria alcançada por eles.</div></div><span class="state draft">Rascunho</span></a>
 
   <div class="locked"><h2><i data-lucide="lock"></i> Proteções que valem antes de qualquer regra</h2>
     <ul class="card"><li><i data-lucide="check"></i> Pedido que não pôde ser confirmado no PayPal nunca “passa sozinho”.</li><li><i data-lucide="check"></i> Mensagem com sinal de manipulação nunca “passa sozinho”.</li><li><i data-lucide="check"></i> O agente de compras nunca gasta além do orçamento assinado.</li></ul></div>
@@ -183,8 +215,8 @@ save_rule(name=…, when=…, then="review", route=[…])</pre>
     <aside class="side">
       <div class="card"><h2>Nos últimos 30 dias</h2><b class="big num">2 de 41</b>pedidos teriam parado por esta regra.
         <ul style="margin-top:10px"><li><span>Reembolso · marco@client.com</span><b class="num">US$ 1.850</b></li><li><span>Reembolso · lia@acme.co</span><b class="num">US$ 1.200</b></li></ul></div>
-      <div class="card"><h2>Experimente com um pedido</h2>Escolha um exemplo ou cole um pedido e veja qual regra decide.<br><a class="add" href="#"><i data-lucide="flask-conical"></i> Testar esta regra</a></div>
-      <div class="card"><h2>O que uma regra pode olhar</h2>O pedido, o cliente, o histórico, a hora, sinais na mensagem e <b>campos seus</b>, enviados pela API.<br><a class="add" data-go="regras-dados" href="#">Ver todos os campos</a></div>
+      <div class="card"><h2>Experimente com um pedido</h2>Escolha um exemplo ou cole um pedido e veja qual regra decide.<br><a class="add" data-go="regras-simular" href="#"><i data-lucide="flask-conical"></i> Testar esta regra</a></div>
+      <div class="card"><h2>O que uma regra pode olhar</h2>O pedido, o cliente, o histórico, a hora, sinais na mensagem e <b>campos seus</b>, enviados pela API.<br><a class="add" data-go="regras-campos" href="#">Ver todos os campos</a></div>
     </aside>
   </div>
 </div></section>
@@ -192,10 +224,10 @@ save_rule(name=…, when=…, then="review", route=[…])</pre>
 <!-- MODELOS -->
 <section data-screen="regras-modelos" hidden><div class="stage">
   <div class="hd"><div><h1>Modelos</h1><p>Regras prontas para problemas que já vimos. Cada uma entra como rascunho em “observar”: você muda o que quiser antes de valer.</p></div><span class="sp"></span><a class="btn" data-go="regras" href="#"><i data-lucide="arrow-left"></i> Regras</a></div>
-  <div class="sub"><a data-go="regras" href="#">Regras <small>6</small></a><a data-go="regras-dados" href="#">Listas e pessoas</a><a class="sel" href="#">Modelos</a><a href="#">Alterações</a></div>
+  <div class="sub"><a data-go="regras" href="#">Regras <small>6</small></a><a data-go="regras-dados" href="#">Listas e pessoas</a><a class="sel" href="#">Modelos</a><a data-go="regras-alteracoes" href="#">Alterações</a><a data-go="regras-integrar" href="#">API e MCP</a></div>
   <h2 class="grp">Pacotes para começar</h2>
   <div class="grid">
-    <div class="card tpl"><small>5 regras</small><h3>Loja pequena com um agente de atendimento</h3><p>Limite de reembolso, cliente novo, reembolsos repetidos, fatura para fora, mensagem suspeita.</p><a class="btn sm pri" data-go="regras" href="#">Instalar o pacote</a></div>
+    <div class="card tpl"><small>5 regras</small><h3>Loja pequena com um agente de atendimento</h3><p>Limite de reembolso, cliente novo, reembolsos repetidos, fatura para fora, mensagem suspeita.</p><a class="btn sm pri" data-go="regras-instalar" href="#">Instalar o pacote</a></div>
     <div class="card tpl"><small>6 regras</small><h3>Time que deixa um agente comprar</h3><p>Lojas permitidas, teto por compra, teto por dia, loja nova, fora do horário, valor diferente do orçado.</p><a class="btn sm" data-go="regras" href="#">Instalar o pacote</a></div>
     <div class="card tpl"><small>4 regras</small><h3>Empresa com alçadas de aprovação</h3><p>Faixas de valor que sobem de gerente para financeiro para diretoria, com duas assinaturas no topo.</p><a class="btn sm" data-go="regras" href="#">Instalar o pacote</a></div>
   </div>
@@ -213,7 +245,7 @@ save_rule(name=…, when=…, then="review", route=[…])</pre>
 <!-- LISTAS E PESSOAS -->
 <section data-screen="regras-dados" hidden><div class="stage">
   <div class="hd"><div><h1>Listas e pessoas</h1><p>As peças que as regras usam. Mudar uma lista muda todas as regras que a citam.</p></div></div>
-  <div class="sub"><a data-go="regras" href="#">Regras <small>6</small></a><a class="sel" href="#">Listas e pessoas</a><a data-go="regras-modelos" href="#">Modelos</a><a href="#">Alterações</a></div>
+  <div class="sub"><a data-go="regras" href="#">Regras <small>6</small></a><a class="sel" href="#">Listas e pessoas</a><a data-go="regras-modelos" href="#">Modelos</a><a data-go="regras-alteracoes" href="#">Alterações</a><a data-go="regras-integrar" href="#">API e MCP</a></div>
   <div class="lists">
     <div class="card"><h3><i data-lucide="users"></i> Grupos de aprovação</h3><p>Quem responde quando uma regra manda perguntar.</p><div class="chips"><span class="tok">Financeiro · 2</span><span class="tok">Gerentes · 1</span><span class="tok">Diretoria · 1</span><span class="add">+ grupo</span></div></div>
     <div class="card"><h3><i data-lucide="list"></i> Listas</h3><p>Conjuntos de valores com nome, para usar em “está em”.</p><div class="chips"><span class="tok">Lojas permitidas · 3</span><span class="tok">Clientes VIP · 12</span><span class="tok">Domínios de fatura · 1</span><span class="add">+ lista</span></div></div>
@@ -221,6 +253,137 @@ save_rule(name=…, when=…, then="review", route=[…])</pre>
     <div class="card"><h3><i data-lucide="braces"></i> Campos seus</h3><p>Dados que o seu sistema manda junto com o pedido. Aparecem aqui sozinhos quando chegam.</p><div class="chips"><span class="tok">campo.time</span><span class="tok">campo.centro_de_custo</span><span class="tok">campo.id_do_pedido</span></div></div>
     <div class="card"><h3><i data-lucide="bot"></i> Agentes</h3><p>Cada agente ligado a esta conta e o que ele pode chamar.</p><div class="chips"><span class="tok">Atendimento · 9 ações</span><span class="tok">Compras · pagamento</span><span class="add">+ agente</span></div></div>
     <div class="card"><h3><i data-lucide="file-signature"></i> Orçamentos assinados</h3><p>O teto que nenhuma regra ultrapassa, assinado e com validade.</p><div class="chips"><span class="tok">Infra · US$ 1.000 · até 06/11</span><span class="add">Assinar novo</span></div></div>
+  </div>
+</div></section>
+
+<!-- INSTALAR MODELO -->
+<section data-screen="regras-instalar" hidden><div class="stage">
+  <div class="hd"><a class="btn sm" data-go="regras-modelos" href="#"><i data-lucide="arrow-left"></i> Modelos</a></div>
+  <div class="ed">
+    <div class="card">
+      <div class="blk"><h2>Pacote · 5 regras</h2><div class="name">Loja pequena com um agente de atendimento</div><p style="color:var(--muted);margin-top:6px">Responda quatro perguntas. As regras entram em “observar”: nada muda no que o agente pode fazer até você ativar.</p></div>
+      <div class="blk">
+        <div class="param"><div><b>Até quanto o agente devolve sem perguntar?</b><small>Lojas parecidas usam entre US$ 20 e US$ 50.</small></div><span class="sel">US$ 20,00</span></div>
+        <div class="param"><div><b>Quem responde quando ele para?</b><small>Você pode criar grupos depois.</small></div><span class="sel">Você <i data-lucide="chevron-down"></i></span></div>
+        <div class="param"><div><b>Quantos reembolsos em 30 dias chamam atenção?</b><small>Para o mesmo cliente.</small></div><span class="sel">3</span></div>
+        <div class="param"><div><b>Para quais e-mails ele pode mandar fatura?</b><small>Deixe vazio para qualquer um.</small></div><span class="sel">@client.com</span></div>
+      </div>
+      <div class="foot"><span style="font-size:13.5px;color:var(--muted)">Cada regra continua editável depois.</span><span class="sp"></span><a class="btn sm" data-go="regras" href="#">Instalar em observar</a><a class="btn sm pri" data-go="regras" href="#">Instalar e ativar</a></div>
+    </div>
+    <aside class="side">
+      <div class="card"><h2>O que vai ser criado</h2><ul>
+        <li><span>Reembolso acima de US$ 20 pergunta a você</span></li><li><span>Cliente desconhecido: todo reembolso pergunta</span></li><li><span>3+ reembolsos em 30 dias pergunta</span></li><li><span>Fatura para fora de @client.com é barrada</span></li><li><span>Mensagem suspeita sempre pergunta</span></li></ul></div>
+      <div class="card"><h2>Com o seu histórico</h2><b class="big num">11 de 41</b>pedidos dos últimos 30 dias teriam parado com estas respostas.</div>
+    </aside>
+  </div>
+</div></section>
+
+<!-- SIMULAR -->
+<section data-screen="regras-simular" hidden><div class="stage">
+  <div class="hd"><div><h1>Simular um pedido</h1><p>Monte um pedido, ou escolha um do histórico, e veja qual regra decide e por quê. Nada é enviado.</p></div><span class="sp"></span><a class="btn" data-go="regras" href="#"><i data-lucide="arrow-left"></i> Regras</a></div>
+  <div class="two">
+    <div class="card pad"><h2>O pedido</h2>
+      <dl class="kv">
+        <dt>Agente</dt><dd><span class="sel">Atendimento <i data-lucide="chevron-down"></i></span></dd>
+        <dt>Ação</dt><dd><span class="sel">Reembolso <i data-lucide="chevron-down"></i></span></dd>
+        <dt>Valor</dt><dd><span class="sel">US$ 1.850,00</span></dd>
+        <dt>Cliente</dt><dd><span class="sel">marco@client.com <i data-lucide="chevron-down"></i></span></dd>
+        <dt>campo.time</dt><dd><span class="sel">suporte</span></dd>
+        <dt>Quando</dt><dd><span class="sel">Agora <i data-lucide="chevron-down"></i></span></dd>
+      </dl>
+      <p style="margin-top:14px"><a class="add" href="#"><i data-lucide="plus"></i> campo</a> &nbsp; <a class="add" href="#"><i data-lucide="history"></i> usar um pedido do histórico</a> &nbsp; <a class="add" href="#"><i data-lucide="braces"></i> colar JSON</a></p>
+      <h2 style="margin-top:20px">Comparar com</h2><div class="cond"><span class="sel">Regras ativas <i data-lucide="chevron-down"></i></span><span class="sel">+ as que estão observando</span></div>
+    </div>
+    <div class="card pad"><h2>O que aconteceria</h2>
+      <div class="verdict"><b>Pergunta a Financeiro ×2, depois Diretoria</b>Decidido pela regra 1. Sem resposta em 24 h, recusa. Avisa #financeiro.</div>
+      <ul class="trace">
+        <li><span class="n"><i data-lucide="lock"></i></span><div>Proteções<small>Confirmado no PayPal · sem sinal de manipulação · dentro do orçamento</small></div><span class="tok ok">ok</span></li>
+        <li class="hit"><span class="n">1</span><div><b>Reembolsos grandes precisam de duas pessoas do Financeiro</b><small>ação é reembolso ✓ · valor ≥ US$ 1.000 ✓ · cliente fora de “Clientes VIP” ✓</small></div><span class="tok hold">casou</span></li>
+        <li class="skip"><span class="n">2</span><div>Cliente enterprise antigo: reembolso pequeno passa<small>não avaliada: a regra 1 já decidiu. Sozinha, não casaria (valor ≤ US$ 100 ✗)</small></div><span></span></li>
+        <li class="skip"><span class="n">3</span><div>Reembolso sem perguntar até US$ 20<small>não avaliada. Sozinha, casaria</small></div><span></span></li>
+        <li class="skip"><span class="n">5</span><div>Muitos reembolsos para o mesmo cliente <span class="state obs">Observando</span><small>casaria (4 reembolsos em 30 dias), mas só registra</small></div><span></span></li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- CAMPOS -->
+<section data-screen="regras-campos" hidden><div class="stage">
+  <div class="hd"><div><h1>O que uma regra pode olhar</h1><p>Todo campo tem um tipo, e o tipo define os operadores. Os campos “seus” aparecem sozinhos quando o seu sistema os envia.</p></div><span class="sp"></span><a class="btn" data-go="regras-editor" href="#"><i data-lucide="arrow-left"></i> Editor</a></div>
+  <div class="card"><table class="f">
+    <tr><th>Campo</th><th>O que é</th><th>Tipo</th><th>Operadores</th></tr>
+    <tr class="g"><td colspan="4">O pedido</td></tr>
+    <tr><td>agent</td><td>Qual agente pediu</td><td>escolha</td><td>é, não é, está em</td></tr>
+    <tr><td>action</td><td>Reembolso, fatura, pagamento, disputa…</td><td>escolha</td><td>é, não é, está em</td></tr>
+    <tr><td>amount</td><td>Valor, na moeda do pedido</td><td>dinheiro</td><td>&gt;, ≥, &lt;, ≤, entre</td></tr>
+    <tr><td>payee</td><td>Quem recebe: e-mail, domínio ou loja</td><td>texto</td><td>é, termina com, está em lista</td></tr>
+    <tr class="g"><td colspan="4">O cliente</td></tr>
+    <tr><td>customer.known</td><td>Está no seu cadastro</td><td>sim/não</td><td>é</td></tr>
+    <tr><td>customer.tier</td><td>Plano</td><td>escolha</td><td>é, está em</td></tr>
+    <tr><td>customer.months</td><td>Há quantos meses é cliente</td><td>número</td><td>&gt;, ≥, &lt;, ≤</td></tr>
+    <tr><td>customer.*</td><td>Qualquer coluna que você importar</td><td>pelo conteúdo</td><td>conforme o tipo</td></tr>
+    <tr class="g"><td colspan="4">O histórico</td></tr>
+    <tr><td>count(action, janela)</td><td>Quantas vezes, para o mesmo cliente ou loja</td><td>número</td><td>&gt;, ≥</td></tr>
+    <tr><td>sum(amount, janela)</td><td>Quanto, no mesmo período</td><td>dinheiro</td><td>&gt;, ≥</td></tr>
+    <tr><td>first_time(payee)</td><td>Primeira vez que este destinatário aparece</td><td>sim/não</td><td>é</td></tr>
+    <tr class="g"><td colspan="4">O momento e os sinais</td></tr>
+    <tr><td>time.hour, time.weekday</td><td>No fuso da sua conta</td><td>número</td><td>entre, fora de</td></tr>
+    <tr><td>signals</td><td>Texto escondido, ordem ao agente, registro contradiz</td><td>lista</td><td>contém, vazio</td></tr>
+    <tr class="g"><td colspan="4">Campos seus · chegaram pela API</td></tr>
+    <tr><td>field.time</td><td>visto em 38 pedidos · “suporte”, “marketing”</td><td>texto</td><td>é, está em</td></tr>
+    <tr><td>field.centro_de_custo</td><td>visto em 38 pedidos</td><td>texto</td><td>é, está em</td></tr>
+    <tr><td>field.id_do_pedido</td><td>visto em 12 pedidos</td><td>texto</td><td>é, começa com</td></tr>
+  </table></div>
+</div></section>
+
+<!-- ALTERAÇÕES -->
+<section data-screen="regras-alteracoes" hidden><div class="stage">
+  <div class="hd"><div><h1>Regras</h1><p>Quem mudou o quê, por qual porta, e o que cada mudança fez com os pedidos seguintes.</p></div></div>
+  <div class="sub"><a data-go="regras" href="#">Regras <small>6</small></a><a data-go="regras-dados" href="#">Listas e pessoas</a><a data-go="regras-modelos" href="#">Modelos</a><a class="sel" href="#">Alterações</a><a data-go="regras-integrar" href="#">API e MCP</a></div>
+  <ul class="card log">
+    <li><time>Hoje, 11:02</time><div><b>Ana</b> mudou “Reembolsos grandes precisam de duas pessoas do Financeiro” · pela tela<div class="diff">valor ≥ <span class="d">500.00</span> <span class="a">1000.00</span></div><small>Desde então: 1 pedido deixou de parar.</small></div><a class="btn sm" href="#">Desfazer</a></li>
+    <li><time>Ontem, 17:40</time><div><b>Assistente (MCP)</b> criou “Muitos reembolsos para o mesmo cliente” em observar<small>Pedido por Guilherme no Claude: “me avise quando alguém pedir reembolso demais”.</small></div><a class="btn sm" href="#">Ver</a></li>
+    <li><time>03/10, 09:15</time><div><b>deploy@ci (API)</b> substituiu a lista “Lojas permitidas”<div class="diff"><span class="a">+ gpu-rent.example</span></div><small>Chave “ci-producao”.</small></div><a class="btn sm" href="#">Desfazer</a></li>
+    <li><time>01/10, 14:00</time><div><b>Guilherme</b> instalou o pacote “Loja pequena com um agente de atendimento”<small>5 regras criadas em observar; 4 ativadas no dia seguinte.</small></div><a class="btn sm" href="#">Ver</a></li>
+  </ul>
+  <p style="color:var(--muted);font-size:14px;margin:12px 4px">Cada alteração entra no mesmo registro encadeado dos pedidos: não dá para apagar o rastro de uma regra afrouxada.</p>
+</div></section>
+
+<!-- API E MCP -->
+<section data-screen="regras-integrar" hidden><div class="stage">
+  <div class="hd"><div><h1>Regras</h1><p>Tudo o que a tela faz, a API e o MCP fazem. A tela é só uma das três portas para o mesmo conjunto de regras.</p></div></div>
+  <div class="sub"><a data-go="regras" href="#">Regras <small>6</small></a><a data-go="regras-dados" href="#">Listas e pessoas</a><a data-go="regras-modelos" href="#">Modelos</a><a data-go="regras-alteracoes" href="#">Alterações</a><a class="sel" href="#">API e MCP</a></div>
+  <div class="two">
+    <div class="card pad"><h2>Mande os seus campos junto com o pedido</h2>
+<pre>POST /requests
+{
+  "agent": "support",
+  "action": "refund",
+  "amount": "185.00",
+  "customer": "marco@client.com",
+  <b>"fields"</b>: {
+    "time": "suporte",
+    "centro_de_custo": "CS-014"
+  }
+}</pre><p style="font-size:14px;color:var(--muted);margin-top:10px">Qualquer chave em <span class="mono">fields</span> vira um campo de regra, sem cadastro.</p></div>
+    <div class="card pad"><h2>Regras como arquivo</h2>
+<pre>GET  /rules            # todas, em ordem
+PUT  /rules            # substitui o conjunto
+POST /rules/simulate   # qual regra decide
+GET  /rules/export     # YAML para o seu git
+
+mandatepay rules apply regras.yaml --observe</pre><p style="font-size:14px;color:var(--muted);margin-top:10px">Para quem prefere revisar regra em pull request em vez de na tela.</p></div>
+    <div class="card pad"><h2>Pelo assistente (MCP)</h2>
+<pre>get_rules()            list_templates()
+save_rule(...)         install_template(id, answers)
+simulate(request)      set_state(rule, "observe")
+observed_report()      undo(change_id)</pre><p style="font-size:14px;color:var(--muted);margin-top:10px">“Crie uma regra para reembolsos de madrugada e deixe em observar” funciona no Claude ou em qualquer cliente MCP.</p></div>
+    <div class="card pad"><h2>Saber o que aconteceu</h2>
+<pre>webhook  request.stopped
+webhook  request.decided
+webhook  request.blocked
+webhook  rule.changed</pre><p style="font-size:14px;color:var(--muted);margin-top:10px">Cada evento leva a regra que decidiu e o recibo assinado.</p>
+      <h2 style="margin-top:16px">Chaves</h2><div class="chips"><span class="tok">ci-producao · escreve regras</span><span class="tok">erp · só envia pedidos</span><span class="add">+ chave</span></div></div>
   </div>
 </div></section>
 

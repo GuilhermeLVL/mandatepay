@@ -46,6 +46,73 @@ Uma regra tem quatro partes:
 
 **Proteções fixas, à vista.** Três coisas continuam fora do alcance das regras e aparecem no fim da lista: pedido não confirmado no PayPal nunca passa sozinho, mensagem com sinal de manipulação nunca passa sozinha, e o agente de compras nunca passa do orçamento assinado. É o que impede uma regra mal escrita de virar um buraco.
 
+## As telas, uma a uma
+
+Todas estão no protótipo; a faixa escura no topo leva a cada uma.
+
+| Tela | Pergunta que responde | O que tem |
+| :-- | :-- | :-- |
+| **Lista** | O que vale hoje? | Regras em frases, na ordem em que são testadas; estado de cada uma; quanto foi usada; avisos que a própria lista levanta |
+| **Editor** | Como eu digo o que quero? | Vale para, Quando, Então, E também; modo Formulário e modo Código; ao lado, o efeito sobre os últimos 30 dias |
+| **Modelos** | Por onde eu começo? | Pacotes por tipo de empresa e regras avulsas, nomeadas pela dor |
+| **Instalar modelo** | O que este pacote vai fazer comigo? | Quatro perguntas em vez de um formulário; a lista do que será criado; o efeito sobre o histórico antes de instalar |
+| **Simular** | Por que este pedido parou (ou não)? | Um pedido montado à mão, do histórico ou colado; o resultado; o caminho regra por regra, com cada condição marcada |
+| **Campos** | O que eu posso usar numa condição? | Catálogo por grupo, com tipo e operadores; os campos do usuário aparecem sozinhos |
+| **Listas e pessoas** | Onde ficam as peças? | Grupos, listas, clientes, campos, agentes, orçamentos assinados |
+| **Alterações** | Quem mexeu, e o que mudou depois? | Cada mudança com autor, porta (tela, API, MCP), diferença, efeito e desfazer |
+| **API e MCP** | Como eu faço isso sem a tela? | Enviar campos, regras como arquivo, ferramentas do MCP, webhooks, chaves |
+
+## Detalhes que fazem a diferença
+
+**A lista avisa sozinha.** Três tipos de aviso, calculados sobre o histórico, sem ninguém pedir:
+
+- *Sugestão*: "7 dos 9 pedidos parados eram de até US$ 35 e foram todos aprovados. Subir o limite?" É o que o painel de sugestões já faz hoje, levado para dentro da regra.
+- *Regra inalcançável*: uma regra acima sempre decide antes.
+- *Regra muda*: ativa há 30 dias e nunca casou.
+
+**O simulador explica.** Não basta dizer o resultado: ele mostra a regra que decidiu, as condições dela marcadas uma a uma, e o que as outras teriam feito sozinhas. É a resposta para "por que isto parou?", que hoje exige ler o dossiê.
+
+**Modelo é pergunta, não formulário.** Instalar um pacote pede as três ou quatro respostas que mudam de empresa para empresa, sugere a faixa que empresas parecidas usam e mostra o efeito sobre o histórico da própria conta antes de valer.
+
+**Mudança de regra é fato auditável.** Cada alteração entra no mesmo registro encadeado dos pedidos, com quem fez e por qual porta. Uma regra afrouxada pelo assistente, por uma chave de API ou por uma pessoa deixa o mesmo rastro, e pode ser desfeita.
+
+**O assistente é um usuário de primeira classe.** "Crie uma regra para reembolsos de madrugada e deixe em observar" precisa funcionar pelo MCP com as mesmas travas da tela: regra criada por assistente nasce em observar, e ativar pede uma pessoa. Esta é uma recomendação, não uma decisão tomada.
+
+## Como uma regra é avaliada
+
+1. As proteções fixas são verificadas. Se uma falha, o pedido não pode "passar sozinho", qualquer que seja a regra.
+2. As regras ativas são testadas de cima para baixo. A primeira cujas condições valem decide.
+3. Regras em observar são testadas todas, registram o que fariam e não decidem.
+4. Se nenhuma casa, vale o padrão da conta. Recomendo "pergunta a alguém": é o que mantém a promessa do produto para quem ainda não configurou nada.
+5. As ações de "E também" da regra que decidiu são disparadas depois da decisão e nunca a alteram. Falha num webhook não solta nem prende um pedido.
+
+Um campo que o pedido não trouxe faz a condição falhar, e o simulador mostra isso como "campo ausente", para não parecer que a regra está errada.
+
+## O formato de uma regra
+
+```json
+{
+  "id": "rule_8f2c",
+  "name": "Reembolsos grandes precisam de duas pessoas do Financeiro",
+  "state": "active",
+  "agents": ["support"],
+  "when": { "all": [
+    { "field": "action", "op": "is", "value": "refund" },
+    { "field": "amount", "op": "gte", "value": "1000.00" },
+    { "any": [
+      { "field": "customer.tier", "op": "not_in", "list": "vip-customers" },
+      { "field": "fields.time", "op": "is", "value": "marketing" }
+    ]}
+  ]},
+  "then": "review",
+  "route": [{ "group": "Finance", "approvals": 2 }],
+  "timeout": { "hours": 24, "then": "deny" },
+  "also": [{ "notify": "slack", "channel": "#financeiro" }]
+}
+```
+
+`state` é `draft`, `observe` ou `active`. `when` aceita `all` e `any`, um dentro do outro. `then` é `allow`, `review` ou `deny`, os mesmos três do motor de hoje. As regras atuais cabem neste formato sem perda: cada um dos nove campos fixos vira uma condição.
+
 ## O que isso custa
 
 Parte existe, parte não.
