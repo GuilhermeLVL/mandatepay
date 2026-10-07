@@ -259,7 +259,7 @@ export function RunFocus({
       <span
         className={`medal mb-5 grid size-14 place-items-center rounded-full text-title ${good ? 'bg-mint-soft text-mint' : 'bg-stop-soft text-stop'}`}
       >
-        {good ? <Check aria-hidden /> : <X aria-hidden />}
+        {good ? <Check className="draw" aria-hidden /> : <X className="draw" aria-hidden />}
       </span>
       <h1 className="title text-title">
         {HEADLINE[ending][0]} <em>{HEADLINE[ending][1]}</em>

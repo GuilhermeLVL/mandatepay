@@ -220,7 +220,7 @@ export function InboxView({
                 {queue.map((r) => (
                   <span
                     key={r.id}
-                    className={`h-1 w-7 rounded-full ${r.id === selected.id ? 'bg-brand' : 'bg-line'}`}
+                    className={`pip h-1 rounded-full ${r.id === selected.id ? 'w-9 bg-brand' : 'w-5 bg-line'}`}
                   />
                 ))}
               </span>
@@ -249,7 +249,7 @@ export function InboxView({
                 <button
                   key={r.id}
                   onClick={() => onSelect(r.id)}
-                  className="pressable mt-3 flex w-full items-center gap-3 rounded-2xl border border-dashed border-muted/40 px-5 py-3.5 text-left text-sm text-muted hover:border-muted"
+                  className="pressable enter mt-3 flex w-full items-center gap-3 rounded-2xl border border-dashed border-muted/40 px-5 py-3.5 text-left text-sm text-muted hover:border-muted hover:bg-sheet"
                 >
                   <Icon className="size-4 shrink-0" aria-hidden />
                   <span className="min-w-0 flex-1 truncate">

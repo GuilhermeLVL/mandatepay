@@ -1,5 +1,5 @@
 import { ArrowLeft, Ban, Check, Download, Hand, Loader, ScrollText, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { requestAmount, requestTitle, statusOf, when, type Tone } from './lib'
 import { RunDetail } from './RunDetail'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
@@ -53,7 +53,7 @@ function RunRow({
   return (
     <button
       onClick={onClick}
-      className="pressable flex w-full items-center gap-4 rounded-2xl bg-sheet px-5 py-3.5 text-left hover:shadow-card"
+      className="pressable row flex w-full items-center gap-4 rounded-2xl bg-sheet px-5 py-3.5 text-left"
     >
       <Glyph tone={tone}>
         <Icon className="size-4.5" aria-hidden />
@@ -175,8 +175,8 @@ export function RunsView({
         </p>
       ) : (
         <ul className="mt-4 space-y-2">
-          {visible.map((r) => (
-            <li key={r.id}>
+          {visible.map((r, i) => (
+            <li key={r.id} className="enter" style={{ '--i': Math.min(i, 10) } as CSSProperties}>
               <RunRow run={r} title={names[r.scenario ?? '']} onClick={() => onSelect(r.id)} />
             </li>
           ))}

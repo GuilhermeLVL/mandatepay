@@ -110,7 +110,7 @@ export function DecisionPanel({
   const Agent = support ? Headset : ShoppingCart
 
   return (
-    <Sheet className="view w-full overflow-hidden text-left">
+    <Sheet className="deal w-full overflow-hidden text-left">
       <div className="px-6 pt-7 pb-6 sm:px-8">
         <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted">
           <Agent className="size-4" aria-hidden />

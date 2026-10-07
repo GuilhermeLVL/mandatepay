@@ -120,6 +120,49 @@ body {
     transform: translateY(10px);
   }
 }
+/* The pill under the section that is on, sliding to the next. */
+.nav-pill {
+  transition:
+    transform var(--duration-base) var(--ease-out),
+    width var(--duration-base) var(--ease-out);
+}
+/* The request put in front of you: dealt onto the page like the next card of a stack. */
+.deal {
+  animation: deal-in var(--duration-slow) var(--ease-out) both;
+}
+@keyframes deal-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.975);
+  }
+}
+/* A row of a list that opens something: it rises a little under the pointer. */
+.row {
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+.row:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-card);
+}
+/* One mark per waiting request; the one in front of you stretches. */
+.pip {
+  transition:
+    width var(--duration-base) var(--ease-out),
+    background-color var(--duration-base) ease;
+}
+/* The mark of how a request ended, drawn once. */
+.draw {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: draw-in var(--duration-slow) var(--ease-out) 260ms forwards;
+}
+@keyframes draw-in {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 /* A count that just changed. */
 .pop {
   animation: pop-in 360ms var(--ease-out) both;
@@ -402,11 +445,22 @@ body {
   .meter-fill,
   .side,
   .lift,
+  .row,
+  .pip,
+  .nav-pill,
   .pressable {
     transition: none;
   }
   .lift:hover,
+  .row:hover,
   .pressable:active:not(:disabled) {
     transform: none;
+  }
+  .deal {
+    animation: fade-in 220ms ease both;
+  }
+  .draw {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 }

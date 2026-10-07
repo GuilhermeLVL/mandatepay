@@ -1,5 +1,6 @@
 import { BookOpen } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLang } from './i18n'
 import type { Navigate, View } from './route'
 import { Brand, TextLink } from './ui'
 
@@ -31,6 +32,23 @@ export function TopBar({
   children?: ReactNode
 }) {
   const current = HOME[view] ?? view
+  // The white pill under the section that is on slides to the next one instead of jumping.
+  const list = useRef<HTMLUListElement>(null)
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null)
+  const lang = useLang()
+  useLayoutEffect(() => {
+    const bar = list.current
+    if (!bar) return
+    const measure = () => {
+      const on = bar.querySelector<HTMLElement>('[aria-current=page]')
+      setPill(on ? { left: on.offsetLeft, width: on.offsetWidth } : null)
+    }
+    measure()
+    // Labels change width when the font arrives or the count of waiting requests changes.
+    const watch = new ResizeObserver(measure)
+    watch.observe(bar)
+    return () => watch.disconnect()
+  }, [current, waiting, lang])
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3.5 sm:px-8">
       <button
@@ -47,13 +65,20 @@ export function TopBar({
         aria-label="Sections"
         className="order-last flex w-full justify-center lg:order-none lg:mx-auto lg:w-auto"
       >
-        <ul className="flex gap-1 rounded-full bg-line/70 p-1">
+        <ul ref={list} className="relative flex gap-1 rounded-full bg-line/70 p-1">
+          {pill && (
+            <li
+              aria-hidden
+              className="nav-pill absolute top-1 bottom-1 left-0 rounded-full bg-sheet shadow-lift"
+              style={{ transform: `translateX(${pill.left}px)`, width: pill.width }}
+            />
+          )}
           {SECTIONS.map(([section, name]) => (
             <li key={section}>
               <button
                 onClick={() => onGo(section)}
                 aria-current={current === section ? 'page' : undefined}
-                className="pressable flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold text-muted hover:text-ink aria-[current=page]:bg-sheet aria-[current=page]:text-ink aria-[current=page]:shadow-lift"
+                className="pressable relative flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold text-muted hover:text-ink aria-[current=page]:text-ink"
               >
                 {name}
                 {section === 'home' && waiting > 0 && (
