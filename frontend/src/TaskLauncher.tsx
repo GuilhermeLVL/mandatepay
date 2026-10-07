@@ -12,7 +12,7 @@ import {
 import type { CSSProperties } from 'react'
 import { EXPECT, EXPECT_LABEL } from './lib'
 import type { Catalog, CustomCase, Mandate, ToolkitInfo } from './types'
-import { Glyph, Pill } from './ui'
+import { Glyph, Pill, TextLink } from './ui'
 
 export type AgentKind = 'buyer' | 'merchant'
 
@@ -40,6 +40,9 @@ const AGENTS = {
 } as const
 
 interface Props {
+  // Show the examples of this agent only.
+  only?: AgentKind | null
+  onAll?: () => void
   mandate?: Mandate
   catalog: Catalog | null
   toolkit: ToolkitInfo | null
@@ -49,14 +52,30 @@ interface Props {
 }
 
 /** The ready-made tasks as tiles, by agent. */
-export function TaskLauncher({ mandate, catalog, toolkit, startHere, onStart }: Props) {
+export function TaskLauncher({
+  only = null,
+  onAll,
+  mandate,
+  catalog,
+  toolkit,
+  startHere,
+  onStart,
+}: Props) {
   const groups = [
     { kind: 'buyer' as const, scenarios: mandate ? (catalog?.scenarios ?? []) : [] },
     { kind: 'merchant' as const, scenarios: toolkit?.scenarios ?? [] },
-  ]
+  ].filter((group) => !only || group.kind === only)
 
   return (
     <div className="w-full space-y-10">
+      {only && (
+        <p className="enter flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-sheet px-4 py-3 text-sm">
+          <span>
+            Showing the examples of one agent: <strong>{AGENTS[only].label}</strong>
+          </span>
+          <TextLink onClick={onAll}>Show both agents</TextLink>
+        </p>
+      )}
       {groups.map(({ kind, scenarios }) => (
         <section key={kind}>
           <div className="flex flex-wrap items-end justify-between gap-3">

@@ -19,6 +19,8 @@ function savedMode(): Mode {
 }
 
 interface Props {
+  // The agent whose examples to show, from the address.
+  focus?: string | null
   runs: Run[]
   mandates: Mandate[]
   catalog: Catalog | null
@@ -35,16 +37,21 @@ export function TestView({
   catalog,
   toolkit,
   setup,
+  focus,
   onStart,
   onGo,
 }: Props) {
-  const [mode, setMode] = useState<Mode>(savedMode)
+  const [chosen, setMode] = useState<Mode>(savedMode)
+  // Arriving for one agent's examples shows the examples, whatever was open last time.
+  const only = focus === 'support' ? 'merchant' : focus === 'buyer' ? 'buyer' : null
+  const mode: Mode = only ? 'examples' : chosen
   const mandate = mandates.find((m) => !m.revoked)
   const policy = toolkit?.policy
   const sandbox = setup?.payments.mode === 'paypal' && setup.payments.credentials
 
   function choose(next: Mode) {
     setMode(next)
+    if (only) onGo('test')
     try {
       localStorage.setItem(KEY, next)
     } catch {
@@ -81,6 +88,8 @@ export function TestView({
       <div className="mt-8 w-full">
         {mode === 'examples' ? (
           <TaskLauncher
+            only={only}
+            onAll={() => onGo('test')}
             mandate={mandate}
             catalog={catalog}
             toolkit={toolkit}

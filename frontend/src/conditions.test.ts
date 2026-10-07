@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BUILT_IN,
+  agentsOf,
   blank,
   bounded,
   fromLegacy,
@@ -85,6 +86,22 @@ describe('conditions', () => {
     expect(blank('amount', BUILT_IN)).toEqual({ field: 'amount', op: 'gte', value: '' })
     expect(blank('signals', BUILT_IN)).toEqual({ field: 'signals', op: 'is', value: true })
     expect(blank('fields.team', BUILT_IN)).toEqual({ field: 'fields.team', op: 'is', value: '' })
+  })
+
+  it('tells which agents a rule is about', () => {
+    expect(agentsOf({ when: { actions: ['money_out'] }, match: null })).toEqual(['support'])
+    expect(agentsOf({ when: { actions: ['payment'] }, match: null })).toEqual(['buyer'])
+    expect(agentsOf({ when: {}, match: { field: 'signals', op: 'is', value: true } })).toEqual([
+      'support',
+      'buyer',
+    ])
+    expect(
+      agentsOf({ when: {}, match: { all: [{ field: 'action', op: 'in', value: ['payment', 'ledger'] }] } }),
+    ).toEqual(['support', 'buyer'])
+    // Naming the agent wins over what the action suggests.
+    expect(
+      agentsOf({ when: { actions: ['money_out'] }, match: { field: 'agent', op: 'is', value: 'buyer' } }),
+    ).toEqual(['buyer'])
   })
 
   it('finds the fields a request supplies for itself, inside groups too', () => {

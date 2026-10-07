@@ -20,6 +20,9 @@ APPROVAL_TTL_HOURS=24`
 
 type Check = { ok: boolean; detail: string } | 'busy' | undefined
 
+// Kept between visits, so the page does not start empty every time it is opened.
+let remembered: SetupStatus | null = null
+
 /** What this server is connected to, how to test it, and how to connect your own accounts. */
 export function SetupView({
   onGo,
@@ -28,11 +31,17 @@ export function SetupView({
   onGo: Navigate
   onError: (message: string) => void
 }) {
-  const [setup, setSetup] = useState<SetupStatus | null>(null)
+  const [setup, setSetup] = useState<SetupStatus | null>(remembered)
   const [checks, setChecks] = useState<Record<string, Check>>({})
 
   useEffect(() => {
-    api.setup().then(setSetup, (e: Error) => onError(e.message))
+    api.setup().then(
+      (fresh) => {
+        remembered = fresh
+        setSetup(fresh)
+      },
+      (e: Error) => onError(e.message),
+    )
   }, [onError])
 
   async function check(target: string) {

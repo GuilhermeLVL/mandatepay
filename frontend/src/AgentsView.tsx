@@ -187,8 +187,8 @@ export function AgentsView({ runs, mandates, catalog, toolkit, onGo }: Props) {
           )
         }
         runs={runs.filter((r) => r.kind === 'toolkit')}
-        onRules={() => onGo('rules')}
-        onTest={() => onGo('test')}
+        onRules={() => onGo('rules', 'support')}
+        onTest={() => onGo('test', 'support')}
       />
       <AgentCard
         index={1}
@@ -214,8 +214,8 @@ export function AgentsView({ runs, mandates, catalog, toolkit, onGo }: Props) {
           )
         }
         runs={runs.filter((r) => r.kind !== 'toolkit')}
-        onRules={() => onGo('rules')}
-        onTest={() => onGo('test')}
+        onRules={() => onGo('rules', 'buyer')}
+        onTest={() => onGo('test', 'buyer')}
       />
 
       <Sheet className="p-6">

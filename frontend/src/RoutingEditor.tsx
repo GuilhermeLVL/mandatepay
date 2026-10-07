@@ -13,10 +13,12 @@ import { api } from './api'
 import { ConditionRows, ConditionTags } from './ConditionEditor'
 import {
   BUILT_IN,
+  agentsOf,
   bounded,
   suppliedByRequest,
   toMatch,
   toRows,
+  type AgentId,
   type FieldInfo,
   type Row,
 } from './conditions'
@@ -36,6 +38,10 @@ const THEN: Record<RoutingRule['then'], { label: string; hint: string; tone: Ton
 }
 
 const EMPTY: RoutingRule = { name: '', enabled: true, then: 'review', route: [], when: {} }
+
+// What was last loaded, kept between visits to the page: coming back shows the rules at once
+// instead of an empty page that fills in a moment later. A fresh copy still replaces it.
+let remembered: { doc: RoutingDoc | null; catalog: FieldInfo[] } = { doc: null, catalog: BUILT_IN }
 
 export type RulesPart = 'rules' | 'people' | 'templates' | 'simulate' | 'changes'
 
@@ -113,6 +119,8 @@ export function RoutingEditor({
   events,
   part,
   onPart,
+  agent,
+  onAgent,
   onEditing,
   onError,
 }: {
@@ -120,11 +128,14 @@ export function RoutingEditor({
   // Which of the three views of the rules is on screen; the others keep what was typed.
   part: RulesPart
   onPart: (next: RulesPart) => void
+  // The agent whose rules are in focus, or null for all of them.
+  agent: AgentId | null
+  onAgent: (next: AgentId | null) => void
   // Tells the page a rule is open, so the rest steps aside.
   onEditing: (open: boolean) => void
   onError: (message: string) => void
 }) {
-  const [doc, setDoc] = useState<RoutingDoc | null>(null)
+  const [doc, setDoc] = useState<RoutingDoc | null>(remembered.doc)
   const [dirty, setDirty] = useState(false)
   const [saved, setSaved] = useState(false)
   const [draft, setDraft] = useState<RoutingRule>(EMPTY)
@@ -137,16 +148,25 @@ export function RoutingEditor({
   const [rows, setRows] = useState<Row[]>([])
   // Groups inside groups: the form cannot show them, so the conditions are left as they are.
   const [deep, setDeep] = useState(false)
-  const [catalog, setCatalog] = useState<FieldInfo[]>(BUILT_IN)
+  const [catalog, setCatalog] = useState<FieldInfo[]>(remembered.catalog)
   const isOpen = editing !== null && part === 'rules'
   useEffect(() => onEditing(isOpen), [isOpen, onEditing])
   const [imported, setImported] = useState<string | null>(null)
 
   useEffect(() => {
-    api.routing().then(setDoc, (e: Error) => onError(e.message))
+    api.routing().then(
+      (fresh) => {
+        remembered = { ...remembered, doc: fresh }
+        setDoc(fresh)
+      },
+      (e: Error) => onError(e.message),
+    )
     api.observed().then(setObserved, () => {})
     api.fields().then(
-      (answer) => setCatalog(answer.fields),
+      (answer) => {
+        remembered = { ...remembered, catalog: answer.fields }
+        setCatalog(answer.fields)
+      },
       () => {},
     )
   }, [onError])
@@ -173,7 +193,9 @@ export function RoutingEditor({
 
   async function persist(next: RoutingDoc): Promise<boolean> {
     try {
-      setDoc(await api.saveRouting(next))
+      const stored = await api.saveRouting(next)
+      remembered = { ...remembered, doc: stored }
+      setDoc(stored)
       setDirty(false)
       setSaved(true)
       return true
@@ -457,7 +479,21 @@ export function RoutingEditor({
               </Button>
             </p>
           )}
-          <label className="mt-4 flex items-start gap-3 rounded-2xl bg-sheet p-4 text-sm">
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted">
+            <span>Show the rules of</span>
+            <Tabs
+              look="pill"
+              label="Which agent"
+              value={agent ?? 'all'}
+              onChange={(next) => onAgent(next === 'all' ? null : next)}
+              options={[
+                { id: 'all' as const, label: 'Every agent' },
+                { id: 'support' as const, label: 'Support agent' },
+                { id: 'buyer' as const, label: 'Buying agent' },
+              ]}
+            />
+          </div>
+          <label className="mt-3 flex items-start gap-3 rounded-2xl bg-sheet p-4 text-sm">
             <input
               type="checkbox"
               className="mt-1"
@@ -492,11 +528,17 @@ export function RoutingEditor({
             <p className="mt-3 rounded-2xl bg-sheet p-5 text-sm text-muted">
               No rule with conditions yet. Start from a template, or write your own.
             </p>
+          ) : agent && !doc.rules.some((rule) => agentsOf(rule).includes(agent)) ? (
+            <p className="mt-3 rounded-2xl bg-sheet p-5 text-sm text-muted">
+              No rule with conditions is about this agent. Only the limits below apply to it.
+            </p>
           ) : (
             <ol className="mt-3 space-y-2">
               {doc.rules.map((rule, i) => (
                 <li
                   key={rule.id ?? rule.name}
+                  // The place in the whole list stays: it is the order the rules are tried in.
+                  hidden={agent !== null && !agentsOf(rule).includes(agent)}
                   className={`row rounded-2xl bg-sheet px-5 py-4 ${rule.enabled ? '' : 'opacity-60'}`}
                 >
                   <div className="flex flex-wrap items-start gap-x-3 gap-y-1">

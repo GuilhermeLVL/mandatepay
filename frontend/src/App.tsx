@@ -240,6 +240,7 @@ export default function App() {
                     catalog={catalog}
                     toolkit={toolkit}
                     setup={setup}
+                    focus={route.id}
                     onStart={start}
                     onGo={navigate}
                   />
@@ -271,7 +272,9 @@ export default function App() {
                     onChange={refresh}
                     onToolkitChange={setToolkit}
                     onRestart={restartDemo}
-                    onTasks={() => navigate('test')}
+                    part={route.id}
+                    onPart={(part) => navigate('rules', part)}
+                    onTasks={(agent) => navigate('test', agent)}
                     onError={setError}
                   />
                 )}

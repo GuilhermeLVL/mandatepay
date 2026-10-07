@@ -4,6 +4,7 @@ import { api } from './api'
 import { ChangesList } from './ChangesList'
 import { budgetUsage } from './lib'
 import { MandatesView } from './MandatesView'
+import type { AgentId } from './conditions'
 import { RoutingEditor, type RulesPart } from './RoutingEditor'
 import { SelfTest } from './SelfTest'
 import { Simulate } from './Simulate'
@@ -21,9 +22,15 @@ interface Props {
   onChange: () => void
   onToolkitChange: (info: ToolkitInfo) => void
   onRestart: () => Promise<void>
-  onTasks: () => void
+  // The view on screen, from the address: one of the views, or an agent whose rules to show.
+  part: string | null
+  onPart: (part: string | null) => void
+  // Go test, the agent in focus first when there is one.
+  onTasks: (agent: AgentId | null) => void
   onError: (message: string) => void
 }
+
+const VIEWS: RulesPart[] = ['rules', 'people', 'templates', 'simulate', 'changes']
 
 /** Everything an agent is allowed to do without asking: one list of rules, then the limits. */
 export function RulesView({
@@ -36,13 +43,21 @@ export function RulesView({
   onChange,
   onToolkitChange,
   onRestart,
+  part,
+  onPart,
   onTasks,
   onError,
 }: Props) {
   const mandate = mandates.find((m) => !m.revoked)
   const used = mandate ? budgetUsage(runs, mandate.id) : null
-  // Three views of the same rules; each keeps what was typed in it.
-  const [tab, setTab] = useState<RulesPart>('rules')
+  // The view and the agent in focus come from the address, so the browser's back button, a
+  // reload and a link from another page all land on the same place.
+  const agent: AgentId | null = part === 'support' || part === 'buyer' ? part : null
+  const tab: RulesPart = (VIEWS as readonly string[]).includes(part ?? '') ? (part as RulesPart) : 'rules'
+  // Asking for the view already on screen changes nothing, so an agent in focus stays in focus.
+  const setTab = (next: RulesPart) => {
+    if (next !== tab) onPart(next === 'rules' ? null : next)
+  }
   // With a rule open in the editor, the limits step aside.
   const [editing, setEditing] = useState(false)
   return (
@@ -51,7 +66,7 @@ export function RulesView({
         title="Rules"
         lead="What an agent may do alone. Anything beyond that stops and asks you."
       >
-        <Button variant="primary" onClick={onTasks}>
+        <Button variant="primary" onClick={() => onTasks(agent)}>
           Go test them <ArrowRight className="size-4" aria-hidden />
         </Button>
       </PageHeader>
@@ -73,6 +88,8 @@ export function RulesView({
         events={events}
         part={tab}
         onPart={setTab}
+        agent={agent}
+        onAgent={(next) => onPart(next)}
         onEditing={setEditing}
         onError={onError}
       />
@@ -88,11 +105,13 @@ export function RulesView({
               What applies when no rule with conditions matches.
             </p>
           </div>
-          {toolkit ? (
+          {agent === 'buyer' ? null : toolkit ? (
             <GuardRules toolkit={toolkit} onSaved={onToolkitChange} onError={onError} />
           ) : (
             <Sheet className="p-5 text-sm text-muted">Loading the current rules.</Sheet>
           )}
+          {agent !== 'support' && (
+            <>
           <h3 className="flex items-center gap-2 px-1 pt-3 text-sm font-bold text-muted">
             <ShoppingCart className="size-4" aria-hidden /> Buying agent
           </h3>
@@ -116,6 +135,8 @@ export function RulesView({
               </Sheet>
           )}
           <MandatesView mandates={mandates} catalog={catalog} onChange={onChange} onError={onError} />
+            </>
+          )}
         </section>
       )}
 

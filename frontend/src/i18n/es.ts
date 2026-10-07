@@ -1561,6 +1561,12 @@ export const exact: Record<string, string> = {
   'Refunds asked through a partner or marked urgent would go to a manager': 'Los reembolsos pedidos por un socio o marcados como urgentes irían a un gerente',
   'yes': 'sí',
   'no': 'no',
+  'Show the rules of': 'Mostrar las reglas de',
+  'Which agent': 'Qué agente',
+  'Every agent': 'Todos los agentes',
+  'No rule with conditions is about this agent. Only the limits below apply to it.': 'Ninguna regla con condiciones trata de este agente. Solo se le aplican los límites de abajo.',
+  'Showing the examples of one agent:': 'Mostrando los ejemplos de un agente:',
+  'Show both agents': 'Mostrar los dos agentes',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

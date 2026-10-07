@@ -235,6 +235,29 @@ function clean(test: Test): Test {
   return test
 }
 
+export type AgentId = 'support' | 'buyer'
+
+/**
+ * The agents a rule can apply to, read from what it tests: the agent itself, or the kind of
+ * action (a purchase is the buying agent's, everything else the support agent's). A rule that
+ * tests neither applies to both.
+ */
+export function agentsOf(rule: Pick<RoutingRule, 'when' | 'match'>): AgentId[] {
+  const tests = toRows(rule).rows.filter(isTest)
+  const values = (name: string) =>
+    tests
+      .filter((t) => t.field === name && (t.op === 'is' || t.op === 'in'))
+      .flatMap((t) => list(t.value))
+  const named = values('agent').filter((v): v is AgentId => v === 'support' || v === 'buyer')
+  if (named.length) return [...new Set(named)]
+  const actions = values('action')
+  if (!actions.length) return ['support', 'buyer']
+  const found: AgentId[] = []
+  if (actions.some((a) => a !== 'payment')) found.push('support')
+  if (actions.includes('payment')) found.push('buyer')
+  return found
+}
+
 /** Fields of the business that a line tests. Whoever sends the request writes them. */
 export function suppliedByRequest(rows: Row[]): string[] {
   const tests = rows.flatMap((row) => (isTest(row) ? [row] : row.any))
