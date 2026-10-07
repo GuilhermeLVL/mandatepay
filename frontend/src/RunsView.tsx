@@ -33,6 +33,7 @@ interface Props {
 
 const FILTERS = {
   All: () => true,
+  Waiting: (r: Run) => r.status === 'awaiting_approval',
   Completed: (r: Run) => r.status === 'paid' || r.status === 'completed',
   Blocked: (r: Run) => r.status === 'denied',
   Failed: (r: Run) => r.status === 'failed',

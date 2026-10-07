@@ -71,7 +71,7 @@ export function WhatIf({ mandate, onError }: { mandate: Mandate; onError: (m: st
       {result &&
         (result.total === 0 ? (
           <p className="mt-4 text-muted">
-            This mandate has no past requests yet. Run a few tasks first.
+            This budget has no past requests yet. Run a few tasks first.
           </p>
         ) : (
           <div className="enter mt-4">

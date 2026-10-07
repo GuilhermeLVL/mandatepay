@@ -69,7 +69,7 @@ export function spendDiff(
       ok: !failed.has('daily_budget'),
     },
     {
-      label: 'Mandate total after this',
+      label: 'Budget total after this',
       requested: after(decision.spent_total),
       allowed: `up to ${money(mandate.total_budget, c)}`,
       ok: !failed.has('total_budget'),

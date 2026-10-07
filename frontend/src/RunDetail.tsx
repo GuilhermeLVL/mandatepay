@@ -187,7 +187,10 @@ function Dot({ tone }: { tone: Tone }) {
 }
 
 function DiffTable({ rows, fresh }: { rows: DiffRow[]; fresh: boolean }) {
-  return (
+  // What went over a limit is the point; the limits that held are one click away.
+  const broken = rows.filter((r) => !r.ok)
+  const held = rows.filter((r) => r.ok)
+  const table = (list: DiffRow[], animate: boolean) => (
     <table className="w-full text-sm">
       <thead>
         <tr className="text-left text-muted">
@@ -197,11 +200,11 @@ function DiffTable({ rows, fresh }: { rows: DiffRow[]; fresh: boolean }) {
         </tr>
       </thead>
       <tbody>
-        {rows.map((r, i) => (
+        {list.map((r, i) => (
           <tr
             key={r.label}
             style={{ '--i': i + 2 } as CSSProperties}
-            className={`border-t border-line ${r.ok ? '' : 'bg-stop-soft/60'} ${fresh ? 'enter' : ''}`}
+            className={`border-t border-line ${r.ok ? '' : 'bg-stop-soft/60'} ${animate ? 'enter' : ''}`}
           >
             <td className="py-1.5 pr-3 pl-2">{r.label}</td>
             <td className={`py-1.5 pr-3 break-all ${r.ok ? '' : 'font-semibold text-stop'}`}>
@@ -212,6 +215,20 @@ function DiffTable({ rows, fresh }: { rows: DiffRow[]; fresh: boolean }) {
         ))}
       </tbody>
     </table>
+  )
+  if (broken.length === 0) return table(rows, fresh)
+  return (
+    <div>
+      {table(broken, fresh)}
+      {held.length > 0 && (
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer font-semibold text-brand-deep">
+            {held.length === 1 ? '1 other limit was respected' : `${held.length} other limits were respected`}
+          </summary>
+          <div className="mt-2">{table(held, false)}</div>
+        </details>
+      )}
+    </div>
   )
 }
 
@@ -351,7 +368,7 @@ function ReceiptCard({ run }: { run: Run }) {
         <p className="flex items-center gap-2 text-sm font-semibold text-mint">
           <Check className="size-4" aria-hidden />
           {byPolicy
-            ? 'Paid automatically, inside your mandate'
+            ? 'Paid automatically, inside your budget'
             : `Paid after approval by ${receipt.authorized_by.replace('human:', '')}`}
         </p>
         <p className="mt-1 text-5xl font-extrabold tracking-tight">

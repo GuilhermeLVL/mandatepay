@@ -95,7 +95,7 @@ export function RulesView({
       {tab === 'buying' && (
       <section className="enter">
         <p className="mb-4 max-w-[70ch] text-sm text-muted">
-          A mandate is a signed budget. The agent can only pay inside one.
+          The agent that buys can only pay inside a budget you signed.
         </p>
         {mandate && used && (
           <Sheet className="mb-4 grid gap-4 p-5 sm:grid-cols-2">

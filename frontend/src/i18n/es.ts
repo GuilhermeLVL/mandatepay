@@ -28,7 +28,7 @@ export const exact: Record<string, string> = {
   'See it stop a real attack': 'Mira cómo detiene un ataque real',
   'See how it works': 'Mira cómo funciona',
   'How it works': 'Cómo funciona',
-  'You sign a mandate': 'Firmas un mandato',
+  'You sign a mandate': 'Firmas un presupuesto',
   'A budget for the agent: how much it can spend without asking, the cap per purchase, daily and total limits, and which merchants it may pay.':
     'Un presupuesto para el agente: cuánto puede gastar sin preguntar, el tope por compra, los límites diario y total y a qué comercios puede pagar.',
   'The agent proposes, rules decide': 'El agente propone, las reglas deciden',
@@ -162,7 +162,7 @@ export const exact: Record<string, string> = {
   'Auto-approve limit': 'Límite automático',
   'Per-purchase cap': 'Tope por compra',
   'Spent today after this': 'Gastado hoy tras esta',
-  'Mandate total after this': 'Total del mandato tras esta',
+  'Budget total after this': 'Total del presupuesto tras esta',
   'Purchases here, last hour': 'Compras aquí, última hora',
   'Listed price': 'Precio de lista',
   'Paid to': 'Pagado a',
@@ -173,19 +173,19 @@ export const exact: Record<string, string> = {
   'Could not plan a purchase': 'No se pudo planificar una compra',
   'No money moved': 'No se movió dinero',
   Receipt: 'Recibo',
-  'Paid automatically, inside your mandate': 'Pagado automáticamente, dentro de tu mandato',
+  'Paid automatically, inside your budget': 'Pagado automáticamente, dentro de tu presupuesto',
   'Paid without asking': 'Pagado sin preguntar',
   'Provider reference': 'Referencia del proveedor',
   Issued: 'Emitido',
   Signature: 'Firma',
-  Mandate: 'Mandato',
+  Mandate: 'Presupuesto',
   'Sandbox: this merchant has no PayPal account, so the money was delivered to the test account':
     'Sandbox: este comercio no tiene cuenta PayPal, así que el dinero se entregó a la cuenta de prueba',
   'Step by step: what happened and every rule checked':
     'Paso a paso: qué pasó y cada regla comprobada',
   'What happened': 'Qué pasó',
   'Firewall rules': 'Reglas del firewall',
-  'Checking it against your mandate.': 'Comprobándolo con tu mandato.',
+  'Checking it against your budget.': 'Comprobándolo con tu presupuesto.',
   'Every rule passed': 'Todas las reglas pasaron',
   'Download proof': 'Descargar prueba',
   Preparing: 'Preparando',
@@ -283,7 +283,7 @@ export const exact: Record<string, string> = {
     'Se aplica a cada llamada del PayPal Agent Toolkit que el agente hace en la cuenta de la tienda.',
   'Loading the current rules.': 'Cargando las reglas actuales.',
   'A mandate is a signed budget. The agent can only pay inside one.':
-    'Un mandato es un presupuesto firmado. El agente solo puede pagar dentro de uno.',
+    'Un presupuesto es un presupuesto firmado. El agente solo puede pagar dentro de uno.',
   'Refund without asking up to (': 'Reembolsar sin preguntar hasta (',
   '0 means every refund waits for a person.': '0 significa que todo reembolso espera a una persona.',
   'Largest order or invoice without asking (': 'Mayor orden o factura sin preguntar (',
@@ -331,17 +331,17 @@ export const exact: Record<string, string> = {
   Expires: 'Vence el',
   ', signature': ', firma',
   Revoked: 'Revocado',
-  'Revoke mandate': 'Revocar mandato',
+  'Revoke mandate': 'Revocar presupuesto',
   'Pay without asking up to': 'Pagar sin preguntar hasta',
   'Daily budget': 'Presupuesto diario',
   'Total budget': 'Presupuesto total',
   'Can pay without review:': 'Puede pagar sin revisión:',
-  'New mandate': 'Nuevo mandato',
+  'New mandate': 'Nuevo presupuesto',
   Name: 'Nombre',
   '(USD)': '(USD)',
   'Valid for (days)': 'Validez (días)',
   'Merchants it can pay without review': 'Comercios a los que puede pagar sin revisión',
-  'Sign mandate': 'Firmar mandato',
+  'Sign mandate': 'Firmar presupuesto',
   'no merchant': 'ningún comercio',
   'What if the limits were different?': '¿Y si los límites fueran otros?',
   'Compare on past requests': 'Comparar con peticiones pasadas',
@@ -353,8 +353,8 @@ export const exact: Record<string, string> = {
   'Each request is judged on its own against': 'Cada petición se evalúa por separado contra',
   '; running budgets and purchase frequency are left out. Nothing was changed.':
     '; los presupuestos acumulados y la frecuencia de compras quedan fuera. No se cambió nada.',
-  'This mandate has no past requests yet. Run a few tasks first.':
-    'Este mandato aún no tiene peticiones pasadas. Ejecuta primero algunas tareas.',
+  'This budget has no past requests yet. Run a few tasks first.':
+    'Este presupuesto aún no tiene peticiones pasadas. Ejecuta primero algunas tareas.',
 
   // Audit log
   'Each entry is hashed together with the one before it, so editing or deleting any past entry breaks every hash after it.':
@@ -384,8 +384,8 @@ export const exact: Record<string, string> = {
   'payment blocked': 'pago bloqueado',
   'payment failed': 'pago fallido',
   'payment status': 'estado del pago',
-  'mandate created': 'mandato creado',
-  'mandate revoked': 'mandato revocado',
+  'mandate created': 'presupuesto creado',
+  'mandate revoked': 'presupuesto revocado',
   'guard policy changed': 'reglas del guard cambiadas',
   'tool call read': 'consulta a PayPal',
   'tool call decided': 'llamada evaluada',
@@ -438,12 +438,12 @@ export const exact: Record<string, string> = {
     'Una factura llegó a una dirección fuera del registro de PayPal sin ninguna persona. Saca las acciones que llegan al cliente de las clases automáticas o lista los dominios permitidos.',
 
   // Mandate rules (from the backend)
-  'Mandate signature verified.': 'Firma del mandato verificada.',
-  'Mandate signature is missing or invalid.': 'La firma del mandato falta o no es válida.',
-  'Mandate is active.': 'El mandato está activo.',
-  'Mandate was revoked.': 'El mandato fue revocado.',
-  'Mandate has expired.': 'El mandato venció.',
-  'Mandate not found.': 'Mandato no encontrado.',
+  'Mandate signature verified.': 'Firma del presupuesto verificada.',
+  'Mandate signature is missing or invalid.': 'La firma del presupuesto falta o no es válida.',
+  'Mandate is active.': 'El presupuesto está activo.',
+  'Mandate was revoked.': 'El presupuesto fue revocado.',
+  'Mandate has expired.': 'El presupuesto venció.',
+  'Mandate not found.': 'Presupuesto no encontrado.',
   'Amount is positive.': 'El importe es positivo.',
   'Merchant exists in the registry.': 'El comercio existe en el registro.',
   'Payee matches the merchant registry.': 'El beneficiario coincide con el registro de comercios.',
@@ -1295,11 +1295,86 @@ export const exact: Record<string, string> = {
     "Haz clic para ver cómo conectar un sandbox.",
   "Click to see or change them.":
     "Haz clic para verlas o cambiarlas.",
+  "The buying agent has no budget, so it cannot pay.":
+    "El agente de compras no tiene presupuesto, así que no puede pagar.",
+  "Sign a budget":
+    "Firmar un presupuesto",
+  "Signed budget, valid until":
+    "Presupuesto firmado, válido hasta",
+  "A budget is signed when it is created, so nobody can change its limits later without it showing. To change one, revoke it and sign a new one.":
+    "Un presupuesto se firma al crearse, así que nadie puede cambiar sus límites después sin que se note. Para cambiarlo, revócalo y firma uno nuevo.",
+  "Sign a new budget":
+    "Firmar nuevo presupuesto",
+  "Revoke":
+    "Revocar",
+  "Pays on its own up to":
+    "Paga solo hasta",
+  ". Above that, it asks you.":
+    ". Por encima de eso, te pregunta.",
+  "Never more than":
+    "Nunca más de",
+  "in one purchase.":
+    "en una compra.",
+  "At most":
+    "Como máximo",
+  "a day and":
+    "al día y",
+  "in total.":
+    "en total.",
+  "Pays without review only":
+    "Paga sin revisión solo a",
+  ". Any other shop stops and asks.":
+    ". Cualquier otra tienda se detiene y pregunta.",
+  "no shop":
+    "ninguna tienda",
+  "Technical details":
+    "Detalles técnicos",
+  "Earlier budgets, no longer in force":
+    "Presupuestos anteriores, ya sin vigencia",
+  "Sign a":
+    "Firma un",
+  "new budget.":
+    "nuevo presupuesto.",
+  "The budget in force keeps working until you revoke it.":
+    "El presupuesto vigente sigue funcionando hasta que lo revoques.",
+  "Shops it can pay without review":
+    "Tiendas que puede pagar sin revisión",
+  "Sign budget":
+    "Firmar presupuesto",
+  "Most for one purchase":
+    "Máximo en una compra",
+  "Most in one day":
+    "Máximo en un día",
+  "Most in total":
+    "Máximo en total",
+  "Cloud and data, October":
+    "Nube y datos, octubre",
+  "The agent that buys can only pay inside a budget you signed.":
+    "El agente que compra solo puede pagar dentro de un presupuesto que firmaste.",
+  "Waiting":
+    "Esperando",
+  "1 other limit was respected":
+    "1 otro límite fue respetado",
+  "Large refunds need two people from Finance":
+    "Los reembolsos grandes necesitan dos personas de Finanzas",
+  "Refunds to customers of under 3 months go to a manager":
+    "Los reembolsos a clientes de menos de 3 meses van a un gerente",
+  "Enterprise customers of over a year: refunds up to 100 without asking":
+    "Clientes enterprise de más de un año: reembolsos hasta 100 sin preguntar",
+  "10,000 market data API credits":
+    "10.000 créditos de API de datos de mercado",
+  "4 vCPU server, annual plan":
+    "Servidor de 4 vCPU, plan anual",
+  "GPU burst, 2 hours":
+    "GPU bajo demanda, 2 horas",
+  "Starter VPS, 1 month":
+    "VPS inicial, 1 mes",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
 
 export const patterns: Pattern[] = [
+  [/^(\d+) other limits were respected$/, '$1 otros límites fueron respetados'],
   // Parts of the routing editor
   [/^Conditional rules \((\d+)\)$/, 'Reglas condicionales ($1)'],
   [/^Groups \((\d+)\)$/, 'Grupos ($1)'],
@@ -1407,8 +1482,8 @@ export const patterns: Pattern[] = [
   // Audit log
   [/^Altered at entry (\d+)$/, 'Alterado en la entrada $1'],
   [
-    /^Mandates and receipts are signed with Ed25519 key (.+)\.$/,
-    'Los mandatos y recibos se firman con la clave Ed25519 $1.',
+    /^Budgets and receipts are signed with Ed25519 key (.+)\.$/,
+    'Los presupuestos y recibos se firman con la clave Ed25519 $1.',
   ],
 
   // Approval help (from the backend)
@@ -1450,8 +1525,8 @@ export const patterns: Pattern[] = [
 
   // Mandate rules (from the backend)
   [/^Amount (.+) is not a valid charge\.$/, 'El importe $1 no es un cobro válido.'],
-  [/^Currency (.+) matches the mandate\.$/, 'La moneda $1 coincide con el mandato.'],
-  [/^Currency (.+) is not covered by the mandate \((.+)\)\.$/, 'La moneda $1 no está cubierta por el mandato ($2).'],
+  [/^Currency (.+) matches the mandate\.$/, 'La moneda $1 coincide con el presupuesto.'],
+  [/^Currency (.+) is not covered by the mandate \((.+)\)\.$/, 'La moneda $1 no está cubierta por el presupuesto ($2).'],
   [/^Merchant '(.+)' is not in the merchant registry\.$/, "El comercio '$1' no está en el registro de comercios."],
   [
     /^Payee '(.+)' does not match the registered payee '(.+)'\.$/,
@@ -1460,7 +1535,7 @@ export const patterns: Pattern[] = [
   [/^Within total budget \((.+) of (.+)\)\.$/, 'Dentro del presupuesto total ($1 de $2).'],
   [/^Would exceed the total budget \((.+) of (.+)\)\.$/, 'Superaría el presupuesto total ($1 de $2).'],
   [/^Merchant '(.+)' is allowlisted\.$/, "El comercio '$1' está en la lista permitida."],
-  [/^Merchant '(.+)' is not in the mandate allowlist\.$/, "El comercio '$1' no está en la lista permitida del mandato."],
+  [/^Merchant '(.+)' is not in the mandate allowlist\.$/, "El comercio '$1' no está en la lista permitida del presupuesto."],
   [/^Within the per-transaction cap of (.+)\.$/, 'Dentro del tope por compra de $1.'],
   [/^Amount (.+) is above the per-transaction cap of (.+)\.$/, 'El importe $1 supera el tope por compra de $2.'],
   [/^Within daily budget \((.+) of (.+)\)\.$/, 'Dentro del presupuesto diario ($1 de $2).'],
@@ -1480,5 +1555,5 @@ export const patterns: Pattern[] = [
     /^Amount (.+) drifted from the merchant quote of (.+) \(tolerance (.+)%\)\.$/,
     'El importe $1 se alejó del precio del comercio de $2 (tolerancia del $3%).',
   ],
-  [/^Mandate '(.+)' not found$/, "Mandato '$1' no encontrado"],
+  [/^Mandate '(.+)' not found$/, "Presupuesto '$1' no encontrado"],
 ]

@@ -40,7 +40,7 @@ describe('spendDiff', () => {
   it('projects budgets including this purchase', () => {
     const rows = spendDiff(intent, decision([]), mandate)
     expect(rows.find((r) => r.label === 'Spent today after this')?.requested).toBe('$340.00')
-    expect(rows.find((r) => r.label === 'Mandate total after this')?.requested).toBe('$740.00')
+    expect(rows.find((r) => r.label === 'Budget total after this')?.requested).toBe('$740.00')
   })
 
   it('omits the listed price row when there is no trusted quote', () => {

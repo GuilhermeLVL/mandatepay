@@ -252,7 +252,7 @@ function StoryCard() {
       <Pipeline stations={pipeline(storyRun(story, stage))} />
 
       <div className="mt-6 min-h-16 rounded-2xl bg-paper px-4 py-3 text-sm">
-        {stage === 0 && <p className="text-muted">Checking it against your mandate.</p>}
+        {stage === 0 && <p className="text-muted">Checking it against your budget.</p>}
         {stage >= 1 && (
           <p key={`rule-${index}`} className="enter font-semibold text-ink">
             {story.rule}

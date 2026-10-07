@@ -19,7 +19,7 @@ export function AuditView({ events, chain }: { events: AuditEvent[]; chain: Chai
         <p className="mt-1 max-w-[70ch] text-sm text-muted">
           Each entry is hashed together with the one before it, so editing or deleting any past
           entry breaks every hash after it.
-          {chain && ` Mandates and receipts are signed with Ed25519 key ${chain.public_key}.`}
+          {chain && ` Budgets and receipts are signed with Ed25519 key ${chain.public_key}.`}
         </p>
       </div>
       <div className="overflow-x-auto">
