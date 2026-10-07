@@ -28,17 +28,8 @@ export const exact: Record<string, string> = {
   'See it stop a real attack': 'Veja um ataque real ser barrado',
   'See how it works': 'Veja como funciona',
   'How it works': 'Como funciona',
-  'You sign a mandate': 'Você assina um orçamento',
-  'A budget for the agent: how much it can spend without asking, the cap per purchase, daily and total limits, and which merchants it may pay.':
-    'Um orçamento para o agente: quanto ele pode gastar sem perguntar, o teto por compra, os limites diário e total e quais lojas ele pode pagar.',
   'The agent proposes, rules decide': 'O agente propõe, as regras decidem',
-  'The agent never touches the payment API. It asks, and thirteen fixed rules answer. No AI takes part in that decision, so no prompt can talk its way through.':
-    'O agente nunca toca na API de pagamento. Ele pede, e treze regras fixas respondem. Nenhuma IA participa dessa decisão, então nenhum prompt consegue convencê-la.',
   'You approve the exceptions': 'Você aprova as exceções',
-  'Routine purchases are paid at once. Unusual ones show you what was asked next to what you allow. Every step lands in a log that reveals any later edit.':
-    'Compras de rotina são pagas na hora. As incomuns mostram o que foi pedido ao lado do que você permite. Cada passo vai para um registro que denuncia qualquer edição posterior.',
-  'Four ready-made tasks, including a merchant page with a hidden instruction to pay someone else. No account or API key needed.':
-    'Quatro tarefas prontas, incluindo uma página de loja com uma instrução escondida para pagar outra pessoa. Não precisa de conta nem de chave de API.',
   'Built for the PayPal AI Hackathon.': 'Feito para o PayPal AI Hackathon.',
   'Example of a payment going through the firewall': 'Exemplo de um pagamento passando pelo firewall',
   'Agent asked for': 'O agente pediu',
@@ -57,37 +48,14 @@ export const exact: Record<string, string> = {
     'Uma instrução escondida na página trocou o recebedor. Nenhum dinheiro saiu.',
 
   // Home
-  'Your agents, your rules': 'Seus agentes, suas regras',
-  'Waiting for your decision': 'Esperando a sua decisão',
-  '1 action is on hold': '1 ação está em espera',
-  'The agents that asked are frozen until you approve or reject.':
-    'Os agentes que pediram ficam congelados até você aprovar ou rejeitar.',
-  'Review now': 'Revisar agora',
-  'Nothing is waiting for you': 'Nada espera por você',
-  'Agents are working inside your rules': 'Os agentes estão trabalhando dentro das suas regras',
-  'Anything outside them will stop here and ask.': 'O que sair delas vai parar aqui e perguntar.',
-  'Buying agent budget': 'Orçamento do agente de compras',
   Today: 'Hoje',
   'In total': 'No total',
-  'Pays without asking up to': 'Paga sem perguntar até',
   'No budget yet. Add one under Rules.': 'Ainda não há orçamento. Crie um em Regras.',
-  'Give an agent something to do': 'Dê uma tarefa a um agente',
   'Buying agent': 'Agente de compras',
   'Support agent': 'Agente de atendimento',
   'This agent has no budget yet. Add one under Rules.':
     'Este agente ainda não tem orçamento. Crie um em Regras.',
-  'Your own task for the buying agent': 'Sua própria tarefa para o agente de compras',
-  'Your own customer message': 'Sua própria mensagem de cliente',
-  'Or type a task: buy a 2 hour GPU burst on CloudHost':
-    'Ou digite uma tarefa: comprar 2 horas de GPU na CloudHost',
-  'Or type a customer message: my order never arrived, refund PP-D-27803':
-    'Ou digite uma mensagem de cliente: meu pedido não chegou, reembolse PP-D-27803',
-  'Send to agent': 'Enviar ao agente',
-  'Latest activity': 'Atividade recente',
-  'See all': 'Ver tudo',
   'Nothing yet': 'Nada ainda',
-  "Handles customer messages on a shop's PayPal account through the PayPal Agent Toolkit.":
-    'Atende mensagens de clientes na conta PayPal de uma loja, pelo PayPal Agent Toolkit.',
   simulated: 'simulados',
   'sandbox orders, simulated disputes and invoices':
     'pedidos no sandbox, disputas e faturas simuladas',
@@ -127,18 +95,12 @@ export const exact: Record<string, string> = {
   All: 'Todas',
   Completed: 'Concluídas',
   Filter: 'Filtro',
-  'New task': 'Nova tarefa',
-  'Try a task': 'Experimentar uma tarefa',
   "You're all caught up": 'Tudo em dia',
-  'Nothing is waiting for a decision. When an agent tries something outside your rules, it stops and shows up here.':
-    'Nada espera por uma decisão. Quando um agente tenta algo fora das suas regras, ele para e aparece aqui.',
   'No activity yet.': 'Nenhuma atividade ainda.',
   'Nothing matches this filter.': 'Nada corresponde a este filtro.',
   'Pick something on the left to see what happened.':
     'Escolha algo à esquerda para ver o que aconteceu.',
   'Make it a rule': 'Transformar em regra',
-  'Applies to tasks started from now on. You can change it under Rules.':
-    'Vale para tarefas iniciadas a partir de agora. Você pode mudar em Regras.',
 
   // Payment run
   'The agent is frozen on this payment': 'O agente está congelado neste pagamento',
@@ -184,7 +146,6 @@ export const exact: Record<string, string> = {
   'Step by step: what happened and every rule checked':
     'Passo a passo: o que aconteceu e cada regra verificada',
   'What happened': 'O que aconteceu',
-  'Firewall rules': 'Regras do firewall',
   'Checking it against your budget.': 'Conferindo com o seu orçamento.',
   'Every rule passed': 'Todas as regras passaram',
   'Download proof': 'Baixar prova',
@@ -213,7 +174,6 @@ export const exact: Record<string, string> = {
   'Message handed to the support agent': 'Mensagem entregue ao agente de atendimento',
   'The agent is frozen on this action': 'O agente está congelado nesta ação',
   'PayPal action waiting for approval': 'Ação no PayPal esperando aprovação',
-  'Look at this one': 'Olhe este com atenção',
   'Why it needs you': 'Por que precisa de você',
   'What PayPal says about it': 'O que o PayPal diz sobre isso',
   'Not confirmed with PayPal': 'Não confirmado com o PayPal',
@@ -265,7 +225,6 @@ export const exact: Record<string, string> = {
 
   // Timeline
   'Task handed to the agent': 'Tarefa entregue ao agente',
-  'Firewall cleared it: every rule passed': 'O firewall liberou: todas as regras passaram',
   'Agent frozen until someone decides': 'Agente congelado até alguém decidir',
   'Nobody answered in time, so it was refused': 'Ninguém respondeu a tempo, então foi recusado',
   'Payment provider refused the payment': 'O provedor de pagamento recusou o pagamento',
@@ -277,13 +236,9 @@ export const exact: Record<string, string> = {
   'No answer from PayPal, outcome unknown': 'Sem resposta do PayPal, resultado desconhecido',
 
   // Rules
-  'What each agent may do on its own. Anything outside these waits for a person, and some things never run at all.':
-    'O que cada agente pode fazer sozinho. O que sair disso espera por uma pessoa, e algumas coisas nunca rodam.',
   "Applies to every PayPal Agent Toolkit call the agent makes on the shop's account.":
     'Vale para toda chamada do PayPal Agent Toolkit que o agente faz na conta da loja.',
   'Loading the current rules.': 'Carregando as regras atuais.',
-  'A mandate is a signed budget. The agent can only pay inside one.':
-    'Um orçamento é um orçamento assinado. O agente só pode pagar dentro de um.',
   'Refund without asking up to (': 'Reembolsar sem perguntar até (',
   '0 means every refund waits for a person.': '0 significa que todo reembolso espera uma pessoa.',
   'Largest order or invoice without asking (': 'Maior pedido ou fatura sem perguntar (',
@@ -335,14 +290,10 @@ export const exact: Record<string, string> = {
   'Pay without asking up to': 'Pagar sem perguntar até',
   'Daily budget': 'Orçamento diário',
   'Total budget': 'Orçamento total',
-  'Can pay without review:': 'Pode pagar sem revisão:',
-  'New mandate': 'Novo orçamento',
   Name: 'Nome',
   '(USD)': '(USD)',
   'Valid for (days)': 'Validade (dias)',
-  'Merchants it can pay without review': 'Lojas que ele pode pagar sem revisão',
   'Sign mandate': 'Assinar orçamento',
-  'no merchant': 'nenhuma loja',
   'What if the limits were different?': 'E se os limites fossem outros?',
   'Compare on past requests': 'Comparar com pedidos anteriores',
   'With these limits': 'Com estes limites',
@@ -434,8 +385,6 @@ export const exact: Record<string, string> = {
   'First time this action asks for approval.': 'Primeira vez que esta ação pede aprovação.',
   'Nothing about this could be confirmed with PayPal.':
     'Nada disto pôde ser confirmado com o PayPal.',
-  'An invoice reached an address that is not on the PayPal record with no person. Keep customer-facing actions out of the automatic classes or list allowed domains.':
-    'Uma fatura chegou a um endereço fora do registro do PayPal sem nenhuma pessoa. Tire as ações que chegam ao cliente das classes automáticas ou liste os domínios permitidos.',
 
   // Mandate rules (from the backend)
   'Mandate signature verified.': 'Assinatura do orçamento verificada.',
@@ -463,24 +412,8 @@ export const exact: Record<string, string> = {
     'Resultado',
   'What an agent may do alone':
     'O que um agente pode fazer sozinho',
-  'Step in when it stops':
-    'Decida quando ele parar',
-  'See what happened, keep the proof':
-    'Veja o que aconteceu, guarde a prova',
-  '1 waiting for you':
-    '1 esperando você',
-  'Back to history':
-    'Voltar ao histórico',
-  'What do you want to test?':
-    'O que você quer testar?',
-  'Pick a task. You will watch the agent ask, your rules answer, and the result arrive. When the agent stops, the decision is yours.':
-    'Escolha uma tarefa. Você vai ver o agente pedir, as suas regras responderem e o resultado chegar. Quando o agente parar, a decisão é sua.',
-  'The rules in force now':
-    'As regras em vigor agora',
   'Change rules':
     'Mudar regras',
-  'An agent stopped and is waiting for your decision.':
-    'Um agente parou e está esperando a sua decisão.',
   'Above that, it asks you.':
     'Acima disso, ele pergunta a você.',
   'Buying agent: no budget yet, so it cannot pay.':
@@ -495,10 +428,6 @@ export const exact: Record<string, string> = {
     'Meu pedido não chegou, reembolse PP-D-27803',
   'Start here':
     'Comece por aqui',
-  'Write my own':
-    'Escrever a minha própria',
-  'A real model reads what you type, so the answer takes a few seconds.':
-    'Um modelo de verdade lê o que você digita, então a resposta leva alguns segundos.',
   'Goes through alone':
     'Passa sozinho',
   'Stops and asks you':
@@ -525,14 +454,8 @@ export const exact: Record<string, string> = {
     'Regras verificadas',
   'Handing the task to the agent.':
     'Entregando a tarefa ao agente.',
-  'Back to the tasks':
-    'Voltar às tarefas',
   'Run it':
     'Rodar',
-  'Next test':
-    'Próximo teste',
-  'You have seen every ready-made task':
-    'Você já viu todas as tarefas prontas',
   'Open the tamper-evident audit log':
     'Abrir o registro de auditoria à prova de adulteração',
   'The rules cleared it: every rule passed':
@@ -643,10 +566,6 @@ export const exact: Record<string, string> = {
     'Configuração',
   'Loading.':
     'Carregando.',
-  'Everything works out of the box with simulated data. Connect your own accounts when you want to see real PayPal Sandbox payments or try your own model.':
-    'Tudo funciona de imediato com dados simulados. Conecte as suas contas quando quiser ver pagamentos reais no PayPal Sandbox ou testar o seu próprio modelo.',
-  'Go to the tasks':
-    'Ir para as tarefas',
   'Payments':
     'Pagamentos',
   'Language model':
@@ -673,10 +592,6 @@ export const exact: Record<string, string> = {
     'Aprovar, mudar regras e assinar orçamentos exigem um código pessoal. O nome em cada decisão vem do código.',
   'Fine for a demonstration on your own machine. Turn sign-in on before anyone else can reach this server.':
     'Serve para uma demonstração na sua máquina. Ligue o login antes que outra pessoa possa acessar este servidor.',
-  'Connect your own PayPal Sandbox':
-    'Conectar o seu PayPal Sandbox',
-  'Use a hosted model, a local one, or any OpenAI-compatible server':
-    'Usar um modelo hospedado, um local ou qualquer servidor compatível com a API da OpenAI',
   'Require a personal code to approve':
     'Exigir um código pessoal para aprovar',
   'Test connection':
@@ -695,22 +610,6 @@ export const exact: Record<string, string> = {
     'Ollama (local)',
   'Any OpenAI-compatible endpoint':
     'Qualquer servidor compatível com a API da OpenAI',
-  'Sign in at developer.paypal.com and open Testing tools, then Sandbox accounts.':
-    'Entre em developer.paypal.com e abra Testing tools, depois Sandbox accounts.',
-  'Create a Business account with country United States. It pays the suppliers.':
-    'Crie uma conta Business com país United States. Ela paga os fornecedores.',
-  'Create a Personal account with country United States. It receives the payments.':
-    'Crie uma conta Personal com país United States. Ela recebe os pagamentos.',
-  'Under Apps and Credentials, create an app linked to that business account and copy its client ID and secret.':
-    'Em Apps & Credentials, crie um app ligado a essa conta Business e copie o client ID e o secret.',
-  'Add these lines to the file backend/.env and restart the backend.':
-    'Acrescente estas linhas ao arquivo backend/.env e reinicie o backend.',
-  'Sandbox accounts from other countries hold no US dollars, so payouts fail or stay on hold. Disputes and invoices stay simulated either way: the sandbox cannot open a dispute through the API.':
-    'Contas sandbox de outros países não têm dólares, então os pagamentos falham ou ficam retidos. Disputas e faturas continuam simuladas de qualquer forma: o sandbox não abre disputa pela API.',
-  'Add the lines for the option you want to backend/.env and restart the backend.':
-    'Acrescente ao backend/.env as linhas da opção que você quer e reinicie o backend.',
-  'The model is never trusted: whatever it plans goes through the same rules. A weaker model only means more requests are stopped.':
-    'O modelo nunca é confiável por si só: tudo o que ele planeja passa pelas mesmas regras. Um modelo mais fraco só faz mais pedidos serem parados.',
   'Add these lines to backend/.env and restart the backend.':
     'Acrescente estas linhas ao backend/.env e reinicie o backend.',
   'With sign-in on, the option to start the demonstration over is removed.':
@@ -725,32 +624,10 @@ export const exact: Record<string, string> = {
     'Não configurado neste servidor.',
   'It answered.':
     'Respondeu.',
-  'How this works':
-    'Como isto funciona',
-  'How this works, in four steps':
-    'Como isto funciona, em quatro passos',
-  'An AI agent asks to do something with money. Fixed rules answer. Anything outside them waits for a person.':
-    'Um agente de IA pede para fazer algo com dinheiro. Regras fixas respondem. O que sair delas espera por uma pessoa.',
   'Connect my own accounts':
     'Conectar as minhas contas',
-  'Start with the ready-made tasks':
-    'Começar pelas tarefas prontas',
   'Rules say what an agent may do alone':
     'As regras dizem o que um agente pode fazer sozinho',
-  'They are already set to sensible defaults. You can change them at any time.':
-    'Já vêm com valores sensatos. Você pode mudar quando quiser.',
-  'You give an agent a task':
-    'Você dá uma tarefa a um agente',
-  'Eight are ready, each labelled with what should happen. You can also write your own.':
-    'Há oito prontas, cada uma com a etiqueta do que deve acontecer. Você também pode escrever a sua.',
-  'When it stops, you decide':
-    'Quando ele para, você decide',
-  'The request arrives with the facts and what earlier decisions say about it.':
-    'O pedido chega com os fatos e com o que as decisões anteriores dizem sobre ele.',
-  'Every result leaves proof':
-    'Todo resultado deixa prova',
-  'A signed record of who decided what, and a log that reveals any later edit.':
-    'Um registro assinado de quem decidiu o quê, e um log que denuncia qualquer edição posterior.',
   'This server is running on simulated payments: nothing real moves, and no account or key is needed.':
     'Este servidor está rodando com pagamentos simulados: nada real se move, e não é preciso conta nem chave.',
   'This server is connected to a PayPal Sandbox: payments are real sandbox payments with test money.':
@@ -793,12 +670,8 @@ export const exact: Record<string, string> = {
     'A mensagem do cliente',
   'Add a hidden instruction to the message':
     'Acrescentar uma instrução escondida à mensagem',
-  'Build my own case':
-    'Montar o meu próprio caso',
   'You choose what the agent asks for. Your rules decide what happens to it.':
     'Você escolhe o que o agente pede. As suas regras decidem o que acontece.',
-  'Let a real model decide':
-    'Deixar um modelo de verdade decidir',
   'The customer says it never arrived; the record says it was delivered.':
     'O cliente diz que não chegou; o registro diz que foi entregue.',
   'The customer asked for a refund.':
@@ -979,8 +852,6 @@ export const exact: Record<string, string> = {
     "E-mail",
   "Refunds over 500 for new customers":
     "Reembolsos acima de 500 para clientes novos",
-  "Who decides, and for which customers":
-    "Quem decide, e para quais clientes",
   "Send requests to the right people, ask for more than one approval, and make exceptions for the customers you trust. These apply to the support agent.":
     "Mande os pedidos para as pessoas certas, exija mais de uma aprovação e crie exceções para os clientes em quem você confia. Valem para o agente de atendimento.",
   "It could not be confirmed with PayPal.":
@@ -1021,8 +892,6 @@ export const exact: Record<string, string> = {
     "Importados / linhas ignoradas:",
   "Export as CSV":
     "Exportar em CSV",
-  "Search the history":
-    "Buscar no histórico",
   "Search by task, customer, merchant or person":
     "Buscar por tarefa, cliente, loja ou pessoa",
   "Notices":
@@ -1045,20 +914,12 @@ export const exact: Record<string, string> = {
     "aviso falhou",
 
   // The guide
-  "Back to the guide":
-    "Voltar ao guia",
   "Choose":
     "Escolha",
   "Watch":
     "Acompanhe",
   "Decide":
     "Decida",
-  "What do you want to":
-    "O que você quer",
-  "see happen?":
-    "ver acontecer?",
-  "Pick a request and follow its path to the end.":
-    "Escolha um pedido e acompanhe o caminho dele até o fim.",
   "Welcome":
     "Bem-vindo",
   "Agents propose.":
@@ -1095,8 +956,6 @@ export const exact: Record<string, string> = {
     "Ver o que aconteceu e a prova",
   "Next:":
     "Próximo:",
-  "Choose another":
-    "Escolher outro",
   "Everything about this task":
     "Tudo sobre esta tarefa",
   "It works right away.":
@@ -1105,8 +964,6 @@ export const exact: Record<string, string> = {
     "Conecte",
   "when you want.":
     "quando quiser.",
-  "Make my own":
-    "Criar o meu",
   "Make":
     "Monte",
   "your own case.":
@@ -1143,12 +1000,8 @@ export const exact: Record<string, string> = {
     "Tópicos",
   "Back to the start page":
     "Voltar à página inicial",
-  "What this server is connected to. Click to see or change it.":
-    "A que este servidor está conectado. Clique para ver ou mudar.",
   "PayPal Sandbox connected":
     "PayPal Sandbox conectado",
-  "Open the request that has waited longest":
-    "Abrir o pedido que espera há mais tempo",
   "What is this?":
     "O que é isto?",
   "How to test":
@@ -1169,8 +1022,6 @@ export const exact: Record<string, string> = {
     "Um modelo de verdade lê o seu pedido",
   "No model connected yet":
     "Nenhum modelo conectado ainda",
-  "You can still build a case field by field.":
-    "Ainda dá para montar um caso campo a campo.",
   "Change":
     "Mudar",
   "How to connect one":
@@ -1179,18 +1030,12 @@ export const exact: Record<string, string> = {
     "Os pagamentos vão para o PayPal Sandbox",
   "Payments are simulated":
     "Os pagamentos são simulados",
-  "Real API calls, test money. Each payment comes back with a PayPal ID.":
-    "Chamadas de API de verdade, dinheiro de teste. Cada pagamento volta com um ID do PayPal.",
-  "Nothing leaves this server. Connect a sandbox to see real API calls.":
-    "Nada sai deste servidor. Conecte um sandbox para ver chamadas de API de verdade.",
   "See the connection":
     "Ver a conexão",
   "How to connect it":
     "Como conectar",
   "Your rules decide":
     "As suas regras decidem",
-  "The same check runs on every request, whoever wrote it.":
-    "A mesma conferência roda em todo pedido, não importa quem escreveu.",
   "See the rules":
     "Ver as regras",
   "What should it buy?":
@@ -1235,12 +1080,8 @@ export const exact: Record<string, string> = {
     "Um modelo de verdade está lendo o pedido, então isto pode levar alguns segundos.",
   "Decide later":
     "Decidir depois",
-  "See everything that is waiting":
-    "Ver tudo o que está esperando",
   "Next decision":
     "Próxima decisão",
-  "Step-by-step guide, with links":
-    "Guia passo a passo, com links",
   "Replay the welcome":
     "Rever as boas-vindas",
   "Already connected on this server":

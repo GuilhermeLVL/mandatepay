@@ -39,8 +39,26 @@ def keys(text: str) -> list[tuple[str, int]]:
     return found
 
 
+def templates() -> list[re.Pattern]:
+    """Backend f-strings as patterns: f"'{risk.value}' actions wait" matches a built sentence."""
+    found = []
+    for root in (Path("backend/app"), Path("backend/mandatepay_guard")):
+        for path in root.rglob("*.py"):
+            for body in re.findall(r"""f"((?:[^"\\]|\\.)*)\"""", path.read_text(encoding="utf-8")):
+                if "{" not in body or len(re.sub(r"\{[^}]*\}", "", body).strip()) < 8:
+                    continue
+                parts = [re.escape(p) for p in re.split(r"\{[^}]*\}", body)]
+                found.append(re.compile(".+".join(parts)))
+    return found
+
+
+TEMPLATES: list[re.Pattern] = []
+
+
 def used(key: str, hay: str, hay_lower: str) -> bool:
     if key in hay:
+        return True
+    if any(t.fullmatch(key) for t in TEMPLATES):
         return True
     low = key.lower()
     return low in hay_lower or low.replace(" ", "_") in hay_lower
@@ -49,6 +67,7 @@ def used(key: str, hay: str, hay_lower: str) -> bool:
 def main() -> int:
     hay = haystack()
     hay_lower = hay.lower()
+    TEMPLATES.extend(templates())
     reference = LOCALES[0].read_text(encoding="utf-8")
     all_keys = keys(reference)
     orphans = [k for k, _ in all_keys if not used(k, hay, hay_lower)]
