@@ -137,3 +137,43 @@ DATA_DIR=backend/data/audit CORS_ORIGINS='["http://127.0.0.1:5501","http://local
 cd frontend && PORT=5501 API_TARGET=http://127.0.0.1:8001 npm run dev -- --host 127.0.0.1
 git diff main...ux-overhaul --stat
 ```
+
+## Adendo: reforma visual das telas restantes (2026-10-07, commits `fe82aea` e `f907540`)
+
+Feita a pedido do dono depois do relatório acima. É a mudança `remaining-screens`, ainda não
+arquivada no OpenSpec.
+
+**O que mudou**
+
+- Activity foi refeita no layout da Inbox: mesmo cabeçalho, busca e filtros acima da lista, e os cartões coloridos de resultado viraram cartões brancos com o mesmo estilo de valor.
+- Audit log, Test, Rules, Setup e Guide ganharam o cabeçalho das outras telas, com título sem serifa, e começam na mesma margem esquerda.
+- Test deixou de ser uma página centralizada com título serifado.
+- Acompanhar, decidir e o resultado de um pedido ficam num cartão, sob o mesmo cabeçalho, em vez de soltos numa página branca. O resultado tem um botão principal só.
+- "Start over" saiu das abas de Rules e ficou no fim da página.
+- Todos os campos de formulário usam um estilo só (`frontend/src/styles.ts`).
+- Identificadores crus de ferramenta não aparecem mais ao lado da ação.
+
+**O que o teste do produto único disse**
+
+A nota **não subiu**: 6 e 6 antes; 6 e 6,5 depois da primeira passada; 6 e 6 depois da segunda.
+O que mudou foi a lista de telas apontadas como "de outra fase": Activity e a tela de decisão do
+percurso saíram dela. Continuam sendo apontados, pelos dois avaliadores, em todas as rodadas:
+
+- o **título serifado no resultado de um pedido** ("Blocked by the rules", "Done, on its own"), que é a decisão do dono na Fase 1 e por isso foi mantido;
+- o **Guide**, pela segunda barra de navegação e pelo título sem trecho em azul;
+- o **Audit log**, pela tabela crua;
+- **Rules**, por formulários sem cartão numa coluna estreita;
+- a página inicial, que os dois consideram aceitável por ser página pública.
+
+Leitura: o instrumento parece ter um piso perto de 6 para um app com telas de naturezas
+diferentes (lista e detalhe, formulário, tabela, tutorial). Não tenho como provar isso sem outra
+régua, então o critério "nenhuma tela apontada pelos dois" segue **não cumprido**.
+
+**Não conferido nesta passada**
+
+- Nenhuma revisão independente do diff.
+- Nenhuma jornada refeita por subagente depois destas mudanças.
+- Rules, Setup e Guide só foram vistos na folha de miniaturas, não em tamanho real.
+- Largura de celular: capturada, não olhada.
+
+Testes: 195 de backend e 40 de frontend passam; lint sem erros; build ok.
