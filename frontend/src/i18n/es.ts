@@ -1455,6 +1455,10 @@ export const exact: Record<string, string> = {
     "Las acciones que cambian lo que debe un cliente esperan a una persona.",
   "'destructive' actions wait for a person.":
     "Las acciones que cancelan o borran esperan a una persona.",
+  "Collapse the menu":
+    "Contraer el menú",
+  "Expand the menu":
+    "Expandir el menú",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

@@ -60,6 +60,18 @@ body {
   font-style: italic;
   color: var(--color-brand);
 }
+/* Working screens get a tight sans title: the serif is kept for the moments (the welcome, a
+   test, how a task ended), so it still means something when it shows up. */
+.title {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.title em {
+  font-style: normal;
+  color: var(--color-brand);
+}
 /* Small capitals above a headline: says where you are. */
 .eyebrow {
   display: flex;
@@ -97,6 +109,48 @@ body {
     opacity: 0;
     transform: scale(0.4);
   }
+}
+
+/* A section of the console, or the request open beside a list, coming into view. */
+.view {
+  animation: view-in 280ms var(--ease-out) both;
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+/* A count that just changed. */
+.pop {
+  animation: pop-in 360ms var(--ease-out) both;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+/* The side bar opening and closing. */
+.side {
+  transition: width 260ms var(--ease-out);
+}
+/* The line under the tab that is on. */
+.tab-line {
+  transition:
+    border-color 200ms ease,
+    color 200ms ease;
+}
+/* Cards that lift a little under the pointer. */
+.lift {
+  transition:
+    transform 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out),
+    background-color 150ms ease;
+}
+.lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -22px rgb(0 48 135 / 0.55);
 }
 
 /* Sheet that rises from the bottom for whatever is one step away from the main path. */
@@ -266,13 +320,20 @@ body {
     animation: none;
   }
   .screen,
+  .view,
+  .pop,
   .medal,
   .drawer,
   .drawer-veil {
     animation: none;
   }
   .meter-fill,
-  .track-fill {
+  .track-fill,
+  .side,
+  .lift {
     transition: none;
+  }
+  .lift:hover {
+    transform: none;
   }
 }

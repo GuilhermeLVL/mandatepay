@@ -182,7 +182,7 @@ export function RunsView({
       <aside className="flex min-h-0 flex-col pt-6 lg:pb-6">
         <Sheet className="flex max-h-96 min-h-0 flex-col overflow-hidden lg:max-h-none lg:flex-1">
           <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-3">
-            <h1 className="text-lg font-bold text-ink">
+            <h1 className="title text-xl text-ink">
               {approvals ? `Waiting for you (${visible.length})` : 'Activity'}
             </h1>
             {!approvals && (

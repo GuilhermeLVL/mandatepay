@@ -50,7 +50,7 @@ export function RulesView({
         <p className="eyebrow">
           <SlidersHorizontal className="size-3.5" aria-hidden /> Rules
         </p>
-        <h1 className="display mt-2 text-[clamp(2rem,4vw,2.75rem)]">
+        <h1 className="title mt-1.5 text-[clamp(1.6rem,2.6vw,2.1rem)]">
           What an agent may do <em>alone.</em>
         </h1>
         </div>

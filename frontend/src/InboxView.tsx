@@ -7,7 +7,7 @@ import {
   Lightbulb,
   ShoppingCart,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { api, type Me } from './api'
 import { DecisionPanel } from './DecisionPanel'
 import { numberLocale } from './i18n'
@@ -203,13 +203,13 @@ export function InboxView({
   })
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-7xl flex-col px-4 pt-6 sm:px-6">
+    <div className="mx-auto flex h-full w-full max-w-7xl flex-col px-4 pt-7 sm:px-8">
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <p className="eyebrow">
             <Inbox className="size-3.5" aria-hidden /> Inbox
           </p>
-          <h1 className="display mt-1 text-[clamp(1.9rem,3.4vw,2.5rem)]">
+          <h1 className="title mt-1.5 text-[clamp(1.6rem,2.6vw,2.1rem)]">
             {lists.mine.length === 0 ? (
               <>
                 Nothing is <em>waiting for you.</em>
@@ -226,7 +226,7 @@ export function InboxView({
             )}
           </h1>
         </div>
-        <dl className="flex gap-6 text-sm">
+        <dl className="flex gap-7 text-sm">
           {stats.map((s) => (
             <div key={s.label}>
               <dd className="figure text-2xl text-ink">{s.value}</dd>
@@ -249,7 +249,7 @@ export function InboxView({
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className="-mb-px flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-muted hover:text-ink aria-selected:border-brand aria-selected:text-brand-deep"
+            className="tab-line -mb-px flex items-center gap-2 border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-muted hover:text-ink aria-selected:border-brand aria-selected:text-brand-deep"
           >
             {label}
             <span
@@ -302,15 +302,15 @@ export function InboxView({
               </div>
             )}
             <ul className="scroll-thin max-h-80 min-h-0 flex-1 divide-y divide-line overflow-y-auto rounded-2xl border border-line bg-sheet lg:max-h-none">
-              {visible.map((r) => {
+              {visible.map((r, i) => {
                 const Icon = r.kind === 'toolkit' ? Headset : ShoppingCart
                 const paypalDue = insights?.pending[r.id]?.answer_due
                 return (
-                  <li key={r.id}>
+                  <li key={r.id} className="enter" style={{ '--i': Math.min(i, 8) } as CSSProperties}>
                     <button
                       onClick={() => onSelect(r.id)}
                       aria-current={r.id === selected?.id ? 'true' : undefined}
-                      className="grid w-full grid-cols-[1.25rem_1fr_auto] items-start gap-x-3 px-4 py-3 text-left hover:bg-paper aria-[current=true]:bg-brand-soft"
+                      className="pressable grid w-full grid-cols-[1.25rem_1fr_auto] items-start gap-x-3 border-l-[3px] border-transparent px-4 py-3.5 text-left hover:bg-paper aria-[current=true]:border-brand aria-[current=true]:bg-brand-soft"
                     >
                       <Icon className="mt-0.5 size-4 text-muted" aria-hidden />
                       <span className="min-w-0">
@@ -355,9 +355,9 @@ export function InboxView({
 
           <section ref={panel} className="scroll-thin min-h-0 lg:overflow-y-auto lg:pr-1">
             {selected && waitingNow(selected) ? (
-              <Sheet className="px-5 py-8 sm:px-10">
+              <Sheet key={selected.id} className="view px-5 py-10 sm:px-10">
+                <div className="mx-auto max-w-xl">
                 <DecisionPanel
-                  key={selected.id}
                   run={selected}
                   events={events.filter((e) => e.run_id === selected.id)}
                   mandates={mandates}
@@ -366,6 +366,7 @@ export function InboxView({
                   compact
                   onError={onError}
                 />
+                </div>
               </Sheet>
             ) : selected?.kind === 'toolkit' ? (
               <ToolkitRunDetail key={selected.id} {...detail(selected)} risk={toolkit?.risk ?? {}} />

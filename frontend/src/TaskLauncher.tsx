@@ -80,7 +80,7 @@ export function TaskLauncher({ mandate, catalog, toolkit, startHere, onStart }: 
                   <li key={s.id} className="enter" style={{ '--i': i } as CSSProperties}>
                     <button
                       onClick={() => onStart(kind, s.task, s.id)}
-                      className={`pressable group flex h-full w-full flex-col items-start rounded-3xl border-[1.5px] bg-paper p-5 text-left hover:-translate-y-1 hover:border-brand hover:bg-sheet hover:shadow-[0_18px_40px_-24px_rgb(0_48_135/0.5)] ${first ? 'start-here border-brand' : 'border-transparent'}`}
+                      className={`lift group flex h-full w-full flex-col items-start rounded-3xl border-[1.5px] bg-paper p-5 text-left hover:border-brand hover:bg-sheet ${first ? 'start-here border-brand' : 'border-transparent'}`}
                     >
                       <Glyph tone={outcome === 'blocks' ? 'stop' : 'brand'}>
                         <Icon aria-hidden />

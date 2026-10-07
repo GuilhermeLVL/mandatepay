@@ -165,10 +165,7 @@ export default function App() {
 
   return (
     <div className="flex h-screen flex-col bg-paper lg:flex-row">
-      <Sidebar view={view} waiting={waiting.length} onGo={navigate}>
-        <LangSwitch />
-        {me?.sign_in_required && <SignIn me={me} onChange={setMe} onError={setError} />}
-      </Sidebar>
+      <Sidebar view={view} waiting={waiting.length} onGo={navigate} />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Which world this is, always in sight: test money, or nothing leaving this server. */}
@@ -195,8 +192,9 @@ export default function App() {
           <button onClick={() => navigate('setup')} className="underline-offset-2 hover:underline">
             {sandbox ? 'See the connection' : 'How to connect it'}
           </button>
-          <span className="ml-auto lg:hidden">
+          <span className="ml-auto flex items-center gap-3">
             <LangSwitch />
+            {me?.sign_in_required && <SignIn me={me} onChange={setMe} onError={setError} />}
           </span>
         </div>
 
@@ -259,7 +257,7 @@ export default function App() {
               {error}
             </p>
           )}
-          <div className="min-h-0 flex-1">
+          <div key={view === 'run' ? 'test' : view} className="view min-h-0 flex-1">
             {view === 'home' ? (
               <InboxView
                 runs={runs}
