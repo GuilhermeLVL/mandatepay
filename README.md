@@ -12,6 +12,11 @@ It covers two kinds of agent:
   [PayPal Agent Toolkit](https://github.com/paypal/agent-toolkit). MandatePay Guard sits in
   front of every toolkit call, with one line of setup and no fork.
 
+## Documentation
+
+The full documentation is in [docs/README.md](docs/README.md): a quickstart, the HTTP API and
+MCP references, the rules reference, configuration, security and architecture.
+
 ## The problem
 
 An agent that can move money trusts everything it reads. A merchant page or a customer message
@@ -169,30 +174,32 @@ npm run dev -- --host 127.0.0.1
 Open <http://127.0.0.1:5500>. With no configuration the app uses simulated payments and needs
 no API key: every scenario has a scripted agent.
 
-The console opens on the **Inbox**: the requests an agent could not do alone, most urgent
-first, with the decision beside the list (amount, action, the reasons that matter most,
-approve or reject). Approving and rejecting take the same two steps: the second one says what
-will run, for how much, to whom and in which world, and that it cannot be undone. `J`/`K` move
-through the list; `A` and `R` only open that second step, so a stray key never moves money.
-After an answer the inbox says what was done and links to the proof. A "Decided" tab holds
-what people already answered, and with sign-in on a third tab holds what waits on other
-groups. A waiting request is answered here and nowhere else: Activity shows it read-only.
-A bar at the top always says which world this is: PayPal Sandbox, or simulated.
+The console opens on **Decide**: the requests an agent could not do alone, one in front of
+you at a time and the rest queued under it, most urgent first. The card says which agent wants
+what, how much and to whom, and why it stopped. Approving and rejecting take the same two
+steps: the second one says what will run, for how much, to whom and in which world, and that
+it cannot be undone. `J`/`K` move through the queue; `A` and `R` only open that second step, so
+a stray key never moves money. After an answer the page says what was done and links to the
+proof. With sign-in on, requests that wait on other groups are listed below. A waiting request
+is answered here and nowhere else: History shows it read-only.
 
-The side bar has the other sections:
+One bar at the top holds the four sections and always says which world this is: PayPal
+Sandbox, or simulated.
 
-- **Test**: send a request through the rules. Ready-made examples follow a script and end the
-  same way every time; "My own test" hands your text to a real model, or builds the case field
-  by field. A test is followed through four steps (Choose, Watch, Decide, Result), and its
-  result says who wrote the request and what reached PayPal, with the PayPal ID when there is
-  one. A test that stops also lands in the inbox.
-- **Activity**: every task, searchable, with the proof file and the tamper-evident log.
+- **Decide**: described above.
+- **History**: every request, searchable and filtered by how it ended. A request opens on a
+  page of its own, with the proof file; the tamper-evident log is one link away.
 - **Rules**: limits for the support agent, who decides (conditional rules with their state and
   how often each was used, groups, customers), the buying agent's signed budget, and starting
   the demonstration over.
-- **Setup**: what this server is connected to, with a connection test.
-- **Guide**: nine step-by-step tutorials with screenshots, from a first tour to getting a
-  model key, checking a proof file and using the console from an assistant over MCP.
+- **Test**: send a request through the rules. Ready-made examples follow a script and end the
+  same way every time; "My own test" hands your text to a real model, or builds the case field
+  by field. The result says who wrote the request and what reached PayPal, with the PayPal ID
+  when there is one. A test that stops also lands in Decide.
+
+Two links sit at the top right: **Connect PayPal** (what this server is connected to, with a
+connection test) and **Guide** (nine step-by-step tutorials, from a first tour to getting a
+model key, checking a proof file and using the console from an assistant over MCP).
 
 Every screen has its own address (`#console`, `#console/test`, `#console/run/<id>`...), so the
 browser's back and forward buttons work and a screen can be linked to.

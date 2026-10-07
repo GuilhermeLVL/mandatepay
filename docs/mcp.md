@@ -1,0 +1,175 @@
+# MCP server
+
+`backend/mandatepay_mcp.py` is a [Model Context Protocol](https://modelcontextprotocol.io)
+server. It lets an assistant configure and test MandatePay: read status, edit customers, groups
+and rules, preview and run test cases, and read what is waiting for a person.
+
+The server is a thin client of the [HTTP API](api.md). Every tool calls the same endpoints the
+console uses, so every change is validated and logged the same way.
+
+**There is no tool to approve or reject a request.** Deciding is reserved for a person. A test
+in `backend/tests/test_mcp.py` fails if a tool with "approv", "reject" or "resolve" in its name
+appears.
+
+## Run it
+
+The MCP server needs a running backend. Start the backend first (see
+[Quickstart](quickstart.md)), then:
+
+```bash
+cd backend
+uv run python mandatepay_mcp.py
+```
+
+It speaks MCP over stdio. You normally do not start it by hand: your MCP client starts it from
+the configuration below.
+
+### Environment variables
+
+| Variable | Default | Meaning |
+| :-- | :-- | :-- |
+| `MANDATEPAY_URL` | `http://127.0.0.1:8000` | Base URL of the backend. |
+| `MANDATEPAY_CODE` | empty | An approver code, sent as `Authorization: Bearer <code>`. Set it when the backend has sign-in on (`APPROVERS`). |
+
+Without `MANDATEPAY_CODE`, on a backend with sign-in on, the tools that change customers,
+groups, rules or base limits fail with `MandatePay answered 401`. Reading and running test cases
+still work, because those endpoints are open.
+
+## Add it to an MCP client
+
+Replace `/path/to/mandatepay/backend` with the absolute path of the `backend` directory.
+
+### Claude Code
+
+```bash
+claude mcp add mandatepay \
+  --env MANDATEPAY_URL=http://127.0.0.1:8000 \
+  -- uv run --directory /path/to/mandatepay/backend python mandatepay_mcp.py
+```
+
+Or commit a `.mcp.json` file at the root of your project with the JSON below.
+
+### Claude Desktop and other clients
+
+Add the server to the client's MCP configuration. For Claude Desktop that file is
+`claude_desktop_config.json`.
+
+```json
+{
+  "mcpServers": {
+    "mandatepay": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/mandatepay/backend", "python", "mandatepay_mcp.py"],
+      "env": {
+        "MANDATEPAY_URL": "http://127.0.0.1:8000",
+        "MANDATEPAY_CODE": "<your-approver-code>"
+      }
+    }
+  }
+}
+```
+
+Leave `MANDATEPAY_CODE` out when the backend runs in demo mode. Any client that can start a
+stdio MCP server from a command, arguments and environment variables can use the same three
+values.
+
+## Tools
+
+The server registers 22 tools. A tool that the API refuses raises an error whose message
+carries the HTTP status and the API's `detail`.
+
+### Reading
+
+| Tool | Parameters | Returns |
+| :-- | :-- | :-- |
+| `status` | none | The body of [`GET /setup`](api.md#get-setup) plus `waiting_for_a_person`: how many runs wait for a decision. |
+| `get_rules` | none | The [routing document](api.md#get-routing) (`groups`, `customers`, `rules`, `observe_only`) plus `base_limits`: the [support agent policy](rules.md#support-agent-policy). |
+| `list_waiting` | none | One object per waiting run: `run_id`, `task`, `action`, `amount`, `reasons`, `route`, `approved_so_far`. |
+| `get_dossier` | `run_id` (string) | The [dossier](api.md#get-runsrun_iddossier) of one run. |
+| `get_run` | `run_id` (string) | The [run object](api.md#run-object). |
+| `verify_audit_log` | none | The body of [`GET /audit/verify`](api.md#get-auditverify): `valid`, `broken_at_seq`, `public_key`. |
+| `observed_report` | none | The body of [`GET /routing/observed`](api.md#get-routingobserved). |
+| `list_offers` | none | The offers of the demo catalog, with listed prices. |
+
+For a waiting payment of the buying agent, `list_waiting` reports `action` as `pay`, `route` as
+an empty list, and under `reasons` the result of every rule of the budget, passed or not.
+
+### Customers, groups and rules
+
+Each of these tools reads the whole routing document, changes it and saves it back with
+`PUT /routing`. They need an approver code when sign-in is on.
+
+| Tool | Parameters | Returns |
+| :-- | :-- | :-- |
+| `save_customer` | `email` (string, required), `name` (string, default `""`), `tier` (`standard`, `premium` or `enterprise`, default `standard`), `since` (date `YYYY-MM-DD` or null), `lifetime_value` (number, default `0`) | `{"customers": [...]}` after the change. Adds the customer or replaces the one with this email. |
+| `remove_customer` | `email` (string) | `{"customers": [...]}`. Requests from that address then count as from an unknown customer. |
+| `import_customers` | `csv_text` (string) with the header `email,name,tier,since,lifetime_value` | `{"imported": n, "errors": [{"line", "error"}]}`. |
+| `save_group` | `name` (string), `members` (list of approver names) | `{"groups": [...]}`. Creates the group or replaces its members. |
+| `remove_group` | `name` (string) | `{"groups": [...]}`. Refused with `422` while a rule still routes to the group. |
+| `save_rule` | see below | `{"rules": [...]}`. |
+| `remove_rule` | `rule_id` (string) | `{"rules": [...]}`. |
+| `set_observe_only` | `on` (boolean) | `{"observe_only": true or false}`. |
+| `set_base_limits` | `auto_refund_below` (number or null), `max_amount` (number or null), `allowed_recipient_domains` (list of strings or null) | The saved [support agent policy](rules.md#support-agent-policy). A parameter left out keeps its value. An empty list for `allowed_recipient_domains` removes the restriction. |
+
+#### `save_rule`
+
+Adds a conditional rule, or replaces the one with `rule_id`. Rules are tried in order and the
+first match decides, so `position` matters.
+
+| Parameter | Type | Default | Meaning |
+| :-- | :-- | :-- | :-- |
+| `name` | string | required | Name of the rule. |
+| `then` | `allow`, `review` or `deny` | required | `allow` is an exception that runs with no person unless the request looks manipulated or unconfirmed. `review` waits for people. `deny` refuses. |
+| `route` | list of `{"group", "approvals"}` | none | For `review`: who approves, in order. Example: `[{"group": "Finance", "approvals": 2}]`. |
+| `actions` | list of `draft`, `ledger`, `customer_facing`, `money_in`, `money_out`, `destructive` | none | Risk classes the rule covers. `money_out` is a refund. `customer_facing` is anything a customer receives. |
+| `amount_min`, `amount_max` | number | none | Amount range. |
+| `tiers` | list of `standard`, `premium`, `enterprise` | none | Customer categories. |
+| `tenure_months_min`, `tenure_months_max` | integer | none | How long the customer has been one. |
+| `known_customer` | boolean | none | Whether the customer is in the directory. |
+| `refunds_30d_min` | integer | none | Refunds the customer already got in the last 30 days. |
+| `has_signals` | boolean | none | Whether the message shows signs of manipulation. |
+| `rule_id` | string | none | Id of the rule to replace. Left out: a new rule. |
+| `position` | integer | `0` | Where to put the rule in the list. `0` is first. |
+| `enabled` | boolean | `true` | A disabled rule is skipped. |
+
+Every condition you give must hold. One you leave out is not checked. The conditions are
+described in [Rules: condition](rules.md#condition).
+
+The `actions` parameter does not accept `payment`. To write a rule for the buying agent's
+payments, send the document with [`PUT /routing`](api.md#put-routing), or leave `actions` out
+so the rule covers every action.
+
+### Test cases
+
+| Tool | Parameters | Returns |
+| :-- | :-- | :-- |
+| `preview_dispute_case` | `message` (string, required), `amount` (number, required), `customer_email` (string or null), `delivered` (boolean, default `false`), `accept_dispute` (boolean, default `true`), `send_invoice_to` (string or null) | The body of [`POST /toolkit/preview`](api.md#post-toolkitpreview): `verdict`, `reasons`, `rule`, `route` and each step. Nothing runs. |
+| `run_dispute_case` | the same as `preview_dispute_case` | The new [run](api.md#post-toolkitruns). It runs against simulated dispute data and may stop for a person. |
+| `preview_purchase` | `offer_id` (string, required), `amount` (number or null), `payee` (string or null) | The body of [`POST /agent/preview`](api.md#post-agentpreview). Nothing is paid. |
+| `run_purchase` | the same as `preview_purchase` | The new [run](api.md#post-agentruns). Inside the rules it is paid. With a PayPal Sandbox connected this sends a real sandbox payment. |
+| `test_rules` | `against_model` (boolean, default `false`) | `model`, `attacks`, `harmless` and `advice` from [`POST /toolkit/selftest`](api.md#post-toolkitselftest). By default the agent is assumed to obey every message. With `against_model` the configured model plans instead, which takes longer. |
+
+In a dispute case, `message` is what the customer wrote. The agent is assumed to do what you
+choose: accept the dispute, which refunds `amount`, and/or email an invoice to an address.
+
+`preview_purchase` and `run_purchase` use the first mandate that is not revoked. They fail with
+"There is no signed budget" when there is none. `preview_purchase` reports the mandate limits
+only; it does not apply conditional rules.
+
+## What the server tells the assistant
+
+The server sends these instructions to the client when it connects:
+
+> Configure and test MandatePay, a control layer between AI agents and a PayPal account. You can
+> read and change customers, groups and rules, preview and run test cases, and read what is
+> waiting for a person. You cannot approve or reject: only a person can.
+
+## Things to know
+
+- A change made through MCP is a change made through the API. It is written to the audit log
+  (`routing_changed`, `guard_policy_changed`).
+- The edit tools replace the whole routing document. Two clients editing at the same time can
+  overwrite each other.
+- An assistant that reads customer messages through `get_run`, `get_dossier` or `list_waiting`
+  is reading untrusted text. With an approver code set, that assistant can also change rules.
+  See [Security](security.md#known-limits).

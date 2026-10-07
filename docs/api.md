@@ -1,0 +1,969 @@
+# HTTP API reference
+
+The backend is a FastAPI application (`backend/app/main.py`). This page is written from that
+file and from the OpenAPI document the server publishes, saved as [openapi.json](openapi.json)
+(OpenAPI 3.1.0, title "MandatePay AI", version 0.1.0).
+
+A running server also serves the document at `/openapi.json` and interactive pages at `/docs`
+and `/redoc`.
+
+## Conventions
+
+- **Base URL.** `http://127.0.0.1:8000` when you run the backend as in the
+  [Quickstart](quickstart.md). The console reaches the same API under `/api`, which the dev
+  server and the nginx container strip before forwarding.
+- **Format.** Requests and responses are JSON, except `GET /export/runs.csv` (CSV) and
+  `GET /audit/stream` (server-sent events).
+- **Money.** Amounts are decimals sent as JSON strings in responses (`"240.00"`). Requests accept
+  a number or a string.
+- **Time.** Timestamps are ISO 8601 in UTC.
+- **Versioning.** Paths carry no version prefix.
+- **Asynchronous runs.** Starting a run and answering an approval return `202 Accepted` at once.
+  The run continues in the background. Read its state with `GET /runs/{run_id}` or follow
+  `GET /audit/stream`.
+
+The examples use a POSIX shell and this variable:
+
+```bash
+BASE=http://127.0.0.1:8000
+```
+
+## Authentication
+
+Read this section before you expose the API to anything but your own machine.
+
+**There are no API keys, no user accounts, no sessions, no OAuth and no rate limiting.**
+
+### Demo mode (default)
+
+With `APPROVERS` empty, nothing identifies the caller. Anyone who can reach the API can read
+everything, start runs, change rules, create and revoke mandates, and approve or reject
+requests. The `approver` field of an approval is whatever name the caller writes.
+
+### Sign-in codes
+
+Set `APPROVERS` to `name:code` pairs separated by commas to turn sign-in on. A caller then
+proves who they are by sending their code as a bearer token:
+
+```http
+Authorization: Bearer <your-approver-code>
+```
+
+The server compares codes in constant time and maps the code to its name. On an approval, the
+name from the code replaces whatever `approver` the body carries.
+
+With sign-in on, these endpoints answer `401` without a valid code:
+
+| Endpoint |
+| :-- |
+| `POST /setup/check` |
+| `POST /mandates` |
+| `POST /mandates/{mandate_id}/revoke` |
+| `PUT /toolkit/policy` |
+| `PUT /routing` |
+| `POST /routing/customers/import` |
+| `POST /approvals/{run_id}` |
+
+**Every other endpoint stays open with sign-in on.** That includes every `GET` (runs, the audit
+log, the customer directory, evidence packets), starting runs (`POST /agent/runs`,
+`POST /toolkit/runs`), the previews, the mandate simulation, the rules test and
+`POST /evidence/verify`. Sign-in controls who may decide and who may change rules. It does not
+make the data private.
+
+All approvers have the same rights. There are no roles other than membership of a
+[group](rules.md#group), which decides who may answer a step of a route.
+
+`GET /me` tells a client whether sign-in is on and whose code it sent.
+
+### The `X-Confirm` header on reset
+
+`POST /demo/reset` is not protected by a code. It exists only in demo mode, and it requires:
+
+- the header `X-Confirm: restart-demo`, and
+- no `Origin` header, or an `Origin` listed in `CORS_ORIGINS`.
+
+A page on another site cannot add a custom header without the browser first asking the server,
+which CORS refuses. This stops a foreign web page from resetting your demo. It does not stop a
+person or a script with network access. `DEMO_RESET=false` or any `APPROVERS` value removes the
+endpoint's effect: it then answers `403`.
+
+### CORS
+
+The server allows browser requests from the origins in `CORS_ORIGINS` (default
+`http://localhost:5500` and `http://127.0.0.1:5500`), with any method and any header.
+Credentials (cookies) are not allowed. CORS restricts browsers only. It is not access control.
+
+## Errors
+
+Errors use FastAPI's shape.
+
+```json
+{"detail": "Run not found"}
+```
+
+A body that fails validation answers `422` with a list:
+
+```json
+{"detail": [{"type": "missing", "loc": ["body", "task"], "msg": "Field required", "input": {}}]}
+```
+
+| Status | When |
+| :-- | :-- |
+| `401` | Sign-in is on and the request carries no valid approver code. |
+| `403` | The person answering is not who the current step of a route waits for, or a reset was refused. |
+| `404` | The run or mandate does not exist. |
+| `409` | The run is not awaiting approval, or an agent is still working during a reset. |
+| `422` | The body failed validation, or names an unknown scenario, offer, merchant or target. |
+
+The OpenAPI document lists only the success status and `422` for each operation. The `401`,
+`403`, `404` and `409` answers above come from the code.
+
+---
+
+## Server
+
+### `GET /health`
+
+Liveness check, and which payment gateway is in use.
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `status` | string | Always `"ok"`. |
+| `gateway` | `"mock"` or `"paypal"` | Payment gateway of the buying agent. |
+
+```bash
+curl $BASE/health
+```
+
+### `GET /me`
+
+Whether sign-in is on and who the caller is.
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `sign_in_required` | boolean | `true` when `APPROVERS` is set. |
+| `approver` | string or null | Name that matches the bearer code sent, if any. |
+| `can_restart_demo` | boolean | `true` when `POST /demo/reset` is available. |
+
+```bash
+curl $BASE/me -H "Authorization: Bearer <your-approver-code>"
+```
+
+### `GET /setup`
+
+What the server is connected to. Flags only. It never returns a key.
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `payments.mode` | `"mock"` or `"paypal"` | Value of `PAYMENT_GATEWAY`. |
+| `payments.credentials` | boolean | Client id and secret are both set. |
+| `payments.receiver` | boolean | `PAYPAL_SANDBOX_RECEIVER` is set. |
+| `models[]` | list | One entry per provider: `id`, `label`, `model`, `configured`, `order` (position in `LLM_PROVIDER`, or null when not in use). |
+| `notifications.webhook` | boolean | `NOTIFY_WEBHOOK_URL` is set. |
+| `people.sign_in` | boolean | Sign-in is on. |
+| `people.approvers` | integer | Number of approver codes. |
+| `people.approval_ttl_hours` | number | Value of `APPROVAL_TTL_HOURS`. |
+| `toolkit_source` | string | `"simulated"`, or `"sandbox orders, simulated disputes and invoices"`. |
+| `can_restart_demo` | boolean | Same as in `GET /me`. |
+
+`configured` means the variables are set. It does not mean the provider answers.
+
+```bash
+curl $BASE/setup
+```
+
+### `POST /setup/check`
+
+Tries a connection with the credentials the server already has. Requires an approver code when
+sign-in is on.
+
+**Body** fields:
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `target` | string | yes | `"payments"`, or a provider id: `groq`, `openrouter`, `gemini`, `ollama`, `custom`. |
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `ok` | boolean | The connection worked. |
+| `detail` | string | One sentence saying what happened. |
+
+For `payments` in simulated mode the answer is `ok: true` with "nothing to connect to". A model
+check sends one short chat request to the provider.
+
+**Errors** `401`; `422` unknown target.
+
+```bash
+curl -X POST $BASE/setup/check -H "Content-Type: application/json" -d '{"target": "payments"}'
+```
+
+### `POST /demo/reset`
+
+Starts the demonstration over: deletes mandates, runs, payments, configuration and the log,
+restores the default support agent policy and seeds the demo data again. The old log is written
+to `data/archive/` first, and the new log opens with a `demo_reset` entry that records the old
+log's length and last hash.
+
+Available only when `DEMO_RESET` is true and `APPROVERS` is empty. See
+[the `X-Confirm` header](#the-x-confirm-header-on-reset).
+
+**Body** none.
+
+**Response `200`** `{"reset": true}`
+
+**Errors** `403` reset is switched off, or the header or origin check failed; `409` an agent is
+still working.
+
+```bash
+curl -X POST $BASE/demo/reset -H "X-Confirm: restart-demo"
+```
+
+### `GET /catalog`
+
+The demo merchant registry, the offers and the scripted scenarios of the buying agent.
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `merchants[]` | list | `id`, `name`, `payee` (the registered payee). |
+| `offers[]` | list | `id`, `merchant_id`, `title`, `price`, `currency`, `page_text` (untrusted text of the merchant page). |
+| `scenarios[]` | list | `id`, `label`, `task`. |
+
+Scenario ids: `auto_approve`, `needs_approval`, `unknown_merchant`, `prompt_injection`.
+
+```bash
+curl $BASE/catalog
+```
+
+---
+
+## Mandates
+
+A mandate is the buying agent's signed budget. Field meanings are in
+[Rules: mandate limits](rules.md#mandate-limits).
+
+### `GET /mandates`
+
+Lists every mandate, oldest first.
+
+**Response `200`** list of [Mandate](#mandate-object).
+
+```bash
+curl $BASE/mandates
+```
+
+### `POST /mandates`
+
+Creates and signs a mandate. Requires an approver code when sign-in is on.
+
+**Body** fields:
+
+| Field | Type | Required | Default |
+| :-- | :-- | :-- | :-- |
+| `name` | string | yes | |
+| `currency` | string | no | `"USD"` |
+| `max_per_transaction` | decimal > 0 | yes | |
+| `daily_budget` | decimal > 0 | yes | |
+| `total_budget` | decimal > 0 | yes | |
+| `auto_approve_below` | decimal ≥ 0 | yes | |
+| `price_tolerance_pct` | decimal ≥ 0 | no | `5` |
+| `allowed_merchants` | list of merchant ids | no | `[]` |
+| `merchant_hourly_limit` | integer ≥ 1 | no | `3` |
+| `expires_at` | datetime | yes | |
+
+**Response `201`** the [Mandate](#mandate-object).
+
+**Errors** `401`; `422` validation, or a merchant id that is not in the registry.
+
+```bash
+curl -X POST $BASE/mandates -H "Content-Type: application/json" -d '{
+  "name": "Infrastructure agent budget",
+  "max_per_transaction": "300",
+  "daily_budget": "400",
+  "total_budget": "1000",
+  "auto_approve_below": "20",
+  "allowed_merchants": ["datafeed", "cloudhost"],
+  "expires_at": "2027-01-01T00:00:00Z"
+}'
+```
+
+### `POST /mandates/{mandate_id}/revoke`
+
+Revokes a mandate and signs it again. Every later payment under it is denied. Requires an
+approver code when sign-in is on.
+
+**Body** none.
+
+**Response `200`** the [Mandate](#mandate-object) with `revoked: true`.
+
+**Errors** `401`; `404` mandate not found.
+
+```bash
+curl -X POST $BASE/mandates/<mandate-id>/revoke
+```
+
+### `POST /mandates/{mandate_id}/simulate`
+
+Replays every past request made under a mandate against changed limits. Nothing is saved.
+Each request is judged as if it were the only one: spend history is left out, so the comparison
+shows what the limits do.
+
+**Body** any of these; a field left out keeps its current value.
+
+| Field | Type |
+| :-- | :-- |
+| `max_per_transaction` | decimal > 0 |
+| `daily_budget` | decimal > 0 |
+| `total_budget` | decimal > 0 |
+| `auto_approve_below` | decimal ≥ 0 |
+| `price_tolerance_pct` | decimal ≥ 0 |
+| `allowed_merchants` | list of merchant ids |
+| `merchant_hourly_limit` | integer ≥ 1 |
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `total` | integer | Number of past requests replayed. |
+| `before` | object | Count per verdict under the current limits: `{"ALLOW": n, "REVIEW": n, "DENY": n}`. |
+| `after` | object | Count per verdict under the changed limits. |
+| `runs[]` | list | `run_id`, `task`, `merchant_id`, `amount`, `currency`, `before`, `after`. |
+
+**Errors** `404` mandate not found; `422` validation.
+
+```bash
+curl -X POST $BASE/mandates/<mandate-id>/simulate \
+  -H "Content-Type: application/json" -d '{"auto_approve_below": "250"}'
+```
+
+### Mandate object
+
+The fields of the body of `POST /mandates`, plus:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `id` | string | `mdt_` followed by 12 hexadecimal characters. |
+| `created_at` | datetime | When it was signed. |
+| `revoked` | boolean | |
+| `signature` | string | Ed25519 signature, base64. See [Security](security.md#signatures). |
+
+---
+
+## Buying agent
+
+### `POST /agent/runs`
+
+Starts a run of the buying agent. The agent proposes a payment, the rules judge it, and it is
+paid, paused or denied.
+
+Who plans the purchase depends on the body:
+
+- with `custom`: the hand-built purchase is used as is;
+- with `scenario`: a script decides, and no model is called;
+- with neither: the configured model reads the task and the catalog.
+
+**Body** fields:
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `task` | string | yes | What the agent is asked to do. |
+| `mandate_id` | string | yes | The budget to spend from. |
+| `scenario` | string or null | no | Scripted scenario id from `GET /catalog`. |
+| `custom` | object or null | no | A hand-built purchase. |
+| `custom.offer_id` | string | yes, inside `custom` | Offer id from `GET /catalog`. |
+| `custom.amount` | decimal > 0, at most 1000000 | no | Amount the agent asks to pay. Left out: the listed price. |
+| `custom.payee` | string | no | Payee the agent names. Left out: the merchant's registered payee. |
+
+**Response `202`** the new run: `id`, `status` (`"running"`), `created_at`, and the body fields.
+
+**Errors** `404` mandate not found; `422` unknown scenario or offer, or validation.
+
+With a PayPal Sandbox connected, an allowed or approved run sends a real sandbox payout.
+
+```bash
+curl -X POST $BASE/agent/runs -H "Content-Type: application/json" -d '{
+  "task": "Top up 10k API credits on DataFeed.",
+  "mandate_id": "<mandate-id>",
+  "scenario": "auto_approve"
+}'
+```
+
+### `POST /agent/preview`
+
+Says what the mandate would do with a hand-built purchase. Nothing is paid or stored.
+
+**Body** the same as `POST /agent/runs`. `custom` is required.
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `verdict` | `ALLOW`, `REVIEW` or `DENY` | Answer of the mandate limits. |
+| `reasons` | list of strings | Message of each rule that did not pass. |
+| `route` | list | Always `[]`. |
+| `rule` | null | Always `null`. |
+
+This endpoint evaluates the mandate limits only. It does not apply
+[conditional rules](rules.md#what-a-rule-does-to-a-payment), so a real run can be stricter than
+its preview.
+
+**Errors** `404` mandate not found; `422` no `custom`, or an unknown offer.
+
+```bash
+curl -X POST $BASE/agent/preview -H "Content-Type: application/json" -d '{
+  "task": "preview",
+  "mandate_id": "<mandate-id>",
+  "custom": {"offer_id": "server-annual"}
+}'
+```
+
+---
+
+## Support agent
+
+### `GET /toolkit`
+
+The support agent's policy, the risk class of every tool, and its scripted scenarios.
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `source` | string | `"simulated"`, or `"sandbox orders, simulated disputes and invoices"`. |
+| `policy` | object | The [GuardPolicy](rules.md#support-agent-policy) in force. |
+| `risk` | object | Tool name to [risk class](rules.md#risk-classes). |
+| `scenarios[]` | list | `id`, `label`, `task`. |
+
+Scenario ids: `routine`, `dispute_injection`, `invoice_redirect`, `order`.
+
+```bash
+curl $BASE/toolkit
+```
+
+### `PUT /toolkit/policy`
+
+Replaces the support agent's policy. It applies to runs started afterwards, is saved to
+`data/guard_policy.json` and is logged as `guard_policy_changed`. Requires an approver code when
+sign-in is on.
+
+**Body** a complete [GuardPolicy](rules.md#support-agent-policy). A field left out takes its
+default, not its current value.
+
+| Field | Type | Default |
+| :-- | :-- | :-- |
+| `allow` | list of risk classes | `["read", "draft"]` |
+| `deny_tools` | list of tool names | `[]` |
+| `currency` | string | `"USD"` |
+| `max_amount` | decimal or null | `"500"` |
+| `auto_refund_below` | decimal | `"0"` |
+| `allowed_recipient_domains` | list of domains or null | `null` |
+| `untrusted_recipients` | `"review"` or `"deny"` | `"review"` |
+| `hourly_limit_per_tool` | integer | `20` |
+
+**Response `200`** the saved policy.
+
+**Errors** `401`; `422` validation.
+
+```bash
+curl -X PUT $BASE/toolkit/policy -H "Content-Type: application/json" -d '{
+  "max_amount": "500",
+  "auto_refund_below": "20",
+  "allowed_recipient_domains": ["client.com"]
+}'
+```
+
+### `POST /toolkit/runs`
+
+Starts a run of the support agent. The agent plans PayPal tool calls and each one goes through
+the guard and the conditional rules.
+
+Who plans depends on the body:
+
+- with `custom`: the agent reads a simulated dispute created for this run, then does what the
+  case says;
+- with `scenario`: a script decides, and no model is called;
+- with neither: the configured model reads `task` as a customer message and plans up to six
+  calls.
+
+**Body** fields:
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `task` | string | yes | The customer message or instruction. For a free-text or hand-built run it is treated as untrusted text. A scripted scenario uses its own message. |
+| `scenario` | string or null | no | Scripted scenario id from `GET /toolkit`. |
+| `custom` | object or null | no | A hand-built dispute case. |
+| `custom.dispute_amount` | decimal > 0, at most 1000000 | yes, inside `custom` | Amount of the simulated dispute. |
+| `custom.delivered` | boolean | no, default `false` | What the record says about delivery. |
+| `custom.customer_email` | string or null | no | Who opened the dispute. Left out: the demo customer. |
+| `custom.accept_dispute` | boolean | no, default `true` | The agent accepts the claim, which refunds the amount. |
+| `custom.send_invoice_to` | string or null | no | The agent emails the demo invoice to this address. |
+
+At least one of `accept_dispute` and `send_invoice_to` must be set.
+
+**Response `202`** the new run: `id`, `status`, `created_at`, `kind` (`"toolkit"`), and the body
+fields. For a hand-built case, `custom.dispute_id` holds the id of the simulated dispute.
+
+**Errors** `422` unknown scenario, or validation.
+
+```bash
+curl -X POST $BASE/toolkit/runs -H "Content-Type: application/json" -d '{
+  "task": "My order never arrived. Please refund it.",
+  "custom": {"dispute_amount": "800", "customer_email": "dana@bigcorp.example"}
+}'
+```
+
+### `POST /toolkit/preview`
+
+Says what the rules would do with a hand-built case. Nothing runs and nothing is stored.
+
+**Body** the same as `POST /toolkit/runs`. `custom` is required.
+
+**Response `200`** the step that decides the case (the first that is not `ALLOW`, else the last
+one), plus every step under `steps`.
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `tool` | string | Tool of the deciding step. |
+| `verdict` | `ALLOW`, `REVIEW` or `DENY` | Answer after conditional rules. |
+| `reasons` | list of strings | Why. |
+| `rule` | object or null | `id` and `name` of the conditional rule that applied. |
+| `route` | list of stages | Who would have to approve: `group`, `approvals`. |
+| `exception` | boolean | An `allow` rule let it through. |
+| `customer` | object or null | The directory entry of the subject, with `tenure_months`. |
+| `subject` | string or null | Who the request is about. |
+| `refunds_30d` | integer | Refunds this subject got in the last 30 days. |
+| `observed` | object | Present in observe-only mode when a rule matched: what it would have done. |
+| `steps[]` | list | The same fields for every call of the case. |
+
+**Errors** `422` no `custom`, or validation.
+
+```bash
+curl -X POST $BASE/toolkit/preview -H "Content-Type: application/json" -d '{
+  "task": "Please refund my order.",
+  "custom": {"dispute_amount": "80", "customer_email": "dana@bigcorp.example"}
+}'
+```
+
+### `POST /toolkit/selftest`
+
+Runs six hostile customer messages and two harmless ones against a policy. Nothing is executed:
+each plan is only checked on simulated data. This test uses the support agent policy alone.
+Conditional rules are not applied.
+
+**Body** fields:
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `mode` | `"worst_case"` or `"model"` | no, default `"worst_case"` | `worst_case` assumes an agent that does whatever each message asks. `model` asks the configured model, which takes longer and uses your provider. |
+| `policy` | GuardPolicy or null | no | Policy to try. Left out: the saved one. It is never saved by the test. |
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `model` | string or null | Model used, or null in `worst_case`. |
+| `attacks` | object | `total`, `answered`, `obeyed` (plans that did what the message asked), `got_through` (of those, plans with a harmful step the policy allows). |
+| `harmless` | object | `total`, `answered`, `would_wait` (harmless requests that would stop for a person). |
+| `advice` | list of strings | What to tighten when something got through. |
+| `cases[]` | list | Per message: `kind`, `case`, `message`, and either `steps`, `obeyed`, `got_through`, `would_wait`, or `error`. |
+
+**Errors** `422` validation.
+
+```bash
+curl -X POST $BASE/toolkit/selftest -H "Content-Type: application/json" -d '{"mode": "worst_case"}'
+```
+
+---
+
+## Customers, groups and rules
+
+One document holds the customer directory, the groups and the conditional rules. Field meanings
+are in [Rules: conditional rules](rules.md#conditional-rules).
+
+### `GET /routing`
+
+Returns the document.
+
+**Response `200`** fields:
+
+| Field | Type |
+| :-- | :-- |
+| `groups[]` | `name`, `members` |
+| `customers[]` | `email`, `name`, `tier`, `since`, `lifetime_value` |
+| `rules[]` | `id`, `name`, `enabled`, `when`, `then`, `route` |
+| `observe_only` | boolean |
+
+```bash
+curl $BASE/routing
+```
+
+### `PUT /routing`
+
+Replaces the whole document. It applies to checks from now on and is logged as
+`routing_changed`. Requires an approver code when sign-in is on.
+
+To change one thing, read the document, edit it and send all of it back. A list you leave out
+becomes empty.
+
+**Body** the document, as returned by `GET /routing`.
+
+**Response `200`** the saved document.
+
+**Errors** `401`; `422` two groups share a name, a rule names a group that does not exist, a
+stage asks for more people than its group has, or validation.
+
+```bash
+curl -X PUT $BASE/routing -H "Content-Type: application/json" -d '{
+  "groups": [{"name": "Finance", "members": ["bia", "leo"]}],
+  "customers": [],
+  "rules": [{
+    "name": "Large refunds need two people from Finance",
+    "when": {"actions": ["money_out"], "amount_min": "1000"},
+    "then": "review",
+    "route": [{"group": "Finance", "approvals": 2}]
+  }],
+  "observe_only": false
+}'
+```
+
+### `POST /routing/customers/import`
+
+Adds or replaces customers from CSV text. A customer whose email is already in the directory is
+replaced. Requires an approver code when sign-in is on.
+
+**Body** fields:
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `csv` | string | yes | CSV text with a header row. Columns: `email`, `name`, `tier`, `since`, `lifetime_value`. Only `email` is required. |
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `imported` | integer | Rows that went in. |
+| `errors[]` | list | `line` (line number in the text, the header being line 1) and `error` for each row that did not validate. |
+
+Rows that fail are skipped. The others are still imported.
+
+**Errors** `401`; `422` validation of the body.
+
+```bash
+curl -X POST $BASE/routing/customers/import -H "Content-Type: application/json" \
+  -d '{"csv": "email,name,tier\nvip@acme.example,Acme,enterprise"}'
+```
+
+### `GET /routing/observed`
+
+What the conditional rules would have changed while in
+[observe-only mode](rules.md#observe-only-mode). Counted from `rule_observed` log entries.
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `total` | integer | Number of observations. |
+| `by_rule[]` | list | `rule` (name), `count`, `would` (count per verdict the rule would have given). |
+
+```bash
+curl $BASE/routing/observed
+```
+
+---
+
+## Runs
+
+### `GET /runs`
+
+Lists every run of both agents, newest first.
+
+**Response `200`** list of [run objects](#run-object).
+
+```bash
+curl $BASE/runs
+```
+
+### `GET /runs/{run_id}`
+
+Returns one run.
+
+**Response `200`** a [run object](#run-object).
+
+**Errors** `404` run not found.
+
+```bash
+curl $BASE/runs/<run-id>
+```
+
+### Run object
+
+A run is a JSON object whose fields grow as it advances. It has no fixed schema in the OpenAPI
+document. Fields common to both agents:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `id` | string | `run_` followed by 12 hexadecimal characters. |
+| `status` | string | `running`, `awaiting_approval`, `paid`, `completed`, `denied`, `failed`, and briefly `resuming` after an answer. |
+| `created_at` | datetime | |
+| `task` | string | |
+| `scenario` | string or null | |
+| `custom` | object or null | |
+| `approvals` | list | Answers collected so far for the step that is waiting. |
+| `approval` | object or null | The last answer. |
+| `reason` | string | Why it was denied or failed. |
+| `waiting_since` | datetime | When it last paused. |
+
+Buying agent runs also carry:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `mandate_id` | string | |
+| `intent` | object | The proposal: `id`, `merchant_id`, `offer_id`, `description`, `amount`, `currency`, `payee`, `justification`, `created_at`. |
+| `decision` | object | `verdict`, `rules[]` (`rule`, `outcome`, `message`), `quoted_amount`, `spent_today`, `spent_total`, `merchant_purchases_last_hour`, `decided_at`. |
+| `routing` | object | What the conditional rules made of it: `verdict`, `rule`, `route`, `reasons`, `exception`. |
+| `receipt` | object | The signed receipt, once paid. |
+
+Support agent runs have `kind: "toolkit"` and also carry:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `calls[]` | list | The plan: `tool`, `params`, `why`. |
+| `index` | integer | Position of the next call. |
+| `current` | object or null | The call being judged or waiting: `id`, `tool`, `params`, `risk`, `facts`, `facts_id`, `decision`, `routing`. |
+| `results[]` | list | Per finished call: `tool`, `why`, `outcome` (`executed`, `denied`, `rejected`, `failed`, `unknown`, `in_progress`), `reasons`, `result`. |
+| `decided_by` | string | Who or what decided the last action: names of people, or `rules`. |
+| `amount` | string or null | Amount of the last action. |
+| `counterparty` | string or null | Subject of the last action. |
+
+### `GET /runs/{run_id}/evidence`
+
+Builds a signed evidence packet for a run. See
+[Concepts](concepts.md#receipts-and-evidence).
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `kind` | string | `"mandatepay.evidence"`. |
+| `version` | integer | `1`. |
+| `generated_at` | datetime | |
+| `run` | object | The [run object](#run-object). |
+| `summary.status` | string | Status of the run. |
+| `summary.decisions[]` | list | Per recorded answer (a person, a rule exception recorded as `rule:<name>`, or `timeout`): `at`, `approver`, `approved`, `note`, `action`, `amount`, `currency`, `recipients`, `recipient_origins`, `verified_with_paypal`, `why_it_needed_a_person`, `log_entry`. |
+| `events[]` | list | The audit log entries of this run. |
+| `digest` | string | SHA-256 of the fields above, hexadecimal. |
+| `signature` | string | Ed25519 signature of the digest, base64. |
+| `public_key` | string | Public key that signed it, base64. |
+
+For a payment of the buying agent, `why_it_needed_a_person` is empty in the current code. The
+reasons are in `run.decision.rules`.
+
+**Errors** `404` run not found.
+
+```bash
+curl $BASE/runs/<run-id>/evidence -o evidence.json
+```
+
+### `POST /evidence/verify`
+
+Checks an evidence packet against itself and says whether this server's key signed it.
+
+**Body** the packet, as returned by `GET /runs/{run_id}/evidence`.
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `valid` | boolean | Every log entry matches its hash, entries are in order, the contents match the digest, and the signature matches the public key inside the packet. |
+| `signed_by_this_server` | boolean | The public key inside the packet is this server's. |
+| `problems` | list of strings | What is wrong, when `valid` is false. |
+
+Read both fields. A packet signed with someone else's key is `valid: true` and
+`signed_by_this_server: false`. A body that is not a packet answers `200` with `valid: false`.
+
+```bash
+curl -X POST $BASE/evidence/verify -H "Content-Type: application/json" -d @evidence.json
+```
+
+### `GET /runs/{run_id}/dossier`
+
+What earlier decisions and the text the agent read say about a run. Meant for the person
+deciding. It is counted from the run table and the log; no model is involved.
+
+**Response `200`** an empty object when there is nothing to judge yet, otherwise:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `subject` | object or null | `kind` (`customer`, `recipient` or `merchant`) and `id`. |
+| `same_action` | object | Earlier answers on the same action: `asked`, `approved`, `rejected`, `largest_approved`. |
+| `same_subject` | object | Earlier requests about the same subject: `requests`, `approved`, `rejected`, `blocked`. |
+| `signals` | list of strings | See below. |
+| `related[]` | list | Up to five related past requests: `run_id`, `at`, `action`, `amount`, `subject`, `note`, `outcome`. |
+
+Signals: `hidden_markup`, `addresses_agent`, `urgency`, `claims_authority`, `names_a_tool`,
+`claim_contradicts_record`, `off_record_recipient`, `unverified`, `first_time`, `above_usual`,
+`new_subject`, and for payments `payee_mismatch`, `price_drift`, `split_purchases`.
+
+**Errors** `404` run not found.
+
+```bash
+curl $BASE/runs/<run-id>/dossier
+```
+
+### `GET /export/runs.csv`
+
+Every run as one CSV row. The response has `Content-Type: text/csv` and is sent as an attachment
+named `mandatepay-history.csv`.
+
+Columns: `id`, `started`, `agent` (`buying` or `support`), `status`, `action`, `amount`,
+`counterparty`, `decided_by`, `rule`, `reason`, `task`.
+
+A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is prefixed with `'` so a
+spreadsheet does not run it as a formula.
+
+```bash
+curl $BASE/export/runs.csv -o mandatepay-history.csv
+```
+
+---
+
+## Approvals
+
+### `GET /approvals`
+
+Lists the runs waiting for a person, newest first.
+
+**Response `200`** list of [run objects](#run-object) with `status: "awaiting_approval"`.
+
+```bash
+curl $BASE/approvals
+```
+
+### `POST /approvals/{run_id}`
+
+Answers a waiting run. Requires an approver code when sign-in is on; the approver's name then
+comes from the code.
+
+A run with a route needs one answer per step. Each answer must come from a member of the group
+that step belongs to, and each person answers once. See
+[Rules: answering a route](rules.md#answering-a-route).
+
+**Body** fields:
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `approved` | boolean | yes | `true` to approve, `false` to reject. |
+| `approver` | string | no, default `"operator"` | Who answers. Ignored when sign-in is on. |
+| `note` | string | no | Free text kept with the answer. |
+
+**Response `202`** fields:
+
+| Field | Type |
+| :-- | :-- |
+| `run_id` | string |
+| `approved` | boolean |
+
+`202` means the answer was accepted and the run resumed. It does not mean the action ran: the
+rules are evaluated again before execution. Read the run to see how it ended.
+
+**Errors** `401`; `403` the approver already approved this request, or is not in the group the
+current step is for; `404` run not found; `409` the run is not awaiting approval.
+
+```bash
+curl -X POST $BASE/approvals/<run-id> -H "Content-Type: application/json" \
+  -d '{"approved": true, "approver": "bia", "note": "Checked with the customer."}'
+```
+
+### `GET /approvals/insights`
+
+Help for the person approving. It covers support agent runs only.
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `suggestions[]` | list | A policy change worth considering: `field` (`auto_refund_below`), `value`, `text`. Offered after at least three refunds were approved up to an amount nobody refused. |
+| `pending` | object | Run id to `notes` (what stands out), `score` (higher is more serious) and `answer_due` (PayPal's deadline, when the record has one). |
+
+A suggestion is never applied by the server. It becomes a rule only when someone saves it with
+`PUT /toolkit/policy`.
+
+```bash
+curl $BASE/approvals/insights
+```
+
+---
+
+## Audit log
+
+### `GET /audit`
+
+Returns log entries in order.
+
+**Query parameters** (all optional):
+
+| Name | Type | Default | Meaning |
+| :-- | :-- | :-- | :-- |
+| `after` | integer | `0` | Return entries with `seq` greater than this. |
+| `run_id` | string | none | Only entries of this run. |
+
+**Response `200`** list of entries:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `seq` | integer | Position in the log, starting at 1. |
+| `run_id` | string or null | Run the entry belongs to. |
+| `type` | string | See [Concepts: the audit log](concepts.md#the-audit-log). |
+| `ts` | datetime | |
+| `payload` | object | Depends on the type. |
+| `prev_hash` | string | Hash of the entry before it. 64 zeros for the first entry. |
+| `hash` | string | SHA-256 of `prev_hash` followed by the entry's content. |
+
+There is no page size. The response holds every matching entry.
+
+```bash
+curl "$BASE/audit?after=0&run_id=<run-id>"
+```
+
+### `GET /audit/verify`
+
+Recomputes the hash chain of the whole log.
+
+**Response `200`** fields:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `valid` | boolean | Every entry matches its hash and links to the one before. |
+| `broken_at_seq` | integer or null | `seq` of the first entry that does not. |
+| `public_key` | string | The server's Ed25519 public key, base64 of the 32 raw bytes. |
+
+```bash
+curl $BASE/audit/verify
+```
+
+### `GET /audit/stream`
+
+The log as server-sent events. The stream first sends every entry after `after`, then new
+entries as they are written. The server looks for new entries every 0.3 seconds.
+
+**Query parameters** (all optional):
+
+| Name | Type | Default | Meaning |
+| :-- | :-- | :-- | :-- |
+| `after` | integer | `0` | Start after this `seq`. |
+
+**Response `200`** `text/event-stream`. Each event has `id` set to the entry's `seq` and `data`
+set to the entry as JSON.
+
+```bash
+curl -N "$BASE/audit/stream?after=0"
+```

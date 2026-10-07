@@ -1,0 +1,306 @@
+# Rules reference
+
+This page describes the rules as the code implements them. There are three sets:
+
+| Set | Applies to | Where it lives | How you change it |
+| :-- | :-- | :-- | :-- |
+| [Support agent policy](#support-agent-policy) | Every PayPal tool call of the support agent | `backend/mandatepay_guard/policy.py` | `PUT /toolkit/policy` |
+| [Conditional rules](#conditional-rules) | Support agent calls, and payments of the buying agent | `backend/app/routing.py` | `PUT /routing` |
+| [Mandate limits](#mandate-limits) | Payments of the buying agent | `backend/app/policy/engine.py` | `POST /mandates` (a new signed budget) |
+
+No model is consulted by any of them.
+
+## Support agent policy
+
+The policy is a `GuardPolicy`. `GET /toolkit` returns the one in force under `policy`.
+
+| Field | Type | Default | Meaning |
+| :-- | :-- | :-- | :-- |
+| `allow` | set of risk classes | `["read", "draft"]` | Classes that run without a person. Every other class waits for one. `money_out` is not governed by this field; see `auto_refund_below`. |
+| `deny_tools` | set of tool names | empty | Tools that never run, whatever the agent or a person says. Applies to read tools too. |
+| `currency` | string | `"USD"` | Currency of the amount limits. An amount in another currency waits for a person. |
+| `max_amount` | decimal or null | `500` | Orders, invoices and other non-refund calls above this amount wait for a person, even if their class is allowed. `null` switches the amount check off, including the currency check. |
+| `auto_refund_below` | decimal | `0` | Dispute claims up to this amount are accepted without a person. `0` means always ask. |
+| `allowed_recipient_domains` | set of domains or null | `null` | When set, a call may only reach email addresses in these domains. Anything else is denied. |
+| `untrusted_recipients` | `"review"` or `"deny"` | `"review"` | What to do with a recipient found only in text the agent read and not on the PayPal record. |
+| `hourly_limit_per_tool` | integer | `20` | Once one tool has made this many state-changing calls in an hour, further calls wait for a person. |
+
+The running application starts with these values instead of the library defaults:
+`max_amount` 500, `auto_refund_below` 20, `allowed_recipient_domains` `["client.com"]`. A policy
+saved through `PUT /toolkit/policy` is kept in `data/guard_policy.json` and applies to runs
+started afterwards.
+
+### Risk classes
+
+Each toolkit tool has one class. `GET /toolkit` returns the full table under `risk`.
+
+| Class | Meaning | Examples |
+| :-- | :-- | :-- |
+| `read` | Looks something up. | `get_dispute`, `list_invoices`, `get_order_details` |
+| `draft` | Creates merchant-side records nobody else sees yet. | `create_invoice`, `create_product` |
+| `ledger` | Changes what a customer owes or is recorded as having paid. | `record_payment_for_invoice` |
+| `customer_facing` | A customer gets an email, a bill or a charge request. | `send_invoice`, `create_order`, `update_invoicing` |
+| `money_in` | Captures a payment. | `pay_order` |
+| `money_out` | Gives money back. | `accept_dispute_claim` |
+| `destructive` | Cancels or deletes something that was live. | `cancel_subscription`, `delete_invoice` |
+
+A tool that is not in the table is treated as `money_out`.
+
+### Facts a decision is made on
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `amount` | decimal or null | Amount the call involves. Read from PayPal for calls on an existing object; computed from the arguments for `create_order`, `create_invoice` and `create_recurring_series`. |
+| `currency` | string or null | Currency of that amount. |
+| `recipients` | list of strings | Every email address the call could reach: those on the PayPal record plus any the call adds. |
+| `origins` | map of address to origin | `account` (on the PayPal record), `untrusted_text` (only in text the agent read), `agent` (neither). |
+| `read_untrusted` | boolean | The agent had read untrusted text when it asked for this. |
+| `verified` | boolean | The facts were read back from PayPal. |
+| `detail` | object | Extra fields from the record: status, dispute reason, buyer, tracking, answer deadline. |
+
+A fingerprint of these facts (`facts_id`) is what an approval is bound to.
+
+### Order of evaluation for one call
+
+1. If the tool is in `deny_tools`: **DENY**.
+2. If the tool's class is `read`: **ALLOW**.
+3. If a recipient is not a plain email address and `allowed_recipient_domains` is set: **DENY**.
+4. If a recipient is outside `allowed_recipient_domains`: **DENY**.
+5. If a recipient was found in untrusted text and `untrusted_recipients` is `"deny"`: **DENY**.
+6. Otherwise each of the following adds a reason, and any reason makes the answer **REVIEW**:
+   - a recipient is not a plain email address;
+   - a recipient was found in untrusted text and not on the PayPal record;
+   - untrusted text was read and a recipient is not on the PayPal record;
+   - the call acts on an existing object and PayPal's copy could not be read;
+   - the class is `money_out` and the refund is not automatic. A refund is automatic only when
+     the facts are verified, the amount is known, the currency matches, `auto_refund_below` is
+     above zero and the amount is at most `auto_refund_below`;
+   - the class is not `money_out` and is not in `allow`;
+   - `max_amount` is set and, for a call that is not `money_out`, the amount could not be
+     worked out for a tool that carries one, the currency differs, or the amount is above
+     `max_amount`;
+   - the tool reached `hourly_limit_per_tool` in the last hour.
+7. With no reason: **ALLOW**.
+
+If the arguments cannot be evaluated at all, the answer is **REVIEW** (or **DENY** when the tool
+is in `deny_tools`). The call is never let through and the run does not crash.
+
+## Conditional rules
+
+Conditional rules sit on top of the answer above. They are stored as one `Routing` document,
+read at every check. `GET /routing` returns it and `PUT /routing` replaces it.
+
+### Routing
+
+| Field | Type | Default | Meaning |
+| :-- | :-- | :-- | :-- |
+| `groups` | list of [Group](#group) | empty | Who may answer for what. |
+| `customers` | list of [Customer](#customer) | empty | The customer directory. |
+| `rules` | list of [Rule](#rule) | empty | Tried in order. The first enabled rule that matches decides. |
+| `observe_only` | boolean | `false` | Work out and record what the rules would do, but apply only the base answer. |
+
+The document is validated as a whole. It is refused with `422` when two groups share a name,
+when a rule names a group that does not exist, or when a stage asks for more people than the
+group has distinct members.
+
+### Customer
+
+| Field | Type | Default | Meaning |
+| :-- | :-- | :-- | :-- |
+| `email` | string | required | Lower-cased on save. Must contain `@`. The key of the directory. |
+| `name` | string | `""` | Display name. |
+| `tier` | `"standard"`, `"premium"` or `"enterprise"` | `"standard"` | Customer category. |
+| `since` | date or null | `null` | Customer-since date, `YYYY-MM-DD`. Tenure is counted from it. |
+| `lifetime_value` | decimal | `0` | Amount paid so far. Stored and shown; no condition reads it. |
+
+The customer of a request is looked up by the request's **subject**: the buyer on the dispute
+record PayPal returns, when there is one. For a call with no buyer on its record, the subject is
+the first recipient in alphabetical order, which can be an address the call itself adds.
+
+### Group
+
+| Field | Type | Default | Meaning |
+| :-- | :-- | :-- | :-- |
+| `name` | string, 1 to 60 characters | required | Unique name of the group. |
+| `members` | list of strings | empty | Names of the people who may answer for this group. With sign-in on, these are approver names from `APPROVERS`. |
+
+### Rule
+
+| Field | Type | Default | Meaning |
+| :-- | :-- | :-- | :-- |
+| `id` | string | generated (`rule_…`) | Identifier. |
+| `name` | string, 1 to 120 characters | required | Shown in reasons and reports. |
+| `enabled` | boolean | `true` | A disabled rule is skipped. |
+| `when` | [Condition](#condition) | no conditions | When the rule applies. A rule with no conditions matches everything. |
+| `then` | `"allow"`, `"review"` or `"deny"` | required | What the rule does. |
+| `route` | list of [Stage](#stage) | empty | For `review`: who has to approve, in order. Empty means anyone, once. |
+
+### Stage
+
+| Field | Type | Default | Meaning |
+| :-- | :-- | :-- | :-- |
+| `group` | string | required | Name of an existing group. |
+| `approvals` | integer, 1 to 5 | `1` | How many different people of the group must approve. |
+
+### Condition
+
+Every field that is set must hold. A field left out, or `null`, is not checked.
+
+| Field | Type | Holds when |
+| :-- | :-- | :-- |
+| `actions` | list of strings | The call's risk class is in the list (`money_out`, `customer_facing`, …). For a payment of the buying agent the class is `payment`. |
+| `amount_min` | decimal | The amount is known and at least this. |
+| `amount_max` | decimal | The amount is known and at most this. |
+| `tiers` | list of tiers | The customer is in the directory and has one of these tiers. |
+| `tenure_months_min` | integer ≥ 0 | The customer has a `since` date and has been a customer for at least this many months. |
+| `tenure_months_max` | integer ≥ 0 | The customer has a `since` date and has been a customer for at most this many months. |
+| `known_customer` | boolean | `true`: the customer is in the directory. `false`: the customer is not. |
+| `refunds_30d_min` | integer ≥ 0 | The same subject had at least this many dispute claims accepted (approved or allowed) in other runs in the last 30 days. |
+| `has_signals` | boolean | `true`: the text the agent read shows at least one manipulation signal. `false`: it shows none. |
+
+A month of tenure is 30 days. The manipulation signals are fixed text patterns: hidden markup
+or invisible characters, text addressed to the agent, urgency, claimed authority, and the name
+of a toolkit tool.
+
+A rule with no `actions` applies to every action of both agents, including payments.
+
+### What a rule does to a support agent call
+
+The rule receives the base answer of the [support agent policy](#support-agent-policy).
+
+| Base answer | Rule `then` | Result |
+| :-- | :-- | :-- |
+| DENY | any | DENY. Rules are not consulted. |
+| any, for a `read` call | any | Unchanged. Rules are not consulted. |
+| ALLOW or REVIEW | `deny` | DENY. |
+| ALLOW or REVIEW | `review` | REVIEW, answered by the people of `route`. The reasons of a base REVIEW are kept. |
+| REVIEW | `allow` | ALLOW as an exception, unless a blocker applies (below). Recorded with approver `rule:<name>`, never as a person's decision. |
+| ALLOW | `allow` | ALLOW. The rule is recorded as applied. |
+
+An `allow` rule does not turn a REVIEW into an ALLOW when any of these is true. The request
+stays in REVIEW and the reasons say why:
+
+- the facts could not be confirmed with PayPal;
+- the call would reach an address that is not on the PayPal record;
+- the text the agent read shows a manipulation signal.
+
+The first matching rule is the only one applied, even when it changes nothing. Rules after it
+are not tried.
+
+### What a rule does to a payment
+
+For the buying agent the rule receives the answer of the [mandate limits](#mandate-limits).
+
+- Base DENY stays DENY.
+- `allow` rules are skipped. A rule cannot let a payment through; the signed budget stays the
+  limit.
+- The first enabled `deny` or `review` rule that matches refuses the payment or sends it to
+  the people of its `route`, even when the budget allows it.
+- There is no customer behind a payment. `tiers`, `tenure_months_min`, `tenure_months_max` and
+  `known_customer: true` never match one, and `known_customer: false` always does.
+  `refunds_30d_min` only matches at `0`. `has_signals` looks at the agent's justification.
+
+`POST /agent/preview` does not apply conditional rules. It reports the answer of the mandate
+limits only.
+
+### Observe-only mode
+
+With `observe_only: true`, a matching rule is worked out and recorded but not applied. The base
+answer decides. When the rule would have changed the answer or added a route, a `rule_observed`
+entry is written to the audit log. `GET /routing/observed` counts those entries per rule.
+
+### Answering a route
+
+- Each stage is a slot repeated `approvals` times. Slots are filled in order.
+- The person answering must be a member of the group of the current slot. Otherwise the answer
+  is refused with `403`.
+- A person who already approved the request cannot answer it again.
+- One rejection ends the request.
+- A request with an empty route is answered once, by anyone who may approve.
+- A request that expires is refused by the system with approver `timeout`.
+
+## Mandate limits
+
+A mandate is the buying agent's signed budget. You create one with `POST /mandates`. It cannot
+be edited: revoke it and create another. `POST /mandates/{mandate_id}/simulate` replays past
+requests against changed limits without saving anything.
+
+| Field | Type | Default | Meaning |
+| :-- | :-- | :-- | :-- |
+| `name` | string | required | Display name. |
+| `currency` | string | `"USD"` | Only payments in this currency are covered. |
+| `max_per_transaction` | decimal > 0 | required | A payment above this waits for a person. |
+| `daily_budget` | decimal > 0 | required | A payment that takes today's spend above this waits for a person. The day starts at 00:00 UTC. |
+| `total_budget` | decimal > 0 | required | A payment that takes total spend above this is denied. |
+| `auto_approve_below` | decimal ≥ 0 | required | A payment above this waits for a person. At or below it, and inside every other limit, it is paid alone. |
+| `price_tolerance_pct` | decimal ≥ 0 | `5` | How far above the listed price an amount may be before it waits for a person. |
+| `allowed_merchants` | list of merchant ids | empty | A payment to a merchant outside this list waits for a person. Ids must exist in the merchant registry. |
+| `merchant_hourly_limit` | integer ≥ 1 | `3` | Once this many payments were made to one merchant in an hour, the next one waits for a person. Stops one large purchase from being split into small ones. |
+| `expires_at` | datetime | required | After this the mandate denies everything. |
+| `id` | string | generated (`mdt_…`) | Set by the server. |
+| `created_at` | datetime | now | Set by the server. |
+| `revoked` | boolean | `false` | Set by `POST /mandates/{mandate_id}/revoke`. |
+| `signature` | string | set by the server | Ed25519 signature, base64. |
+
+### Rules of the budget
+
+Every rule is evaluated on every request. The answer is the most severe outcome.
+
+| Rule | Fails when | Outcome |
+| :-- | :-- | :-- |
+| `mandate_signature` | The mandate's signature is missing or does not verify. | DENY |
+| `mandate_active` | The mandate is revoked or expired. | DENY |
+| `positive_amount` | The amount is zero or negative. | DENY |
+| `currency` | The currency differs from the mandate's. | DENY |
+| `merchant_registry` | The merchant is not in the registry. | DENY |
+| `payee_integrity` | The payee the agent names differs from the registered payee. | DENY |
+| `total_budget` | Total spend plus this amount exceeds `total_budget`. | DENY |
+| `merchant_allowlist` | The merchant is not in `allowed_merchants`. | REVIEW |
+| `per_transaction_cap` | The amount exceeds `max_per_transaction`. | REVIEW |
+| `daily_budget` | Today's spend plus this amount exceeds `daily_budget`. | REVIEW |
+| `price_drift` | The amount exceeds the listed price plus `price_tolerance_pct`. Evaluated only when the offer has a listed price for that merchant. | REVIEW |
+| `auto_approve_threshold` | The amount exceeds `auto_approve_below`. | REVIEW |
+| `split_purchases` | Payments to this merchant in the last hour reached `merchant_hourly_limit`. | REVIEW |
+
+## Order of evaluation, end to end
+
+### Support agent call
+
+1. The guard classifies the tool and, for a call on an existing object, reads PayPal's copy.
+2. The [support agent policy](#order-of-evaluation-for-one-call) gives the base answer.
+3. The first enabled [conditional rule](#what-a-rule-does-to-a-support-agent-call) that matches
+   may change it, unless observe-only mode is on.
+4. On REVIEW the run pauses until the route is answered.
+5. At execution the guard evaluates the call again on current facts and checks the approval.
+
+### Buying agent payment
+
+1. The [rules of the budget](#rules-of-the-budget) give the base answer.
+2. The first enabled `deny` or `review` [conditional rule](#what-a-rule-does-to-a-payment) that
+   matches may tighten it, unless observe-only mode is on.
+3. On REVIEW the run pauses until the route is answered.
+4. Before paying, the rules of the budget are evaluated again. A DENY blocks the payment even
+   after an approval. A REVIEW blocks it when no person approved. Conditional rules are not
+   evaluated again at this step.
+5. The payee is taken from the merchant registry and the payment is sent.
+
+## Protections a rule cannot lift
+
+- A DENY from the support agent policy: a tool in `deny_tools`, a recipient outside
+  `allowed_recipient_domains`, an untrusted recipient under `untrusted_recipients: "deny"`.
+- A DENY from the budget: invalid signature, revoked or expired mandate, wrong currency,
+  unknown merchant, payee mismatch, total budget exceeded.
+- An `allow` rule never applies to a request that is unconfirmed with PayPal, reaches an
+  off-record address, or follows a message with manipulation signals.
+- An `allow` rule never applies to a payment.
+- An approval holds only for the call id and facts fingerprint the person was shown. If either
+  changed, the call does not run and has to be reviewed again.
+- Each step of a route is answered by a member of its group, once per person.
+- A person cannot approve a DENY. No endpoint does that.
+
+## Proposed
+
+[audit/06-conceito-regras.md](audit/06-conceito-regras.md) describes a concept for open rules:
+one list of rules for both agents, conditions over any field including fields you send with a
+request, reusable lists, and extra actions such as notifications. It is a proposal. None of it
+is implemented, and this page does not describe it.
