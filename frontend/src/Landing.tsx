@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { money, pipeline, type Tone } from './lib'
 import { Pipeline } from './RunDetail'
 import type { Decision, Run, Verdict } from './types'
-import { Brand, Button, Pill, TextLink } from './ui'
+import { Brand, Button, Glyph, Pill, TextLink } from './ui'
 import { LangSwitch } from './LangSwitch'
 
 interface Story {
@@ -101,23 +101,21 @@ const rise = (i: number) => ({ className: 'rise', style: { '--i': i } as CSSProp
 
 export function Landing({ onEnter }: { onEnter: () => void }) {
   return (
-    <div className="min-h-screen bg-sheet">
+    <div className="min-h-screen bg-paper">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
         <p
           translate="no"
-          className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-brand-deep"
+          className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-brand-deep"
         >
-          <Brand />
-          <span translate="no">
-            Mandate
-            <span translate="no" className="text-brand">
-              Pay
-            </span>
-          </span>
+          <Brand size="sm" />
+          <span translate="no">{'MandatePay'}</span>
         </p>
         <div className="flex items-center gap-4">
           <LangSwitch />
-          <Button onClick={onEnter}>Open the console</Button>
+          {/* On a phone the same button is the first thing under the headline. */}
+          <Button className="max-sm:hidden" onClick={onEnter}>
+            Open the console
+          </Button>
         </div>
       </header>
 
@@ -126,10 +124,10 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
           <div>
             <h1
               {...rise(0)}
-              className="rise display text-display"
+              className="rise title text-display"
             >
               <span className="block">Let your AI agent pay.</span>
-              <span className="block text-brand italic">Keep the final say.</span>
+              <span className="block text-brand-deep">Keep the final say.</span>
             </h1>
             <p {...rise(1)} className="rise mt-6 max-w-prose text-lg text-muted">
               For whoever answers for the money of a business that lets AI agents use its PayPal
@@ -148,10 +146,10 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
           </div>
         </section>
 
-        <section id="how" className="border-y border-line bg-paper">
-          <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
-            <h2 className="display text-display">How it works</h2>
-            <ol className="mt-10 grid gap-10 md:grid-cols-3">
+        <section id="how">
+          <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+            <h2 className="title text-title">How it works</h2>
+            <ol className="mt-5 grid gap-4 md:grid-cols-3">
               <Step
                 n={1}
                 icon={FileSignature}
@@ -174,16 +172,16 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-brand-deep px-8 py-10 text-white">
+        <section className="mx-auto max-w-6xl px-5 pt-6 pb-16 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-brand-deep px-8 py-9 text-white">
             <div>
-              <h2 className="display text-display">See it stop a real attack</h2>
+              <h2 className="title text-title">See it stop a real attack</h2>
               <p className="mt-2 max-w-prose text-white/75">
                 Eight ready-made tasks, including a customer message with a hidden instruction
                 to refund. Or write your own and let a real model try.
               </p>
             </div>
-            <Button variant="gold" className="px-6 py-3 text-base" onClick={onEnter}>
+            <Button variant="gold" size="lg" onClick={onEnter}>
               Open the console <ArrowRight className="size-4" aria-hidden />
             </Button>
           </div>
@@ -206,14 +204,14 @@ function Step({
   text: string
 }) {
   return (
-    <li>
+    <li className="rounded-2xl bg-sheet p-6">
       <div className="flex items-center gap-3">
-        <span className="grid size-11 place-items-center rounded-full bg-brand-soft text-brand-deep">
-          <Icon className="size-5" aria-hidden />
-        </span>
+        <Glyph>
+          <Icon className="size-4.5" aria-hidden />
+        </Glyph>
         <span className="text-sm font-semibold text-muted">Step {n}</span>
       </div>
-      <h3 className="mt-4 text-lg font-semibold text-ink">{title}</h3>
+      <h3 className="mt-4 text-lg font-bold text-ink">{title}</h3>
       <p className="mt-2 max-w-prose text-muted">{text}</p>
     </li>
   )
@@ -228,23 +226,25 @@ function StoryCard() {
   return (
     <div
       aria-label="Example of a payment going through the firewall"
-      className="rounded-2xl border border-line bg-sheet p-6 shadow-overlay"
+      className="rounded-2xl bg-sheet p-6 shadow-card sm:p-7"
     >
       <div key={index} className="enter flex items-start justify-between gap-4">
         <div>
-          <p className="text-sm text-muted">The agent wants to pay</p>
-          <p className="mt-1 text-figure font-extrabold tracking-tight text-ink">
-            {money(story.amount)}
+          <p className="text-sm font-semibold text-muted">The agent wants to pay</p>
+          <p className="title mt-2 text-title">{story.what}</p>
+          <p className="mt-1 text-sm break-all text-muted">
+            <strong translate="no" className="figure text-lg text-ink">
+              {money(story.amount)}
+            </strong>{' '}
+            to {story.payee}
           </p>
-          <p className="mt-1 text-sm text-ink">{story.what}</p>
-          <p className="text-sm break-all text-muted">to {story.payee}</p>
         </div>
         <Pill tone={tone}>{stage < 2 ? 'Checking' : story.outcome.label}</Pill>
       </div>
 
       <Pipeline stations={pipeline(storyRun(story, stage))} />
 
-      <div className="mt-6 min-h-16 rounded-2xl bg-paper px-4 py-3 text-sm">
+      <div className="mt-6 min-h-16 rounded-2xl bg-wash px-4 py-3 text-sm">
         {stage === 0 && <p className="text-muted">Checking it against your budget.</p>}
         {stage >= 1 && (
           <p key={`rule-${index}`} className="enter font-semibold text-ink">

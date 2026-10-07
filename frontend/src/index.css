@@ -2,9 +2,7 @@
 
 @theme {
   --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
-  /* Three type roles, one family each: a serif for the moments, a sans to work in, a mono
-     for records. */
-  --font-display: 'Instrument Serif', Georgia, serif;
+  /* Two type roles: a sans for everything read, a mono for records. */
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   /* Palette follows PayPal's blues and gold so the console feels native to their tooling. */
@@ -29,7 +27,7 @@
 
   /* Type beyond the body steps: one size per role (DESIGN.md). */
   --text-title: 1.625rem;
-  --text-display: clamp(2.5rem, 5.5vw, 4.25rem);
+  --text-display: clamp(2.25rem, 4.5vw, 3.5rem);
   --text-figure: clamp(2.75rem, 5vw, 4rem);
 
   /* Two levels above the page: something that reacts, something that floats. */
@@ -63,20 +61,7 @@ body {
   outline-offset: 2px;
 }
 
-/* Headlines: the serif, with the key words in italic blue. */
-.display {
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.015em;
-  line-height: 1.04;
-  text-wrap: balance;
-}
-.display em {
-  font-style: italic;
-  color: var(--color-brand);
-}
-/* Working screens get a tight sans title: the serif is kept for the moments (the welcome, a
-   test, how a task ended), so it still means something when it shows up. */
+/* Every title, from the start page to a card: the same tight sans. */
 .title {
   font-weight: 800;
   letter-spacing: -0.02em;
