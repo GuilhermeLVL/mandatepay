@@ -2,9 +2,9 @@
 
 ## Onde estou
 
-- **Fase:** 6 (implementação). A rodada de perguntas já foi feita: não há mais paradas.
-- **Mudança do OpenSpec:** `main-journey` (a segunda de quatro)
-- **Próxima ação:** escrever specs, design e tasks de `main-journey`; começar por tokens e primitivos em `index.css` e `ui.tsx`, depois decisão em dois passos (`Decide.tsx`, `InboxView.tsx`), depois abertura na Inbox.
+- **Fase:** 7 concluída para o que foi feito. Trabalho parado em 2026-10-07.
+- **Mudança do OpenSpec:** nenhuma em curso. Duas fechadas, duas só com proposta.
+- **Próxima ação, se continuar:** começar `remaining-screens` por Activity (cabeçalho, cartões de valor, lista), depois Audit log, Test e a tela de resultado, Rules, Setup e Guide. Antes, subir o par 8001/5501 e rodar `node docs/audit/evidence/seed.cjs`.
 
 ## Horários
 
@@ -42,7 +42,7 @@ O MCP do Chrome DevTools não abre nesta máquina (outro Chrome usa o mesmo perf
 ## Mudanças do OpenSpec
 
 1. `cut-and-merge`: **fechada e arquivada**, tag `ux/1-cuts`. Placar: linhas 8694 → 8387, traduções 862 → 770, apelidos de rota 3 → 0.
-2. `main-journey`: em curso.
+2. `main-journey`: **fechada e arquivada**, tag `ux/2-main-journey`. Revisão independente feita uma vez; reparos aplicados.
 3. `remaining-screens`: só proposta.
 4. `states-and-access`: só proposta.
 
@@ -51,7 +51,7 @@ Fases 2 a 5 concluídas em 2026-10-07: `02-achados.md`, `03-diagnostico.md`, `04
 ## Pendências de fechamento
 
 - [ ] Remover o que o `break-ui` gravar no projeto.
-- [ ] Repetir na Fase 7: primeira impressão, rótulos, produto único, jornadas, placar, sete cenas do roteiro.
+- [x] Repetidos na Fase 7: primeira impressão, produto único, jornada de quem aprova, placar. Não repetidos: rótulos (o menu não mudou), sete cenas do roteiro.
 - [ ] Atualizar `DESIGN.md`, `README.md`, guia do app (`guide.ts` e imagens), `docs/roteiro-video.md`, `docs/devpost-draft.md`.
 - [ ] Passe em espanhol nas telas alteradas.
-- [ ] Encerrar os servidores 8001 e 5501.
+- [x] Encerrar os servidores 8001 e 5501 (encerrados em 2026-10-07).
