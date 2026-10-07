@@ -115,11 +115,9 @@ def test_a_field_has_to_exist_and_the_refusal_names_the_rule_and_the_field(clien
     [
         ("amount", "contains", "1"),
         ("customer.months", "in", ["1"]),
-        ("recipient", "gt", "a"),
         ("customer.tier", "contains", "prem"),
         ("signals", "is_not", True),
         ("agent", "exists", True),
-        ("fields.team", "gte", "a"),
     ],
 )
 def test_an_operator_has_to_be_one_the_type_of_the_field_has(client, field, op, value):
@@ -131,6 +129,8 @@ def test_an_operator_has_to_be_one_the_type_of_the_field_has(client, field, op, 
     ("field", "op", "value", "needs"),
     [
         ("amount", "gte", "a lot", "a number"),
+        ("recipient", "gt", "a", "a number"),
+        ("fields.team", "gte", "a", "a number"),
         ("amount", "is", True, "a number"),
         ("amount", "lt", None, "a number"),
         ("customer.lifetime_value", "gt", "NaN", "a number"),
@@ -828,6 +828,7 @@ def test_the_recipient_of_a_purchase_is_the_registered_payee_not_the_one_the_age
 COMPARE = ["is", "is_not", "gt", "gte", "lt", "lte"]
 CHOICE = ["is", "is_not", "in", "not_in"]
 TEXT = ["is", "is_not", "in", "not_in", "contains", "starts_with", "ends_with", "exists"]
+TEXT += ["gt", "gte", "lt", "lte"]
 
 
 def test_the_catalog_lists_the_fields_a_rule_can_read(client):
@@ -1028,3 +1029,29 @@ def test_a_saved_rule_that_refuses_and_cannot_be_read_holds_everything_for_a_per
     # A document with nothing unreadable is untouched.
     clean = _routing.assess_payment(intent, decision, _routing.demo())
     assert clean["verdict"] == "ALLOW"
+
+
+@pytest.mark.parametrize(
+    ("sent", "op", "limit", "holds"),
+    [
+        ("25", "gt", "20", True),
+        ("25", "lte", 20, False),
+        (" 20.0 ", "gte", "20", True),
+        ("9", "lt", "10", True),
+        # Read as numbers, not as text: "9" is below "10".
+        ("9", "gt", "10", False),
+        ("a lot", "gt", "1", False),
+        ("a lot", "lt", "1", False),
+        (None, "gt", "1", False),
+    ],
+)
+def test_a_custom_field_compares_as_a_number(sent, op, limit, holds):
+    facts = routing._facts(NIGHT, {} if sent is None else {"discount_pct": sent})
+    assert routing._holds(cond("fields.discount_pct", op, limit), facts) is holds
+
+
+def test_an_ordering_test_on_a_custom_field_needs_a_number():
+    rule = dict(name="Discount", then="review", match=cond("fields.discount_pct", "gt", "a lot"))
+    with pytest.raises(ValueError, match="needs a number"):
+        routing.Rule(**rule)
+    assert routing.Rule(**(rule | {"match": cond("fields.discount_pct", "gt", "20")}))

@@ -39,7 +39,21 @@ export interface FieldInfo {
 }
 
 const NUMERIC: Op[] = ['gte', 'lte', 'gt', 'lt', 'is', 'is_not']
-const TEXT: Op[] = ['is', 'is_not', 'in', 'not_in', 'contains', 'starts_with', 'ends_with', 'exists']
+// A text can hold a number (a discount, a count of days): the last four read it as one.
+const TEXT: Op[] = [
+  'is',
+  'is_not',
+  'in',
+  'not_in',
+  'contains',
+  'starts_with',
+  'ends_with',
+  'exists',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+]
 const CHOICE: Op[] = ['is', 'is_not', 'in', 'not_in']
 export const OPS: Record<FieldType, Op[]> = {
   money: NUMERIC,

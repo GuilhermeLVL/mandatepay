@@ -3,8 +3,10 @@ import {
   ArrowLeft,
   ArrowUp,
   Eye,
+  LayoutTemplate,
   Lock,
   Plus,
+  Search,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -22,9 +24,10 @@ import {
   type Row,
 } from './conditions'
 import { tr } from './i18n'
+import { AREAS, TEMPLATES, find, needs, type Area, type Template } from './templates'
 import { money, type Tone } from './lib'
 import type { AuditEvent, RoutingDoc, RoutingRule } from './types'
-import { Button, Pill, Sheet, Tabs, TextLink } from './ui'
+import { Button, Input, Pill, Sheet, Tabs, TextLink } from './ui'
 import { control } from './styles'
 
 const input = `mt-1 ${control}`
@@ -43,61 +46,6 @@ const EMPTY: RoutingRule = { name: '', enabled: true, then: 'review', route: [],
 let remembered: { doc: RoutingDoc | null; catalog: FieldInfo[] } = { doc: null, catalog: BUILT_IN }
 
 export type RulesPart = 'rules' | 'people' | 'templates' | 'simulate' | 'changes'
-
-// Rules for problems seen before, named the way the person who has the problem says it. Each
-// one only fills in the editor: nothing is saved until the person saves it.
-const TEMPLATES: {
-  id: string
-  about: string
-  title: string
-  text: string
-  rule: Pick<RoutingRule, 'when' | 'then'>
-  approvals?: number
-}[] = [
-  {
-    id: 'big-refund',
-    about: 'Refunds',
-    title: 'The agent gave back too much money',
-    text: 'From an amount you choose, a refund stops and asks a group.',
-    rule: { when: { actions: ['money_out'], amount_min: '100' }, then: 'review' },
-  },
-  {
-    id: 'repeat-refund',
-    about: 'Abuse',
-    title: 'The same customer asks for a refund every week',
-    text: 'Counts the refunds a customer got in 30 days and sends the next one to a person.',
-    rule: { when: { actions: ['money_out'], refunds_30d_min: 3 }, then: 'review' },
-  },
-  {
-    id: 'steered',
-    about: 'Manipulation',
-    title: 'The customer message gave orders to the agent',
-    text: 'A message with hidden text or instructions always stops for a person.',
-    rule: { when: { has_signals: true }, then: 'review' },
-  },
-  {
-    id: 'stranger',
-    about: 'Refunds',
-    title: 'A refund for someone we do not know',
-    text: 'A customer who is not in your directory never gets a refund without a person.',
-    rule: { when: { actions: ['money_out'], known_customer: false }, then: 'review' },
-  },
-  {
-    id: 'newcomer',
-    about: 'Refunds',
-    title: 'New customers get a closer look',
-    text: 'In the first months, every refund goes to a group.',
-    rule: { when: { actions: ['money_out'], tenure_months_max: 3 }, then: 'review' },
-  },
-  {
-    id: 'big-purchase',
-    about: 'Purchases',
-    title: 'Large purchases need two people',
-    text: 'From an amount you choose, a purchase needs two approvals, even inside the budget.',
-    rule: { when: { actions: ['payment'], amount_min: '200' }, then: 'review' },
-    approvals: 2,
-  },
-]
 
 /** How many tasks each rule has decided or, while only observing, would have decided. */
 function timesUsed(events: AuditEvent[]): Record<string, number> {
@@ -140,6 +88,9 @@ export function RoutingEditor({
   // The rule open in the editor: its place in the list, a new one, or none.
   const [editing, setEditing] = useState<number | 'new' | null>(null)
   const [mode, setMode] = useState<'form' | 'code'>('form')
+  // Which templates the library shows.
+  const [area, setArea] = useState<Area | 'all'>('all')
+  const [wanted, setWanted] = useState('')
   // The conditions of the rule in the editor, as the lines the form shows.
   const [rows, setRows] = useState<Row[]>([])
   // Groups inside groups: the form cannot show them, so the conditions are left as they are.
@@ -211,16 +162,27 @@ export function RoutingEditor({
     document.querySelector('[data-scroll]')?.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  function fromTemplate(template: (typeof TEMPLATES)[number]) {
-    const group = doc!.groups.find((g) => g.members.length >= (template.approvals ?? 1)) ?? doc!.groups[0]
-    const approvals = Math.min(template.approvals ?? 1, Math.max(group?.members.length ?? 1, 1))
-    open('new', {
-      ...EMPTY,
-      ...template.rule,
-      // The name is the person's from here on, so it is written in their language.
-      name: tr(template.title),
-      route: group ? [{ group: group.name, approvals }] : [],
+  async function fromTemplate(template: Template) {
+    const rules = template.rules.map((rule): RoutingRule => {
+      const group = doc!.groups.find((g) => g.members.length >= rule.approvals) ?? doc!.groups[0]
+      const approvals = Math.min(rule.approvals, Math.max(group?.members.length ?? 1, 1))
+      return {
+        ...EMPTY,
+        // The name is the person's from here on, so it is written in their language.
+        name: tr(rule.name ?? template.title),
+        then: rule.then,
+        match: rule.match,
+        // A rule from a template starts by watching: what it would do shows before it decides.
+        observe: true,
+        route: rule.then === 'review' && group ? [{ group: group.name, approvals }] : [],
+      }
     })
+    if (rules.length === 1) return open('new', rules[0])
+    // A set goes in whole, each rule only observing, and the list shows them.
+    const taken = new Set(doc!.rules.map((r) => r.name))
+    const fresh = rules.filter((r) => !taken.has(r.name))
+    if (fresh.length && !(await persist({ ...doc!, rules: [...fresh, ...doc!.rules] }))) return
+    onPart('rules')
   }
 
   function move(index: number, by: number) {
@@ -236,6 +198,7 @@ export function RoutingEditor({
   const setStep = (index: number, patch: Partial<typeof stage>) =>
     setDraft({ ...draft, route: steps.map((s, i) => (i === index ? { ...s, ...patch } : s)) })
   const used = timesUsed(events)
+  const shown = find(area, wanted, tr)
 
   // The rule as the API and the MCP server take it: one entry of `rules`.
   const asSent: RoutingRule = {
@@ -481,7 +444,12 @@ export function RoutingEditor({
               ]}
             />
             <span className="ml-auto flex gap-2">
-              <Button onClick={() => onPart('templates')}>Start from a template</Button>
+              <Button variant="soft" onClick={() => onPart('templates')}>
+                <LayoutTemplate className="size-4" aria-hidden /> Start from a template
+                <span translate="no" className="rounded-full bg-sheet px-1.5 text-xs">
+                  {TEMPLATES.length}
+                </span>
+              </Button>
               <Button variant="primary" onClick={() => open('new', EMPTY)}>
                 <Plus className="size-4" aria-hidden /> New rule
               </Button>
@@ -489,9 +457,26 @@ export function RoutingEditor({
           </div>
 
           {doc.rules.length === 0 ? (
-            <p className="mt-3 rounded-2xl bg-sheet p-5 text-sm text-muted">
-              No rule with conditions yet. Start from a template, or write your own.
-            </p>
+            <div className="mt-3 rounded-2xl bg-sheet p-5">
+              <p className="text-sm text-muted">
+                No rule with conditions yet. Start from a template, or write your own.
+              </p>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {AREAS.map((a) => (
+                  <li key={a.id}>
+                    <Button
+                      variant="soft"
+                      onClick={() => {
+                        setArea(a.id)
+                        onPart('templates')
+                      }}
+                    >
+                      {a.label}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : agent && !doc.rules.some((rule) => agentsOf(rule).includes(agent)) ? (
             <p className="mt-3 rounded-2xl bg-sheet p-5 text-sm text-muted">
               No rule with conditions is about this agent. Only its limits apply to it.
@@ -615,27 +600,80 @@ export function RoutingEditor({
 
       {part === 'templates' && (
         <section>
-          <TextLink onClick={() => onPart('rules')} className="mb-3 text-sm">
-            <ArrowLeft className="size-4" aria-hidden /> All rules
-          </TextLink>
-          <p className="max-w-prose text-sm text-muted">
-            Rules for problems seen before. A template only fills in the editor: you change what
-            you want, and nothing applies until you save it.
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <TextLink onClick={() => onPart('rules')} className="text-sm">
+              <ArrowLeft className="size-4" aria-hidden /> All rules
+            </TextLink>
+            <label className="relative ml-auto">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+                aria-hidden
+              />
+              <Input
+                fit
+                type="search"
+                aria-label="Search the templates"
+                placeholder="Search"
+                value={wanted}
+                // A word is looked for everywhere, not only in the area that was open.
+                onChange={(e) => {
+                  setWanted(e.target.value)
+                  if (e.target.value) setArea('all')
+                }}
+                className="w-48 pl-9"
+              />
+            </label>
+          </div>
+          <p className="mt-3 max-w-prose text-sm text-muted">
+            Rules for problems seen before, in the words of who has them. A template only fills in
+            the editor, and its rule starts by observing: nothing decides until you say so.
           </p>
+          <div className="mt-4">
+            <Tabs
+              look="pill"
+              label="Area"
+              value={area}
+              onChange={setArea}
+              options={[
+                { id: 'all' as const, label: 'All', count: TEMPLATES.length },
+                ...AREAS.map((a) => ({
+                  id: a.id,
+                  label: a.label,
+                  count: TEMPLATES.filter((x) => x.area === a.id).length,
+                })),
+              ]}
+            />
+          </div>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {TEMPLATES.map((template) => (
+            {shown.map((template) => (
               <li key={template.id} className="lift flex flex-col rounded-2xl bg-sheet p-5">
-                <span className="eyebrow text-brand">{template.about}</span>
-                <h3 className="mt-2 font-bold text-ink">{template.title}</h3>
+                <h3 className="font-bold text-ink">{template.title}</h3>
                 <p className="mt-1 flex-1 text-sm text-muted">{template.text}</p>
+                <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+                  {[...new Set(template.rules.map((r) => r.then))].map((then) => (
+                    <Pill key={then} tone={THEN[then].tone}>
+                      {THEN[then].label}
+                    </Pill>
+                  ))}
+                  {template.rules.some((r) => r.approvals > 1) && (
+                    <span className="font-semibold text-muted">Two people</span>
+                  )}
+                </p>
+                {needs(template).length > 0 && (
+                  <p className="mt-2 text-xs text-muted">
+                    The agent sends:{' '}
+                    <span translate="no" className="font-mono text-ink">
+                      {needs(template).join(', ')}
+                    </span>
+                  </p>
+                )}
                 <Button className="mt-4 self-start" onClick={() => fromTemplate(template)}>
-                  Use this template
+                  {template.rules.length > 1 ? 'Add these rules, observing' : 'Use this template'}
                 </Button>
               </li>
             ))}
             <li className="flex flex-col rounded-2xl border border-dashed border-muted/40 p-5">
-              <span className="eyebrow">Blank</span>
-              <h3 className="mt-2 font-bold text-ink">Start from nothing</h3>
+              <h3 className="font-bold text-ink">Start from nothing</h3>
               <p className="mt-1 flex-1 text-sm text-muted">
                 Write the rule with your own conditions.
               </p>
@@ -644,6 +682,9 @@ export function RoutingEditor({
               </Button>
             </li>
           </ul>
+          {shown.length === 0 && (
+            <p className="mt-3 text-sm text-muted">No template says that. Try another word.</p>
+          )}
         </section>
       )}
 

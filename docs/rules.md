@@ -237,9 +237,13 @@ Limits, each refused with `422` and a message that names the rule:
 | text | `is`, `is_not`, `contains`, `starts_with`, `ends_with` | Text. |
 | text | `in`, `not_in` | A list of texts. |
 | text | `exists` | `true` or `false`. |
+| text | `gt`, `gte`, `lt`, `lte` | A number, or a number written as text. The text of the request is read as a number; text that is not a number is neither above nor below anything, so the test is false. |
 | choice | `is`, `is_not` | One of the field's choices. |
 | choice | `in`, `not_in` | A list of the field's choices. |
 | bool | `is` | `true` or `false`. |
+
+A custom field is text, so `fields.discount_pct` sent as `"25"` can be tested with
+`{"field": "fields.discount_pct", "op": "gt", "value": "20"}`.
 
 Text is compared without regard to case. A rule that names a field that does not exist, uses
 an operator the field's type does not have, or gives a value of the wrong shape is refused

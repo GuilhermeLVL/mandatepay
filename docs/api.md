@@ -963,7 +963,7 @@ curl $BASE/routing/fields
     {"name": "amount", "type": "money", "ops": ["is", "is_not", "gt", "gte", "lt", "lte"],
      "choices": null, "custom": false, "seen": null, "samples": []},
     {"name": "fields.channel", "type": "text",
-     "ops": ["is", "is_not", "in", "not_in", "contains", "starts_with", "ends_with", "exists"],
+     "ops": ["is", "is_not", "in", "not_in", "contains", "starts_with", "ends_with", "exists", "gt", "gte", "lt", "lte"],
      "choices": null, "custom": true, "seen": 14, "samples": ["partner", "chat", "phone"]}
   ]
 }

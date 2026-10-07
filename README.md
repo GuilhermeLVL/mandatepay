@@ -192,7 +192,8 @@ Sandbox, or simulated.
 - **History**: every request, searchable and filtered by how it ended. A request opens on a
   page of its own, with the proof file; the tamper-evident log is one link away.
 - **Rules**: the rules with conditions as one list, each read as a sentence, with an editor
-  for open conditions (any field, groups, your own fields), templates, a view that tries a
+  for open conditions (any field, groups, your own fields), a library of templates by area
+  (support, purchasing, billing, sales, expenses, Brazil), a view that tries a
   request and shows which rule decides, and the record of who changed what. Groups and
   customers are under "People and customers".
 - **Agents**: each agent on a page of its own, with what became of its requests, what it may

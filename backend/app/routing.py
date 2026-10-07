@@ -34,11 +34,23 @@ ACTIONS = (*(risk.value for risk in Risk), "payment")
 # -- what a test can read ---------------------------------------------------------------------
 
 FieldType = Literal["money", "number", "text", "choice", "bool"]
-_COMPARE = ("is", "is_not", "gt", "gte", "lt", "lte")
+_ORDER = ("gt", "gte", "lt", "lte")
+_COMPARE = ("is", "is_not", *_ORDER)
 OPS: dict[str, tuple[str, ...]] = {
     "money": _COMPARE,
     "number": _COMPARE,
-    "text": ("is", "is_not", "in", "not_in", "contains", "starts_with", "ends_with", "exists"),
+    # A text can hold a number (a discount, a count of days): the last four read it as one.
+    "text": (
+        "is",
+        "is_not",
+        "in",
+        "not_in",
+        "contains",
+        "starts_with",
+        "ends_with",
+        "exists",
+        *_ORDER,
+    ),
     "choice": ("is", "is_not", "in", "not_in"),
     "bool": ("is",),
 }
@@ -117,7 +129,7 @@ def _value_needed(spec: FieldSpec, op: str, value: Any) -> str | None:
     many = op in ("in", "not_in")
     if op == "exists" or spec.type == "bool":
         return None if isinstance(value, bool) else "true or false"
-    if spec.type in ("money", "number"):
+    if spec.type in ("money", "number") or op in _ORDER:
         number = _number(value)
         if spec.span:
             low, high = spec.span
@@ -547,6 +559,14 @@ def _holds(test: dict[str, Any], facts: dict[str, Any]) -> bool:
             "lt": have < limit,
             "lte": have <= limit,
         }[op]
+    if op in _ORDER:
+        # A text that is not a number is neither above nor below anything.
+        have, limit = _number(actual), _number(want)
+        if have is None or limit is None:
+            return False
+        return {"gt": have > limit, "gte": have >= limit, "lt": have < limit, "lte": have <= limit}[
+            op
+        ]
     have = str(actual).casefold()
     if op in ("in", "not_in"):
         return (have in {str(w).casefold() for w in want}) is (op == "in")

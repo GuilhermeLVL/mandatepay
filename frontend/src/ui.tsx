@@ -34,6 +34,8 @@ const BUTTON = {
   gold: 'border border-gold bg-gold text-ink hover:bg-gold-deep',
   danger: 'border border-stop/40 bg-sheet text-stop hover:bg-stop-soft',
   quiet: 'border border-line bg-sheet text-ink hover:border-muted',
+  // A second way in that should be seen, without competing with the primary one.
+  soft: 'border border-brand/25 bg-brand-soft text-brand-deep hover:border-brand/60',
 }
 
 const BUTTON_SIZE = { md: 'px-4 py-2 text-sm', lg: 'px-6 py-3.5 text-base' }
