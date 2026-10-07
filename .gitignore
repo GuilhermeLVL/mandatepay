@@ -16,3 +16,9 @@ backend/data/
 *.log
 .playwright-mcp/
 .DS_Store
+
+# Audit tooling output
+.agents/
+.impeccable/
+docs/audit/evidence/*.png
+.claude/settings.local.json
