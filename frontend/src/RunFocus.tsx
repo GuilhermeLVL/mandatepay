@@ -42,6 +42,8 @@ interface Props {
   onGo: Navigate
   // Which step of the guide is on screen, which can trail the run itself by a moment.
   onStep: (step: 1 | 2 | 3) => void
+  // The opening has been shown once; coming back to this task does not replay it.
+  onPlayed: () => void
   onError: (message: string) => void
 }
 
@@ -127,6 +129,7 @@ export function RunFocus({
   onStart,
   onGo,
   onStep,
+  onPlayed,
   onError,
 }: Props) {
   // Everything behind the screen (facts, dossier, log, proof) is one step away, in a sheet.
@@ -148,6 +151,10 @@ export function RunFocus({
 
   const step = act < 2 ? 1 : runStep(run)
   useEffect(() => onStep(step), [step, onStep])
+  const played = act === 2 && fresh && run !== undefined
+  useEffect(() => {
+    if (played) onPlayed()
+  }, [played, onPlayed])
 
   if (!run) {
     return (

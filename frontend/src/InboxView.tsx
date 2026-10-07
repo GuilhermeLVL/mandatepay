@@ -64,7 +64,11 @@ function turnOf(run: Run): string | undefined {
 
 /** What a request is, in the words of the action rather than the text handed to the agent. */
 function subject(run: Run): string {
-  if (run.kind === 'toolkit') return run.current ? toolLabel(run.current.tool) : runTitle(run)
+  if (run.kind === 'toolkit') {
+    // Once answered, the request is the last action the agent asked for.
+    const tool = run.current?.tool ?? run.calls?.at(-1)?.tool
+    return tool ? toolLabel(tool) : runTitle(run)
+  }
   return run.intent?.description ?? runTitle(run)
 }
 

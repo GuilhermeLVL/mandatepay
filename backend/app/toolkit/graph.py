@@ -137,6 +137,9 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
             seen = {"action": call.tool, "base": current["decision"]["verdict"]}
             seen |= {"would": would["verdict"], "rule": would["rule"]}
             store.emit("rule_observed", seen, state["run_id"])
+        elif current["routing"].get("rule"):
+            applied = {k: current["routing"][k] for k in ("verdict", "rule", "route")}
+            store.emit("rule_applied", applied | {"action": call.tool}, state["run_id"])
         return {"current": current, "approvals": []}
 
     def human_approval(state: ToolkitState) -> ToolkitState:

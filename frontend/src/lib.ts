@@ -182,6 +182,14 @@ export function describeEvent(e: AuditEvent): { title: string; detail?: string; 
       return { title: 'PayPal refused the call', detail: p.error, tone: 'stop' }
     case 'tool_call_unknown':
       return { title: 'No answer from PayPal, outcome unknown', detail: p.error, tone: 'hold' }
+    case 'rule_applied':
+      return { title: 'A conditional rule decided what happens', detail: p.rule?.name, tone: 'neutral' }
+    case 'rule_observed':
+      return {
+        title: 'A rule that is only observing would have changed this',
+        detail: p.rule?.name,
+        tone: 'neutral',
+      }
     case 'run_finished':
       return { title: 'Run closed', tone: 'neutral' }
     default:

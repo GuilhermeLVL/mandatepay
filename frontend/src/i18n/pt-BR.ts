@@ -1441,6 +1441,20 @@ export const exact: Record<string, string> = {
     "Ainda não usada",
   "Used once":
     "Usada uma vez",
+  "A conditional rule decided what happens":
+    "Uma regra condicional decidiu o que acontece",
+  "A rule that is only observing would have changed this":
+    "Uma regra que está só observando teria mudado isto",
+  "'customer_facing' actions wait for a person.":
+    "Ações que chegam a um cliente esperam uma pessoa.",
+  "'money_out' actions wait for a person.":
+    "Ações que devolvem dinheiro esperam uma pessoa.",
+  "'money_in' actions wait for a person.":
+    "Ações que capturam um pagamento esperam uma pessoa.",
+  "'ledger' actions wait for a person.":
+    "Ações que mudam o que um cliente deve esperam uma pessoa.",
+  "'destructive' actions wait for a person.":
+    "Ações que cancelam ou apagam esperam uma pessoa.",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

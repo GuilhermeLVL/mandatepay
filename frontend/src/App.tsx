@@ -140,6 +140,8 @@ export default function App() {
     }
   }
 
+  const played = useCallback(() => setStartedId(null), [])
+
   async function restartDemo() {
     try {
       await api.resetDemo()
@@ -328,6 +330,7 @@ export default function App() {
                     onStart={start}
                     onGo={navigate}
                     onStep={setRunShown}
+                    onPlayed={played}
                     onError={setError}
                   />
                 )}

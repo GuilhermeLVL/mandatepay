@@ -98,6 +98,9 @@ def test_large_refund_needs_two_different_people_from_finance(client):
     assert settle(client, run_id)["current"]["routing"]["route"] == [
         {"group": "Finance", "approvals": 2}
     ]
+    # The log says which rule sent it there, so its use can be counted.
+    applied = [e for e in client.get("/audit").json() if e["type"] == "rule_applied"]
+    assert [e["payload"]["rule"]["id"] for e in applied] == ["rule_high_refund"]
     assert answer(client, run_id, "bia").status_code == 202
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:

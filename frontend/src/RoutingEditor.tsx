@@ -30,8 +30,8 @@ function timesUsed(events: AuditEvent[]): Record<string, number> {
   const seen = new Set<string>()
   const count: Record<string, number> = {}
   for (const e of events) {
-    const payload = e.payload as { rule?: { id?: string }; routing?: { rule?: { id?: string } } }
-    const id = payload.routing?.rule?.id ?? (e.type === 'rule_observed' ? payload.rule?.id : undefined)
+    const payload = e.payload as { rule?: { id?: string } }
+    const id = e.type === 'rule_applied' || e.type === 'rule_observed' ? payload.rule?.id : undefined
     if (!id || seen.has(`${e.run_id}:${id}`)) continue
     seen.add(`${e.run_id}:${id}`)
     count[id] = (count[id] ?? 0) + 1
