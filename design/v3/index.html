@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MandatePay · três direções</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+  main { max-width: 1080px; margin: 0 auto; padding: 44px 24px 80px; }
+  h1 { font-size: 30px; font-weight: 800; letter-spacing: -.025em; }
+  .lead { color: var(--muted); font-size: 17px; max-width: 62ch; margin-top: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 30px; }
+  .opt { background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .opt img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; border-bottom: 1px solid var(--line); background: var(--paper); }
+  .opt div { padding: 18px 20px 20px; flex: 1; display: flex; flex-direction: column; }
+  .opt small { font-weight: 700; color: var(--brand); letter-spacing: .05em; text-transform: uppercase; font-size: 12px; }
+  .opt h2 { font-size: 20px; font-weight: 800; margin: 2px 0 8px; }
+  .opt p { color: var(--muted); font-size: 14.5px; }
+  .opt ul { margin: 12px 0 16px; font-size: 14px; flex: 1; }
+  .opt li { padding: 3px 0 3px 16px; position: relative; }
+  .opt li::before { content: '·'; position: absolute; left: 4px; font-weight: 800; }
+  .opt a { display: block; text-align: center; background: var(--brand); color: #fff; font-weight: 700; padding: 10px; border-radius: 9px; }
+  h3 { font-size: 16px; font-weight: 800; margin: 40px 0 10px; }
+  .same { columns: 2; column-gap: 32px; font-size: 14.5px; color: var(--muted); }
+  .same li { padding: 4px 0 4px 16px; position: relative; break-inside: avoid; }
+  .same li::before { content: '✓'; position: absolute; left: 0; color: var(--ok); font-size: 12px; top: 6px; }
+  .same b { color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Três direções para o console</h1>
+  <p class="lead">Mesmo produto, mesmos dados, três jeitos de organizar. Abra cada uma e clique: o menu, um pedido, Aprovar, Regras, Testar. Depois diga qual prefere, ou o que pegar de cada.</p>
+
+  <div class="grid">
+    <div class="opt"><img src="a.png" alt=""><div>
+      <small>Opção A</small><h2>Mesa de operação</h2>
+      <p>Para quem aprova muitos pedidos por dia. Parece uma ferramenta de trabalho.</p>
+      <ul><li>Tabela densa, pedido aberto ao lado</li><li>Títulos pequenos, nada de frase grande</li><li>Regras como lista de ajustes</li><li>Mais informação por tela, menos respiro</li></ul>
+      <a href="a-mesa.html">Abrir a opção A</a></div></div>
+    <div class="opt"><img src="b.png" alt=""><div>
+      <small>Opção B</small><h2>Uma decisão por vez</h2>
+      <p>Para quem entra de vez em quando. Uma coisa na tela, em linguagem de gente.</p>
+      <ul><li>Sem barra lateral, quatro abas no topo</li><li>Um pedido por vez, lido de cima a baixo</li><li>O botão diz o que faz: “Devolver US$ 185,00”</li><li>Regras escritas como frases</li></ul>
+      <a href="b-uma-por-vez.html">Abrir a opção B</a></div></div>
+    <div class="opt"><img src="c.png" alt=""><div>
+      <small>Opção C</small><h2>Painel com o caminho</h2>
+      <p>Para quem precisa entender o produto ao abrir. A primeira tela explica o que ele faz.</p>
+      <ul><li>O caminho do pedido no topo, com os números do dia</li><li>Pedidos esperando como cartões</li><li>Histórico em três colunas: passou, você, barrado</li><li>Regras: um cartão por agente</li></ul>
+      <a href="c-painel.html">Abrir a opção C</a></div></div>
+  </div>
+
+  <h3>O que mudou nas três, em relação ao console de hoje</h3>
+  <ul class="same">
+    <li><b>Sem título gigante em cada tela.</b> O nome da tela é pequeno; o conteúdo é o que aparece.</li>
+    <li><b>Sem serifa.</b> Uma fonte só, em todo lugar.</li>
+    <li><b>O valor não ocupa meia tela</b> nem fica centralizado num cartão vazio.</li>
+    <li><b>Aprovar e Rejeitar não têm o mesmo peso.</b> Um é o botão principal, e sempre há confirmação.</li>
+    <li><b>“Se você aprovar” sempre escrito</b>, antes dos botões.</li>
+    <li><b>O que o agente leu fica separado</b> do que é fato, com o trecho escondido marcado.</li>
+    <li><b>Três resultados, sempre com os mesmos nomes e cores:</b> passou sozinho, parou em você, barrado.</li>
+    <li><b>Menu menor.</b> Guia e Configuração saem do menu; o registro de auditoria entra no Histórico.</li>
+    <li><b>“Recomeçar” sai de Regras</b> e vai para a conexão.</li>
+    <li><b>Modo simulado sempre visível</b>, dizendo que nenhum dinheiro real sai.</li>
+  </ul>
+</main>
+</body>
+</html>
