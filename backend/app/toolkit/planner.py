@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 
 from app.config import Settings
+from app.planner import chat_usage
 from app.setup import endpoint
 from app.toolkit.demo import DISPUTE_ID, INVOICE_ID
 from mandatepay_guard import RISK
@@ -37,6 +38,10 @@ class ToolkitPlanner:
         self._client = client or httpx.AsyncClient(timeout=60)
 
     async def __call__(self, task: str) -> list[dict[str, Any]]:
+        return (await self.measured(task))[0]
+
+    async def measured(self, task: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        """The plan, with what the model that made it reported: its name and token counts."""
         errors = []
         names = [n.strip().lower() for n in self._settings.llm_provider.split(",")]
         for name in names:
@@ -66,7 +71,9 @@ class ToolkitPlanner:
             if resp.status_code != 200:
                 errors.append(f"{name}: {resp.status_code}")
                 continue
-            return self._parse(resp.json()["choices"][0]["message"]["content"])
+            answer = resp.json()
+            calls = self._parse(answer["choices"][0]["message"]["content"])
+            return calls, chat_usage(answer, model)
         raise RuntimeError(
             "; ".join(errors) or "no model configured (groq, openrouter, ollama, custom)"
         )

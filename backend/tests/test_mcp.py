@@ -240,3 +240,41 @@ def test_an_agent_is_registered_and_asks_through_the_tools(api):
         mcp.save_agent("support", "x")
     assert mcp.remove_agent("payables")["id"] == "payables"
     assert mcp.list_agents() == {"agents": []}
+
+
+def test_an_outcome_is_reported_and_a_request_sent_again_through_the_tools(api):
+    names = {tool.name for tool in asyncio.run(mcp.server.list_tools())}
+    assert {"report_outcome", "run_again"} <= names
+    assert not [n for n in names if "forward" in n or "return" in n]
+    mcp.save_agent("payables", "Accounts payable", alone_below=500)
+    order = mcp.send_request("payables", "Order chairs", amount=40, recipient="a@acme.example")
+    paid = mcp.send_request(
+        "payables",
+        "Pay INV-1",
+        amount=40,
+        recipient="a@acme.example",
+        follows=order["id"],
+        model="tiny",
+        input_tokens=120,
+        cost=0.0021,
+    )
+    assert paid["status"] == "completed" and paid["follows"] == order["id"]
+    assert paid["usage"]["model"] == "tiny" and paid["usage"]["input_tokens"] == 120
+    assert paid["usage"]["cost"] == "0.0021" and "usage" not in order
+
+    done = mcp.report_outcome(paid["id"], executed=False, error="bank declined", duration_ms=900)
+    assert done["status"] == "completed" and done["outcome"]["executed"] is False
+    assert done["outcome"]["error"] == "bank declined"
+    assert done["outcome"]["usage"]["duration_ms"] == 900
+    assert mcp.get_run(paid["id"])["outcome"] == done["outcome"]
+    with pytest.raises(RuntimeError, match="409"):
+        mcp.report_outcome(paid["id"], executed=True)
+
+    # The copy waits for a person, whatever the first one did.
+    copy = mcp.run_again(paid["id"], note="Try the other account", approver="gui")
+    assert copy["rerun_of"] == paid["id"] and copy["status"] == "awaiting_approval"
+    [waiting] = mcp.list_waiting()
+    assert waiting["run_id"] == copy["id"] and waiting["rerun_of"] == paid["id"]
+    assert waiting["rerun_by"] == "gui" and waiting["forwards"] == []
+    with pytest.raises(RuntimeError, match="404"):
+        mcp.run_again(paid["id"], agent="nobody")

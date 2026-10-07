@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Any, ClassVar
+from typing import Annotated, Any, ClassVar, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.keys import DEFAULT_DAYS, MAX_DAYS, Agent, Scope
 
@@ -182,10 +182,75 @@ class RunCreate(BaseModel):
     fields: RunFields = Field(default_factory=dict)
 
 
+# What a person may answer. "return" is a no that asks the agent to fix it and ask again;
+# "forward" hands the step that is waiting to another group and decides nothing.
+AnswerAction = Literal["approve", "reject", "return", "forward"]
+NOTE_MAX = 500
+
+
 class ApprovalRequest(BaseModel):
-    approved: bool
+    # Left out when `action` says it.
+    approved: bool | None = None
     approver: str = "operator"
     note: str = ""
+    # Left out, it follows `approved`.
+    action: AnswerAction | None = None
+    # For "forward": the group that should decide instead.
+    forward_to: Annotated[str, StringConstraints(min_length=1, max_length=60)] | None = None
+    # For "approve": a yes to less than was asked. Never more.
+    amount: (
+        Annotated[Decimal, Field(gt=0, le=1_000_000_000, max_digits=18, decimal_places=4)] | None
+    ) = None
+
+    @model_validator(mode="after")
+    def _one_answer(self) -> "ApprovalRequest":
+        if self.action is None:
+            if self.approved is None:
+                raise ValueError("Say `approved`, or an `action`")
+            self.action = "approve" if self.approved else "reject"
+        yes = self.action == "approve"
+        if self.approved is None:
+            self.approved = yes
+        elif self.approved != yes:
+            raise ValueError(f"`approved` says the opposite of the action '{self.action}'")
+        if (self.forward_to is not None) != (self.action == "forward"):
+            raise ValueError("`forward_to` goes with the action 'forward', and only with it")
+        if self.amount is not None and not yes:
+            raise ValueError("`amount` goes with an approval only")
+        if self.action in ("return", "forward") and len(self.note) > NOTE_MAX:
+            raise ValueError(f"The note is longer than {NOTE_MAX} characters")
+        if self.action == "return" and not self.note.strip():
+            raise ValueError("Sending a request back takes a note saying what to fix")
+        return self
+
+    def given(self) -> dict[str, Any]:
+        """The answer as it is recorded: what every answer says, and what only this one does."""
+        answer: dict[str, Any] = {
+            "approved": self.approved,
+            "approver": self.approver,
+            "note": self.note,
+        }
+        if self.action == "return":
+            answer["returned"] = True
+        if self.amount is not None:
+            answer["amount"] = str(self.amount)
+        return answer
+
+
+class Usage(BaseModel):
+    """What getting somewhere cost an agent, as the agent tells it. Shown, never checked."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model: Annotated[str, StringConstraints(max_length=80)] | None = None
+    # Bounded, so a number is never a way to store something very large.
+    input_tokens: int | None = Field(default=None, ge=0, le=10**12)
+    output_tokens: int | None = Field(default=None, ge=0, le=10**12)
+    cost: Annotated[Decimal, Field(ge=0, le=1_000_000, max_digits=13, decimal_places=6)] | None = (
+        None
+    )
+    cost_currency: Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")] = "USD"
+    duration_ms: int | None = Field(default=None, ge=0, le=10**12)
 
 
 class KeyCreate(BaseModel):

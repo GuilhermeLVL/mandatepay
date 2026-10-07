@@ -19,6 +19,11 @@ VERSION = 1
 _SIGNED = ("version", "generated_at", "run", "summary", "events")
 
 
+def _more(body: dict[str, Any]) -> dict[str, Any]:
+    """What only some answers say: that it was sent back, or a yes to a smaller amount."""
+    return {k: body[k] for k in ("returned", "approved_amount") if body.get(k)}
+
+
 def decisions(run: dict[str, Any], events: list[AuditEvent]) -> list[dict[str, Any]]:
     """Every answer a person gave in this run, next to what they were shown."""
     found = []
@@ -45,6 +50,7 @@ def decisions(run: dict[str, Any], events: list[AuditEvent]) -> list[dict[str, A
                     "why_it_needed_a_person": call["decision"]["reasons"],
                     "log_entry": event.seq,
                 }
+                | _more(body)
             )
         elif event.type == "request_reviewed":
             # A request of a registered agent. What it says is the agent's own word: the
@@ -65,6 +71,7 @@ def decisions(run: dict[str, Any], events: list[AuditEvent]) -> list[dict[str, A
                     "why_it_needed_a_person": (run.get("routing") or {}).get("reasons", []),
                     "log_entry": event.seq,
                 }
+                | _more(body)
             )
         elif event.type == "human_decision":
             intent = run.get("intent") or {}
@@ -83,6 +90,7 @@ def decisions(run: dict[str, Any], events: list[AuditEvent]) -> list[dict[str, A
                     "why_it_needed_a_person": _payment_reasons(run),
                     "log_entry": event.seq,
                 }
+                | _more(body)
             )
     return found
 

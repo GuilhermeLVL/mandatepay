@@ -161,6 +161,20 @@ export const api = {
     post<Run>('/agent/runs', data),
   resolve: (runId: string, approved: boolean, approver = 'operator', note = '') =>
     post<unknown>(`/approvals/${runId}`, { approved, approver, note }),
+  // The other answers: send it back with a note, hand it to another group, approve less.
+  answer: (
+    runId: string,
+    body: {
+      action: 'approve' | 'return' | 'forward'
+      approver: string
+      note?: string
+      forward_to?: string
+      amount?: string
+    },
+  ) => post<unknown>(`/approvals/${runId}`, body),
+  // Judge the same request again from scratch, as the same agent or another.
+  again: (runId: string, body: { agent: string | null; note?: string; approver: string }) =>
+    post<Run>(`/runs/${runId}/again`, body),
   routing: () => request<RoutingDoc>('/routing'),
   saveRouting: (doc: RoutingDoc) =>
     request<RoutingDoc>('/routing', { method: 'PUT', body: JSON.stringify(doc) }),

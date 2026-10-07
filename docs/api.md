@@ -282,9 +282,9 @@ The list is in `backend/app/keys.py`, and a test fails when an endpoint is in no
 
 | Scope | Opens |
 | :-- | :-- |
-| `requests:write` | `POST /agent/runs`, `POST /agent/preview`, `POST /toolkit/runs`, `POST /toolkit/preview`, `POST /requests`, `POST /requests/preview` |
+| `requests:write` | `POST /agent/runs`, `POST /agent/preview`, `POST /toolkit/runs`, `POST /toolkit/preview`, `POST /requests`, `POST /requests/preview`, `POST /requests/{run_id}/outcome` |
 | `requests:read` | `GET /runs`, `GET /runs/{run_id}`, `GET /runs/{run_id}/evidence`, `GET /runs/{run_id}/dossier`, `GET /approvals`, `GET /approvals/insights`, `GET /export/runs.csv`, `GET /audit`, `GET /audit/verify`, `GET /audit/stream`, `POST /evidence/verify` |
-| `decisions:write` | `POST /approvals/{run_id}` |
+| `decisions:write` | `POST /approvals/{run_id}`, `POST /runs/{run_id}/again` |
 | `rules:read` | `GET /routing`, `GET /routing/observed`, `GET /routing/fields`, `GET /toolkit`, `GET /mandates`, `GET /catalog`, `GET /setup`, `GET /agents` |
 | `rules:write` | `PUT /routing`, `PUT /toolkit/policy`, `POST /routing/customers/import`, `POST /mandates`, `POST /mandates/{mandate_id}/revoke`, `POST /mandates/{mandate_id}/simulate`, `POST /toolkit/selftest`, `PUT /agents/{agent_id}`, `DELETE /agents/{agent_id}` |
 
@@ -898,6 +898,11 @@ network call is made. Scope `requests:write`.
 | `recipient` | string, 1 to 200 characters, or null | no | Who is paid or reached. An email address found in the customer directory gives the request its `customer.*` fields. |
 | `message` | string, at most 4000 characters | no, default `""` | Text from outside that the agent read before asking. It is looked at for [manipulation signals](#get-runsrun_iddossier). |
 | `fields` | object of string to string | no, default `{}` | [Custom fields](#custom-fields-on-a-request) for the rules to read. |
+| `usage` | [usage object](#usage-object), or null | no | What getting to this request cost the agent. |
+| `follows` | string, at most 40 characters, or null | no | The id of an earlier run, of any kind, that this one comes after: the order a payment settles, for example. It has to exist. A key tied to an agent may name any run. |
+
+`usage` and `follows` change no verdict and no rule reads them. They are stored on the run,
+written to `run_started` and shown.
 
 Every text in the body is the agent's own word. It is stored, shown to the approver and read
 by rules; nothing in it is executed or followed.
@@ -922,7 +927,10 @@ by rules; nothing in it is executed or followed.
 [`POST /approvals/{run_id}`](#post-approvalsrun_id), like any other run.
 
 **Errors** `401`; `403` the key is tied to another agent, or lacks `requests:write`; `404` no
-agent is registered under that id; `422` validation.
+agent is registered under that id; `422` validation, or `follows` names no run.
+
+Two copies of a request sent at the same moment are judged one after the other, and the
+second sees the first: under a `seen_before` rule they cannot both go through alone.
 
 There is no idempotency key, as on the other two run endpoints: a request sent twice is two
 runs. A rule with [`seen_before`](rules.md#history) on a field such as an invoice number is
@@ -947,7 +955,68 @@ Log entries of a request, in order: `run_started` (the request, plus `started_by
 (with `action`), then either `run_finished` or `approval_requested` (`action`). Each approval
 on a route adds `approval_recorded` (`approver`, `group`, `of`) and, while steps remain,
 another `approval_requested`. The end is `request_reviewed` (`approved`, `approver`, `note`;
-for a route, every approver's name) and `run_finished` (`status`, `reason`).
+for a route, every approver's name) and `run_finished` (`status`, `reason`). The
+[other answers](#post-approvalsrun_id) add `returned` or `approved_amount` to
+`request_reviewed`, `amount` to `approval_recorded`, and the entry `approval_forwarded`.
+`request_superseded` and `request_outcome` are described with the two routes below.
+
+#### Usage object
+
+What something cost an agent. An unknown field answers `422`.
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `model` | string, at most 80 characters, or null | |
+| `input_tokens`, `output_tokens` | integer >= 0, or null | |
+| `cost` | decimal from 0 to 1000000, at most 6 decimals, or null | |
+| `cost_currency` | three capital letters, default `USD` | |
+| `duration_ms` | integer >= 0, or null | |
+
+On a request of a registered agent it is **what the agent reports and is never checked**: no
+figure in it is compared with anything, and nothing is billed or limited by it.
+
+On a run of the two built-in agents `usage` is filled in by this server when a model planned
+the task: the model's name and the token counts as the provider's answer gave them (null when
+it gave none), `cost` always null, and `duration_ms` measured here around the planning call.
+It is then also in the `spend_intent` entry (buying agent) or the `agent_plan` entry (support
+agent). A scripted scenario or a hand-built case has no model and no `usage`. A planner that
+fails ends the run `failed`, with the error text in `reason` and in `run_finished`.
+
+### `POST /requests/{run_id}/outcome`
+
+The agent says what it did after the yes. Scope `requests:write`; a key tied to an agent
+reports only on that agent's requests. With sign-in off anyone may.
+
+Only for a request (`kind: "request"`) whose `status` is `completed`, and only once.
+
+**Body** fields (an unknown field answers `422`):
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `executed` | boolean | yes | Whether the action was carried out. |
+| `reference` | string, at most 120 characters, or null | no | What names the result where it was done: a payment id, a document number. |
+| `error` | string, at most 500 characters, or null | no | Why it was not carried out. |
+| `usage` | [usage object](#usage-object), or null | no | What carrying it out cost. |
+
+**Response `200`** the [run object](#run-object), now with `outcome`: `executed`, `reference`,
+`error`, `at`, `reported_by` (`key:<name>`, an approver's name, or null with sign-in off) and
+`usage` when one was sent.
+
+The `status` of the run does not change: the decision was yes, and the outcome is what the
+agent says happened next. `outcome.executed == false` is a failure for a person to look at.
+Like the request, it is the agent's own word: stored and shown, never checked, never executed.
+
+**Errors** `401`; `403` the key is tied to another agent, or lacks `requests:write`; `404`
+run not found; `409` the run is not a request that got a yes, or its outcome was already
+reported; `422` validation.
+
+Log entry: `request_outcome`, with the `outcome` object.
+
+```bash
+curl -X POST $BASE/requests/<run-id>/outcome -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $MANDATEPAY_KEY" \
+  -d '{"executed": true, "reference": "PAYOUT-7731", "usage": {"duration_ms": 840}}'
+```
 
 ### `POST /requests/preview`
 
@@ -1168,6 +1237,9 @@ document. Fields common to the two built-in agents:
 | `custom` | object or null | |
 | `fields` | object of string to string | The [custom fields](#custom-fields-on-a-request) sent with the request. Empty when none were. Absent on runs stored before they existed. |
 | `approvals` | list | Answers collected so far for the step that is waiting. |
+| `forwards` | list | Each time a step of the route was [handed to another group](#post-approvalsrun_id): `step` (its position in the route), `from`, `to`, `by`, `note`, `discarded`, `at`. Absent until it happens. For a support run it covers the call that is waiting. |
+| `returned` | `true` | Present on a `denied` run a person [sent back](#post-approvalsrun_id) to be fixed and asked again. `reason` is `Sent back by <name>: <note>`. |
+| `usage` | [usage object](#usage-object) | Present when a model planned the task. |
 | `approval` | object or null | The last answer. |
 | `reason` | string | Why it was denied or failed. |
 | `waiting_since` | datetime | When it last paused. |
@@ -1211,6 +1283,15 @@ A request of a [registered agent](#registered-agents) has `kind: "request"` and 
 | `decided_by` | string | `rules`, the names of the people who answered, or `timeout`. Empty while it waits. |
 | `reason` | string | Why it waits, or how it ended: the reasons, `Approved by ...` or `Rejected by ...`. |
 | `waiting_since` | datetime | Present once it has waited for a person. |
+| `approved_amount` | decimal string or null | Present when an approver said yes to less than `amount`: the lowest amount any approver gave. `amount` stays what was asked. |
+| `usage` | [usage object](#usage-object) | What the agent said getting to the request cost. Present when it said. |
+| `follows` | string | The run this one comes after. Present when the request named one. |
+| `outcome` | object | What the agent [reported](#post-requestsrun_idoutcome) after the yes. |
+| `rerun_of`, `rerun_by`, `rerun_note` | string | On a copy made with [`POST /runs/{run_id}/again`](#post-runsrun_idagain): the run it copies, who sent it again, and their note when they left one. |
+| `superseded_by` | string | On a request that was waiting when it was sent again: the copy that replaced it. Its `status` is `denied`. |
+
+An answer in `approvals[]` also carries `returned: true` when it sent the request back, and
+`amount` when it approved for a stated amount.
 
 Its `status` is `completed` (it may go ahead), `awaiting_approval` or `denied`; `running` only
 inside the call that creates it. It has no `scenario`, `custom` or `approval`.
@@ -1300,7 +1381,9 @@ Every run as one CSV row. The response has `Content-Type: text/csv` and is sent 
 named `mandatepay-history.csv`.
 
 Columns: `id`, `started`, `agent` (`buying`, `support`, or the id of a registered agent),
-`status`, `action`, `amount`, `counterparty`, `decided_by`, `rule`, `reason`, `task`.
+`status`, `action`, `amount`, `counterparty`, `decided_by`, `rule`, `reason`, `task`, then
+`approved_amount`, `returned` (`yes` or empty), `rerun_of` and `outcome` (`executed`, `failed`
+or empty). New columns are only ever added at the end.
 
 `rule` is the conditional rule that decided the run. For a support run it is the last rule
 that applied to one of its calls, read from the log.
@@ -1340,28 +1423,134 @@ that step belongs to, and each person answers once. See
 
 | Field | Type | Required | Meaning |
 | :-- | :-- | :-- | :-- |
-| `approved` | boolean | yes | `true` to approve, `false` to reject. |
+| `approved` | boolean | yes, unless `action` is sent | `true` to approve, `false` to reject. |
 | `approver` | string | no, default `"operator"` | Who answers. Ignored when sign-in is on or a key is sent. |
-| `note` | string | no | Free text kept with the answer. |
+| `note` | string | no | Free text kept with the answer. Required, 1 to 500 characters, for `return`; at most 500 for `forward`. |
+| `action` | `approve`, `reject`, `return` or `forward` | no | Left out, it follows `approved`. Sent together with an `approved` that says the opposite (`true` goes only with `approve`), the answer is `422`. |
+| `forward_to` | string | with `forward`, and only then | The name of the group that should decide instead. |
+| `amount` | decimal > 0 | no, with an approval only | A yes to less than was asked. |
 
 **Response `202`** fields:
 
-| Field | Type |
-| :-- | :-- |
-| `run_id` | string |
-| `approved` | boolean |
+| Field | Type | |
+| :-- | :-- | :-- |
+| `run_id` | string | |
+| `approved` | boolean | `false` for `return` and `forward`. |
+| `action` | string | Present only for `return` and `forward`. |
+
+Whoever may approve the step that is waiting may also reject it, send it back or hand it on,
+and nobody else: the check is the same for the four. A key that sends requests can do none.
+
+**`return`: send it back with a note.** For every kind of run. The run ends as a rejection
+does, `denied`, and carries `returned: true`; its `reason` is `Sent back by <name>: <note>`.
+The entry that records the answer carries `returned: true`: `request_reviewed` for a request,
+`human_decision` and `payment_blocked` for a purchase, `tool_call_reviewed` and
+`tool_call_blocked` for a support call (whose `results[]` entry carries it too). Nothing is
+executed. A request that was sent back is not history for `seen_before`: asking again after
+fixing it is not a repeat.
+
+**`forward`: someone else should decide.** For every kind of run. The step that is waiting
+goes to the group `forward_to`; the run stays `awaiting_approval`.
+
+- `forward_to` has to be an existing group other than the step's own.
+- The step asks the new group for as many people as it asked the old one. Approvals already
+  given for that step are discarded (the entry lists them); approvals of earlier steps stay,
+  and later steps are untouched. No step is skipped.
+- The new group needs that many members who can still approve: not counting anyone who
+  approved an earlier step, nor anyone who handed this step on. **Whoever hands a step on
+  cannot approve it** afterwards, even as a member of the new group; they may still reject it
+  or send it back.
+- A step is handed on at most 3 times per run; after that the answer is `409`.
+- A run with no route (anyone, once) can be handed to a group too, as one step of one person.
+- The time allowed for an answer starts again, and the request is announced again.
+
+Log entries: `approval_forwarded` (`from`, `to`, `by`, `note`, `discarded`), then
+`approval_requested`. The run lists each hand-over under `forwards`.
+
+**`approve` with `amount`: yes, to less.** Only for a request of a registered agent that
+names an amount (`409` otherwise: this server carries out the other two kinds itself, with
+the amount the rules were shown). `0 < amount <= ` the amount asked, in the request's
+currency. It counts as an approval of the step. The lowest amount any approver of the run
+gave is kept as `approved_amount`, so a later approver can lower it and never raise it;
+`amount` stays what was asked. The final `reason` is
+`Approved by a, b for <approved> <CUR> instead of <asked> <CUR>.`, `request_reviewed` carries
+`approved_amount`, and each `approval_recorded` carries the `amount` its approver gave. An
+amount equal to what was asked is a plain approval. The rules are not run again for the
+smaller amount, and the agent has to read `approved_amount`: `completed` alone does not say
+the yes was for less.
 
 `202` means the answer was accepted and the run resumed. It does not mean the action ran: the
 rules are evaluated again before execution. Read the run to see how it ended. A request of a
 [registered agent](#registered-agents) is answered the same way, and is already `completed`,
 `denied` or waiting for the next step of its route when the `202` comes back.
 
-**Errors** `401`; `403` the approver already approved this request, or is not in the group the
-current step is for; `404` run not found; `409` the run is not awaiting approval.
+**Errors** `401`; `403` the approver already approved this request, is not in the group the
+current step is for, handed this step on and is now approving it, or sent the request again
+and would be its only approver; `404` run not found; `409` the run is not awaiting approval,
+the step was already forwarded 3 times, or this kind of run cannot be approved for less;
+`422` validation, an `amount` above what was asked, or a `forward_to` that is no group, is
+the step's own group, or has too few people left to approve.
 
 ```bash
 curl -X POST $BASE/approvals/<run-id> -H "Content-Type: application/json" \
   -d '{"approved": true, "approver": "bia", "note": "Checked with the customer."}'
+```
+
+### `POST /runs/{run_id}/again`
+
+Sends a request of a registered agent again as it was, as the same agent or as another one.
+For a person signed in with a code, or a key with `decisions:write`; never the key of an
+agent. Only for `kind: "request"`.
+
+**Body** fields (an unknown field answers `422`):
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `agent` | string or null | no | The registered agent to send it as. Left out: the same one. |
+| `note` | string, at most 500 characters | no | Why. Kept as `rerun_note` and in the log. |
+| `approver` | string, 1 to 80 characters | no, default `"operator"` | Who asks, where sign-in is off. Ignored when a code or a key is sent, as for an approval. |
+
+A new run is created with the same `action`, `summary`, `amount`, `currency`, `recipient`,
+`message`, `fields` and `follows`, carrying `rerun_of`, `rerun_by` and `rerun_note`. `usage`
+is not copied. It is judged like any request sent to `POST /requests`: base verdict, rules,
+the hold while a rule is unreadable. Then, because it is a person who sends it and who picks
+the agent, it is held to more:
+
+1. **It never goes through alone.** An ALLOW becomes REVIEW, with the reason
+   `Sent again by <who>: it waits for a person.` A DENY stays DENY.
+2. **It never needs fewer people than the request it copies.** Its route is the route that
+   request had when it was copied (a forwarded step included), each step with the larger
+   number of people where the new judging names the same group, followed by any step of the
+   newly judged route for a group the first did not name. Nothing is dropped or shortened.
+   A copy of a copy starts from the copy's route, so a chain sheds nothing.
+3. **Whoever sent it again is not its one approver.** When the copy's route is "anyone,
+   once", an approval by the person or key in `rerun_by` answers `403`. On a step of a named
+   group the group decides who may approve, as always. With sign-in off there are no
+   identities and this is not checked.
+4. **A request that is still waiting is closed first, by who may answer it.** The caller has
+   to be someone who may answer its current step (`403` otherwise; with sign-in off the
+   `approver` of the body is held against the group, as for an approval). The request ends
+   `denied` with `superseded_by` and the reason `Replaced by a new request (<id>).`; the
+   approvals it had collected do not carry over. A request that had finished is left as it
+   was, and still counts as history: sending a completed payment again is what a
+   `seen_before` rule catches.
+
+At most 5 copies of one request.
+
+**Response `201`** the new [run object](#run-object): `awaiting_approval`, or `denied` by a rule.
+
+**Errors** `401`; `403` the key lacks `decisions:write`, or the caller may not answer the
+step the request is waiting on; `404` run not found, or no agent registered under `agent`;
+`409` the run is not a request of a registered agent, or was already sent again 5 times;
+`422` validation.
+
+Log entries: on the request that was waiting, `request_superseded` (`superseded_by`, `by`,
+`note`) and `run_finished`; then the copy's own, starting with `run_started`, which carries
+`rerun_of`, `rerun_by` and `started_by`.
+
+```bash
+curl -X POST $BASE/runs/<run-id>/again -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <your code>" -d '{"agent": "treasury", "note": "Wrong account"}'
 ```
 
 ### `GET /approvals/insights`

@@ -1,6 +1,7 @@
 """LangGraph workflow: plan -> assess risk -> (pay | ask a human | deny)."""
 
 import asyncio
+import time
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -10,9 +11,10 @@ from typing import Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
+from app import routing
 from app.catalog import MERCHANTS, OFFERS
 from app.payments.gateway import PaymentError, PaymentGateway
-from app.planner import Planner, PlannerError, custom_intent
+from app.planner import Planner, PlannerError, custom_intent, model_usage
 from app.policy.engine import evaluate
 from app.policy.signing import Signer
 from app.schemas import Decision, Mandate, Receipt, RunStatus, SpendIntent, Verdict, utcnow
@@ -31,6 +33,14 @@ class RunState(TypedDict, total=False):
     # What the conditional rules made of the decision, and the answers collected so far.
     routing: dict[str, Any]
     approvals: list[dict[str, Any]]
+    # Every time a step of the route was handed to another group, and whether the last
+    # answer was one of those.
+    forwards: list[dict[str, Any]]
+    forwarded: bool
+    # A refusal that asks for the purchase to be fixed and asked again.
+    returned: bool
+    # What the model that planned reported about itself. Absent when no model planned.
+    usage: dict[str, Any]
     decision: dict[str, Any]
     approval: dict[str, Any]
     receipt: dict[str, Any]
@@ -123,18 +133,26 @@ def build_graph(deps: Deps, checkpointer=None):
         if mandate is None:
             return {"status": RunStatus.FAILED.value, "reason": "Mandate not found."}
         planner = deps.scripted_planner if state.get("scenario") else deps.llm_planner
+        usage = None
         if state.get("custom"):
             intent = custom_intent(mandate, state["custom"])
         elif planner is None:
             return {"status": RunStatus.FAILED.value, "reason": "No LLM planner configured."}
         else:
+            started = time.monotonic()
+            # Only a planner that asks a model has something to report about one.
+            measured = getattr(planner, "plan_measured", None)
             try:
-                intent = await planner.plan(state["task"], mandate, state.get("scenario"))
+                if measured:
+                    intent, said = await measured(state["task"], mandate, state.get("scenario"))
+                    usage = model_usage(said, started)
+                else:
+                    intent = await planner.plan(state["task"], mandate, state.get("scenario"))
             except PlannerError as exc:
                 return {"status": RunStatus.FAILED.value, "reason": str(exc)}
         payload = intent.model_dump(mode="json")
-        store.emit("spend_intent", payload, run_id)
-        return {"intent": payload}
+        store.emit("spend_intent", payload | ({"usage": usage} if usage else {}), run_id)
+        return {"intent": payload} | ({"usage": usage} if usage else {})
 
     def risk_analyzer(state: RunState) -> RunState:
         decision = assess(deps, SpendIntent.model_validate(state["intent"]))
@@ -164,13 +182,32 @@ def build_graph(deps: Deps, checkpointer=None):
     def human_approval(state: RunState) -> RunState:
         # Everything before interrupt() re-runs on resume, so keep it free of side effects.
         answer = interrupt({"intent": state["intent"], "decision": state["decision"]})
+        if answer.get("action") == "forward":
+            # Nobody decided: the step goes to another group and the run pauses here again.
+            route, kept, forwards, entry = routing.hand_over(
+                (state.get("routing") or {}).get("route") or [],
+                state.get("approvals") or [],
+                state.get("forwards") or [],
+                answer["to"],
+                answer["by"],
+                answer.get("note", ""),
+            )
+            store.emit("approval_forwarded", entry, state["run_id"])
+            return {
+                "routing": (state.get("routing") or {}) | {"route": route},
+                "approvals": kept,
+                "forwards": forwards,
+                "forwarded": True,
+            }
         store.emit("human_decision", answer, state["run_id"])
         approvals = [*state.get("approvals", []), answer]
         names = [a.get("approver", "operator") for a in approvals if a["approved"]]
-        # The receipt names everyone who approved.
+        # The receipt names everyone who approved. A refusal names who refused.
+        people = ", ".join(names) if answer["approved"] else ""
         return {
-            "approval": answer | {"approver": ", ".join(names) or answer.get("approver")},
+            "approval": answer | {"approver": people or answer.get("approver")},
             "approvals": approvals,
+            "forwarded": False,
         }
 
     async def payment_executor(state: RunState) -> RunState:
@@ -229,7 +266,10 @@ def build_graph(deps: Deps, checkpointer=None):
 
     def deny(state: RunState) -> RunState:
         approval = state.get("approval")
-        if approval:
+        back = bool(approval and approval.get("returned"))
+        if back:
+            reason = f"Sent back by {approval['approver']}: {approval.get('note', '').strip()}"
+        elif approval:
             reason = f"Rejected by {approval['approver']}. {approval.get('note', '')}".strip()
         elif (state.get("routing") or {}).get("verdict") == Verdict.DENY and (
             state["decision"]["verdict"] != Verdict.DENY
@@ -237,8 +277,9 @@ def build_graph(deps: Deps, checkpointer=None):
             reason = " ".join(state["routing"]["reasons"])
         else:
             reason = _reason(Decision.model_validate(state["decision"]), Verdict.DENY)
-        store.emit("payment_blocked", {"reason": reason}, state["run_id"])
-        return {"status": RunStatus.DENIED.value, "reason": reason}
+        flag = {"returned": True} if back else {}
+        store.emit("payment_blocked", {"reason": reason} | flag, state["run_id"])
+        return {"status": RunStatus.DENIED.value, "reason": reason} | flag
 
     def after_planner(state: RunState) -> Literal["risk_analyzer", "__end__"]:
         return "risk_analyzer" if "intent" in state else END
@@ -251,6 +292,8 @@ def build_graph(deps: Deps, checkpointer=None):
         }[Verdict((state.get("routing") or state["decision"])["verdict"])]
 
     def after_human(state: RunState) -> Literal["payment_executor", "human_approval", "deny"]:
+        if state.get("forwarded"):
+            return "human_approval"
         answers = state.get("approvals") or [state["approval"]]
         if not answers[-1]["approved"]:
             return "deny"

@@ -189,11 +189,18 @@ One bar at the top holds the four sections and always says which world this is: 
 Sandbox, or simulated.
 
 - **Decide**: described above.
+  Besides yes and no, a person can send a request back to the agent with a note, hand the
+  step to another group, and, for an agent you registered, approve a smaller amount or have
+  the request judged again (it then always waits for a person, for at least the same
+  approvals).
 - **History**: every request, searchable and filtered by how it ended. A request opens on a
   page of its own, with the proof file; the tamper-evident log is one link away.
   "Analysis" reads the same history as answers: where every request went, which rules stop
   what people approve anyway, how long requests wait, who receives most of the money, what
   deserves a second look, and a sample for an auditor to test.
+  Every request page has "Step by step": what came in, what the rules and people did and what
+  went out, the time between steps, the time spent waiting for a person, the cost the agent
+  reports, and what the agent says it did after a yes. A step that failed is in red.
 - **Rules**: the rules with conditions as one list, each read as a sentence, with an editor
   for open conditions (any field, groups, your own fields), a library of templates by area
   (support, purchasing, billing, sales, expenses, Brazil), a view that tries a
@@ -207,6 +214,9 @@ Sandbox, or simulated.
   work, or a blank one. A registered agent asks before it acts with `POST /requests` (what,
   how much, to whom, and fields of your business) and gets yes, no or wait. For these
   requests the server judges and records; your own system carries the action out.
+- **Lab**: the whole harness as one graph: who asks, the rules in order, what becomes of a
+  request and how it ends, with how many requests took each way. Click a part to see what it
+  does; pick a request to light up the way it went, with its trace beside it.
 - **Test**: send a request through the rules. Ready-made examples follow a script and end the
   same way every time; "My own test" hands your text to a real model, or builds the case field
   by field. The result says who wrote the request and what reached PayPal, with the PayPal ID

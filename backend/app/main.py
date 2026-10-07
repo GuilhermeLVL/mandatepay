@@ -44,7 +44,7 @@ from app.schemas import (
     ToolkitRunCreate,
     utcnow,
 )
-from app.service import KeyNameTaken, NotYourDecision, RunConflict, Runtime
+from app.service import BadAnswer, KeyNameTaken, NotYourDecision, RunConflict, Runtime
 from app.store import Store
 from app.toolkit import selftest
 from app.toolkit.demo import POLICY, DemoPayPalAPI, HybridAPI, custom_calls
@@ -380,7 +380,54 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def send_request(data: agents.RequestCreate, request: Request) -> dict:
         """Ask whether an action may go ahead. It is judged and recorded here, and done elsewhere:
         the caller acts only once the run it gets back, or reads later, says `completed`."""
-        return rt(request).start_request(sender(data, request), data, key_name(request))
+        agent = sender(data, request)
+        if data.follows and rt(request).store.get_run(data.follows) is None:
+            raise HTTPException(422, "The run this request says it follows does not exist")
+        return rt(request).start_request(agent, data, key_name(request))
+
+    # The two routes below read a run and then change it. They are `async` so that nothing
+    # else runs in between: a plain function would be handed to a thread.
+    @app.post("/requests/{run_id}/outcome")
+    async def report_outcome(run_id: str, data: agents.OutcomeReport, request: Request) -> dict:
+        """What the agent did after the yes: carried out or not, and what came back. Once. It
+        is the agent's word, and it changes nothing about the decision."""
+        runtime = rt(request)
+        run = runtime.store.get_run(run_id)
+        if run is None:
+            raise HTTPException(404, "Run not found")
+        key = request.state.key
+        if key and key.agent and key.agent != run.get("agent"):
+            raise HTTPException(403, f"This key only reports on requests of the {key.agent} agent")
+        try:
+            return runtime.report_outcome(run, data, key_name(request) or signed_in(request))
+        except RunConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/runs/{run_id}/again", status_code=201)
+    async def run_again(run_id: str, data: agents.RunAgain, request: Request) -> dict:
+        """Send a request again as it was, as the same agent or another. The copy is judged
+        like any other and then always waits for a person, for at least the people the first
+        one needed; one that was still waiting is closed first, by who may answer it."""
+        runtime = rt(request)
+        # The code or key that was presented says who asks; the body does only where nobody
+        # signs in, as for an approval.
+        name = require_approver(request) or data.approver
+        run = runtime.store.get_run(run_id)
+        if run is None:
+            raise HTTPException(404, "Run not found")
+        if run.get("kind") != "request":
+            raise HTTPException(409, "Only a request of a registered agent can be sent again")
+        agent = runtime.get_agent(data.agent or run["agent"])
+        if agent is None:
+            raise HTTPException(
+                404, "There is no agent with this id. Register it first, with PUT /agents/<id>."
+            )
+        try:
+            return runtime.run_again(run, agent, name, data.note)
+        except NotYourDecision as exc:
+            raise HTTPException(403, str(exc)) from exc
+        except RunConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     @app.post("/requests/preview")
     async def preview_request(data: agents.RequestCreate, request: Request) -> dict:
@@ -586,7 +633,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         out = io.StringIO()
         writer = csv.writer(out)
         head = ["id", "started", "agent", "status", "action", "amount", "counterparty"]
-        writer.writerow([*head, "decided_by", "rule", "reason", "task"])
+        head += ["decided_by", "rule", "reason", "task"]
+        # Added later, so at the end: a sheet built on the columns before them still lines up.
+        writer.writerow([*head, "approved_amount", "returned", "rerun_of", "outcome"])
         store = rt(request).store
         # A support run keeps its rule on the call that was waiting, which is gone once the
         # call ran. The log still has it: the last rule that applied to each run.
@@ -624,6 +673,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 (routed.get("rule") or {}).get("name", "") or applied.get(run["id"], ""),
                 run.get("reason", ""),
                 run.get("task", ""),
+                run.get("approved_amount") or "",
+                "yes" if run.get("returned") else "",
+                run.get("rerun_of") or "",
+                # What the agent said happened, for a request that got a yes.
+                {True: "executed", False: "failed"}.get(
+                    (run.get("outcome") or {}).get("executed"), ""
+                ),
             ]
             writer.writerow([cell(v) for v in row])
         headers = {"Content-Disposition": 'attachment; filename="mandatepay-history.csv"'}
@@ -748,12 +804,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if runtime.store.get_run(run_id) is None:
             raise HTTPException(404, "Run not found")
         try:
-            runtime.resolve(run_id, answer)
+            runtime.resolve(run_id, answer, identified=name is not None)
         except NotYourDecision as exc:
             raise HTTPException(403, str(exc)) from exc
+        except BadAnswer as exc:
+            raise HTTPException(422, str(exc)) from exc
         except RunConflict as exc:
             raise HTTPException(409, str(exc)) from exc
-        return {"run_id": run_id, "approved": answer.approved}
+        done = {"run_id": run_id, "approved": answer.approved}
+        # Said only where yes or no does not tell what happened.
+        return done | ({"action": answer.action} if answer.action in ("return", "forward") else {})
 
     @app.get("/audit")
     def audit(request: Request, after: int = 0, run_id: str | None = None) -> list[AuditEvent]:

@@ -80,7 +80,7 @@ export function TopBar({
               <button
                 onClick={() => onGo(section)}
                 aria-current={current === section ? 'page' : undefined}
-                className="pressable relative flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold whitespace-nowrap sm:px-4 text-muted hover:text-ink aria-[current=page]:text-ink"
+                className="pressable relative flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold whitespace-nowrap 2xl:px-4 text-muted hover:text-ink aria-[current=page]:text-ink"
               >
                 {name}
                 {section === 'home' && waiting > 0 && (
@@ -98,7 +98,7 @@ export function TopBar({
         </ul>
       </nav>
 
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm text-muted lg:ml-0">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm text-muted lg:ml-0 2xl:gap-x-4">
         <span className="flex items-center gap-1.5">
           <span
             className={`size-2 rounded-full ${world === 'sandbox' ? 'bg-mint' : 'bg-muted/60'}`}

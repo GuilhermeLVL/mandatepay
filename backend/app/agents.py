@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app import dossier
-from app.schemas import RunFields, Verdict, utcnow
+from app.schemas import NOTE_MAX, RunFields, Usage, Verdict, utcnow
 
 # The two agents that are built in. Their ids cannot be registered again.
 BUILT_IN = ("support", "buyer")
@@ -60,6 +60,34 @@ class RequestCreate(BaseModel):
     # Text from outside that the agent read before asking. Looked at for signs of manipulation.
     message: Annotated[str, StringConstraints(max_length=4000)] = ""
     fields: RunFields = Field(default_factory=dict)
+    # What it cost the agent to get to this request, as the agent tells it. Never checked.
+    usage: Usage | None = None
+    # The id of an earlier run this one comes after. It names it and changes nothing.
+    follows: Annotated[str, StringConstraints(min_length=1, max_length=40)] | None = None
+
+
+class RunAgain(BaseModel):
+    """Send a request again as it was, as the same agent or as another one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent: Annotated[str, StringConstraints(min_length=1, max_length=40)] | None = None
+    note: Annotated[str, StringConstraints(max_length=NOTE_MAX)] = ""
+    # Who is asking, where nobody signs in. With sign-in on the code or key says it, as it
+    # does for an approval, and this is not read.
+    approver: Annotated[str, StringConstraints(min_length=1, max_length=80)] = "operator"
+
+
+class OutcomeReport(BaseModel):
+    """What the agent says it did after the yes. Its own word, like the request was."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    executed: bool
+    # Whatever names the result where it was done: a payment id, a document number.
+    reference: Annotated[str, StringConstraints(max_length=120)] | None = None
+    error: Annotated[str, StringConstraints(max_length=500)] | None = None
+    usage: Usage | None = None
 
 
 def load(saved: str | None) -> list[RegisteredAgent]:

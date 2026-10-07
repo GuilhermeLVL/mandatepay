@@ -267,6 +267,8 @@ def _for_request(run: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, A
         and r["status"] in ("completed", "denied")
         # Refused because nobody answered in time: nobody looked at it.
         and r.get("decided_by") != "timeout"
+        # Closed because it was sent again: nobody refused it either.
+        and not r.get("superseded_by")
     ]
     answered = [c for c in past if c["outcome"] in ("approved", "rejected")]
     same_action = [

@@ -33,6 +33,8 @@ from app.toolkit.graph import ToolkitDeps, build_toolkit_graph  # noqa: E402
 log = logging.getLogger(__name__)
 
 _RESUMING = "resuming"
+# How often one request may be sent again.
+RERUNS = 5
 
 
 class RunConflict(Exception):
@@ -45,6 +47,22 @@ class KeyNameTaken(Exception):
 
 class NotYourDecision(Exception):
     """The person answering is not who this step of the route is waiting for."""
+
+
+class BadAnswer(Exception):
+    """An answer that says something this request cannot take."""
+
+
+def _waiting(run: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The route a run is on, and the approvals it has so far."""
+    # A support request keeps its route on the call that stopped; the others, on the run.
+    routed = (run.get("current") or {}).get("routing") or run.get("routing") or {}
+    return routed.get("route") or [], [a for a in run.get("approvals") or [] if a["approved"]]
+
+
+def _lowest(approvals: list[dict[str, Any]]) -> Decimal | None:
+    """The smallest amount any of these approvals was given for."""
+    return min((Decimal(a["amount"]) for a in approvals if a.get("amount")), default=None)
 
 
 class Runtime:
@@ -350,10 +368,14 @@ class Runtime:
         agent: agents.RegisteredAgent,
         data: agents.RequestCreate,
         started_by: str | None = None,
+        *,
+        run_id: str | None = None,
+        again: dict[str, Any] | None = None,
+        note: str = "",
     ) -> dict[str, Any]:
         """Judge and record a request. Runs in one go, with no await: two copies of a request
         are therefore judged one after the other, and the second sees the first."""
-        run_id = new_id("run")
+        run_id = run_id or new_id("run")
         sent = self._sent(agent, data)
         record = {
             "kind": "request",
@@ -364,6 +386,12 @@ class Runtime:
             "message": sent["message"],
             "fields": sent["fields"],
         }
+        # Only what was said: a request that names no cost or earlier run has neither key.
+        more = {"usage": sent["usage"], "follows": sent["follows"], "rerun_note": note}
+        if again:
+            # `again` is the run this one is a copy of, sent by a person and not by the agent.
+            more |= {"rerun_of": again["id"], "rerun_by": started_by}
+        record |= {k: v for k, v in more.items() if v}
         self.store.create_run(run_id, RunStatus.RUNNING, record)
         self.store.emit("run_started", self._started(record, started_by), run_id)
         try:
@@ -373,6 +401,8 @@ class Runtime:
             self.store.update_run(run_id, RunStatus.FAILED, reason=str(exc))
             self.store.emit("run_failed", {"error": str(exc)}, run_id)
             return self.store.get_run(run_id)
+        if again:
+            routed = self._held_to(routed, again, started_by)
         action, verdict = sent["action"], routed["verdict"]
         decided = {
             "verdict": verdict,
@@ -419,62 +449,291 @@ class Runtime:
                 self._spawn(self._announce(run_id))
         return self.store.get_run(run_id)
 
+    @staticmethod
+    def _held_to(routed: dict[str, Any], first: dict[str, Any], by: str | None) -> dict[str, Any]:
+        """What judging made of a copy, held to what the request it copies needed.
+
+        A copy is sent by a person, as any agent they pick. It therefore never goes through
+        alone, and never with fewer people than the first one was waiting for: sending a
+        request again as an agent with a wider limit would otherwise be a way past its route.
+        """
+        if routed["verdict"] == Verdict.DENY:
+            return routed
+        reasons = list(routed["reasons"])
+        if routed["verdict"] == Verdict.ALLOW:
+            reasons.append(f"Sent again by {by}: it waits for a person.")
+        # The route the first one had when it was copied, a forwarded step included.
+        before = (first.get("routing") or {}).get("route") or []
+        route = routing.at_least(before, routed.get("route") or [])
+        if before and route != (routed.get("route") or []):
+            groups = ", then ".join(s["group"] for s in before)
+            reasons.append(f"It keeps the approvals the first request needed: {groups}.")
+        return routed | {"verdict": Verdict.REVIEW.value, "reasons": reasons, "route": route}
+
     def _finish_request(self, run_id: str, status: RunStatus, state: dict[str, Any]) -> None:
         self.store.update_run(run_id, status, **state)
         finished = {"status": status, "reason": state.get("reason")}
         self.store.emit("run_finished", finished, run_id)
 
     def _answer_request(self, run: dict[str, Any], answer: ApprovalRequest) -> None:
-        """One answer to a waiting request: it ends it, or the route asks for the next person."""
+        """One answer to a waiting request: it ends it, hands it on, or asks the next person."""
         run_id = run["id"]
-        given = answer.model_dump()
-        approvals = [*(run.get("approvals") or []), given]
+        if answer.action == "forward":
+            self._forward_request(run, answer)
+            return
+        approvals = [*(run.get("approvals") or []), answer.given()]
         needed = routing.slots((run.get("routing") or {}).get("route") or [])
         if not answer.approved:
+            back = answer.action == "return"
             reviewed = {"approved": False, "approver": answer.approver, "note": answer.note}
+            reviewed |= {"returned": True} if back else {}
             self.store.emit("request_reviewed", reviewed, run_id)
             state = {
                 "approvals": approvals,
                 "decided_by": answer.approver,
                 "reason": f"Rejected by {answer.approver}. {answer.note}".strip(),
             }
+            if back:
+                # A no that says what to fix. The agent and the console tell it from a plain no.
+                state |= {
+                    "returned": True,
+                    "reason": f"Sent back by {answer.approver}: {answer.note.strip()}",
+                }
             self._finish_request(run_id, RunStatus.DENIED, state)
             return
+        # A yes to less than was asked. The lowest anyone said is what the yes is for.
+        asked, lowest = run.get("amount"), _lowest(approvals)
+        less = lowest is not None and asked is not None and lowest < Decimal(asked)
+        lower = {"approved_amount": str(lowest)} if less else {}
         if needed:
             step = {"approver": answer.approver, "group": needed[len(approvals) - 1]}
+            step |= {"amount": str(answer.amount)} if answer.amount is not None else {}
             self.store.emit("approval_recorded", step | {"of": len(needed)}, run_id)
         if len(approvals) < len(needed):
-            self.store.update_run(run_id, RunStatus.AWAITING_APPROVAL, approvals=approvals)
+            self.store.update_run(run_id, RunStatus.AWAITING_APPROVAL, approvals=approvals, **lower)
             self.store.emit("approval_requested", {"action": run["action"]}, run_id)
             return
         people = ", ".join(a["approver"] for a in approvals)
         reviewed = {"approved": True, "approver": people, "note": answer.note}
-        self.store.emit("request_reviewed", reviewed, run_id)
-        state = {"approvals": approvals, "decided_by": people, "reason": f"Approved by {people}."}
+        self.store.emit("request_reviewed", reviewed | lower, run_id)
+        reason = f"Approved by {people}."
+        if less:
+            cur = run.get("currency")
+            reason = f"Approved by {people} for {lowest} {cur} instead of {asked} {cur}."
+        state = {"approvals": approvals, "decided_by": people, "reason": reason} | lower
         self._finish_request(run_id, RunStatus.COMPLETED, state)
 
-    def resolve(self, run_id: str, answer: ApprovalRequest, *, system: bool = False) -> None:
-        run = self.store.get_run(run_id) or {}
-        routed = (run.get("current") or {}).get("routing") or run.get("routing") or {}
-        route = routed.get("route") or []
+    def _forward_request(self, run: dict[str, Any], answer: ApprovalRequest) -> None:
+        """Hand the step a request is waiting on to another group. It goes on waiting."""
+        run_id = run["id"]
+        route, kept, forwards, entry = routing.hand_over(
+            (run.get("routing") or {}).get("route") or [],
+            run.get("approvals") or [],
+            run.get("forwards") or [],
+            answer.forward_to,
+            answer.approver,
+            answer.note,
+        )
+        state: dict[str, Any] = {
+            "routing": (run.get("routing") or {}) | {"route": route},
+            "approvals": kept,
+            "forwards": forwards,
+            # The new group gets the whole time to answer.
+            "waiting_since": utcnow().isoformat(),
+        }
+        if run.get("approved_amount"):
+            # An amount said with an approval that was dropped goes with it.
+            lowest = _lowest(kept)
+            state["approved_amount"] = None if lowest is None else str(lowest)
+        self.store.update_run(run_id, RunStatus.AWAITING_APPROVAL, **state)
+        self.store.emit("approval_forwarded", entry, run_id)
+        self.store.emit("approval_requested", {"action": run["action"]}, run_id)
+        if self.notifier:
+            self._spawn(self._announce(run_id))
+
+    def may_answer(
+        self,
+        run: dict[str, Any],
+        approver: str,
+        *,
+        approving: bool = False,
+        identified: bool = True,
+    ) -> None:
+        """Refuse whoever the step this run is waiting on is not for.
+
+        A routed request is answered step by step, each by a different member of the group
+        that step belongs to. One with no route is answered by anyone, once. `approving` adds
+        what holds for a yes only. `identified` is False where nobody signs in and the name
+        is whatever the caller wrote.
+        """
+        route, approvals = _waiting(run)
         needed = routing.slots(route)
-        if needed and not system:
-            # A routed request is answered step by step, each by a different member of the
-            # group that step belongs to.
-            given = [a["approver"] for a in run.get("approvals") or [] if a["approved"]]
-            group = needed[min(len(given), len(needed) - 1)]
-            if answer.approver in given:
-                raise NotYourDecision(f"{answer.approver} already approved this request")
-            # A key is never a member of a group, even when a group lists a name like its own.
-            is_key = answer.approver.startswith("key:")
-            if is_key or answer.approver not in self.get_routing().members(group):
-                raise NotYourDecision(f"This step is for the {group} group")
+        if not needed:
+            # Anyone, once, would otherwise let one person send a request again and be the
+            # only one to look at the copy. Without sign-in there is no telling who is who.
+            if approving and identified and run.get("rerun_by") == approver:
+                raise NotYourDecision(
+                    "The person who sent a request again cannot be the one to approve it"
+                )
+            return
+        given = [a["approver"] for a in approvals]
+        group = needed[min(len(given), len(needed) - 1)]
+        if approver in given:
+            raise NotYourDecision(f"{approver} already approved this request")
+        # A key is never a member of a group, even when a group lists a name like its own.
+        if approver.startswith("key:") or approver not in self.get_routing().members(group):
+            raise NotYourDecision(f"This step is for the {group} group")
+        index = routing.waiting_stage(route, len(given))[0]
+        handed = [f for f in run.get("forwards") or [] if f.get("step") == index]
+        if approving and approver in [f.get("by") for f in handed]:
+            # Handing a step on says someone else should decide. Choosing the group and then
+            # answering as one of it would be picking who approves alongside oneself.
+            raise NotYourDecision(f"{approver} handed this step on and cannot approve it")
+
+    def _check_forward(self, run: dict[str, Any], to: str, by: str) -> None:
+        """Whether the step that is waiting may go to the group `to`. Changes nothing."""
+        route, approvals = _waiting(run)
+        at = routing.waiting_stage(route, len(approvals))
+        index, before = at or (0, 0)
+        doc = self.get_routing()
+        if to not in [g.name for g in doc.groups]:
+            raise BadAnswer(f"There is no group '{to}'")
+        if at and route[index]["group"] == to:
+            raise BadAnswer(f"This step is already for the {to} group")
+        handed = [f for f in run.get("forwards") or [] if f.get("step") == index]
+        if len(handed) >= routing.FORWARDS_PER_STEP:
+            raise RunConflict(
+                f"This step was already forwarded {routing.FORWARDS_PER_STEP} times. "
+                "Approve it, reject it or send it back."
+            )
+        # The step keeps asking for as many people as before, and nobody answers twice: the
+        # new group needs that many who have not approved an earlier step, for this step and
+        # for any later one that is already theirs. Whoever handed this step on, now or
+        # before, is not one of them.
+        new = routing.hand_over(route, approvals, [], to, "")[0]
+        asked = sum(s["approvals"] for s in new[index:] if s["group"] == to)
+        out = {a["approver"] for a in approvals[:before]} | {f.get("by") for f in handed} | {by}
+        free = set(doc.members(to)) - out
+        if len(free) < asked:
+            raise BadAnswer(
+                f"The {to} group has {len(free)} people who can still approve this, "
+                f"and it would need {asked}"
+            )
+
+    def _check_amount(self, run: dict[str, Any], amount: Decimal) -> None:
+        """Whether a request may be approved for `amount` instead of what it asked."""
+        if run.get("kind") != "request":
+            # This server carries those out itself, with the amount the rules were shown.
+            raise RunConflict("Only a request of a registered agent can be approved for less")
+        if run.get("amount") is None:
+            raise RunConflict("This request names no amount to approve less of")
+        if amount > Decimal(run["amount"]):
+            raise BadAnswer(
+                f"The amount approved cannot be above what was asked "
+                f"({run['amount']} {run.get('currency')})"
+            )
+
+    def resolve(
+        self,
+        run_id: str,
+        answer: ApprovalRequest,
+        *,
+        system: bool = False,
+        identified: bool = True,
+    ) -> None:
+        run = self.store.get_run(run_id) or {}
+        if not system:
+            yes = answer.action == "approve"
+            self.may_answer(run, answer.approver, approving=yes, identified=identified)
+        if run.get("status") == RunStatus.AWAITING_APPROVAL:
+            # Checked whole before anything is touched: an answer that does not fit changes
+            # nothing, and the request goes on waiting.
+            if answer.action == "forward":
+                self._check_forward(run, answer.forward_to, answer.approver)
+            if answer.amount is not None:
+                self._check_amount(run, answer.amount)
         if not self.store.claim_run(run_id, RunStatus.AWAITING_APPROVAL, _RESUMING):
             raise RunConflict(f"Run '{run_id}' is not awaiting approval")
         if run.get("kind") == "request":
             self._answer_request(run, answer)
             return
-        self._spawn(self.drive(run_id, Command(resume=answer.model_dump())))
+        resume = answer.given()
+        if answer.action == "forward":
+            # The graph holds the route: it is handed over there, and the run pauses again.
+            resume = {
+                "action": "forward",
+                "to": answer.forward_to,
+                "by": answer.approver,
+                "note": answer.note,
+            }
+        self._spawn(self.drive(run_id, Command(resume=resume)))
+
+    # -- what comes after an answer -----------------------------------------------
+    def run_again(
+        self,
+        run: dict[str, Any],
+        agent: agents.RegisteredAgent,
+        by: str,
+        note: str = "",
+    ) -> dict[str, Any]:
+        """Send a request again, as `agent`. `by` is who asks for it.
+
+        The copy is judged from nothing, and then held to more: it always waits for a person,
+        for at least the people the first one was waiting for (see `_held_to`). A request
+        that was still waiting is closed first, which only whoever may answer its step can
+        do, so there are never two of it and the approvals it had collected do not carry over.
+        """
+        if run.get("kind") != "request":
+            raise RunConflict("Only a request of a registered agent can be sent again")
+        made = [r for r in self.store.list_runs() if r.get("rerun_of") == run["id"]]
+        if len(made) >= RERUNS:
+            raise RunConflict(f"This request was already sent again {RERUNS} times")
+        waiting = run["status"] == RunStatus.AWAITING_APPROVAL
+        if waiting:
+            self.may_answer(run, by)
+        data = agents.RequestCreate(
+            agent=agent.id,
+            action=run["action"],
+            summary=run["summary"],
+            amount=run.get("amount"),
+            currency=run.get("currency"),
+            recipient=run.get("counterparty"),
+            message=run.get("message") or "",
+            fields=run.get("fields") or {},
+            follows=run.get("follows"),
+        )
+        new = new_id("run")
+        if waiting:
+            if not self.store.claim_run(run["id"], RunStatus.AWAITING_APPROVAL, _RESUMING):
+                raise RunConflict(f"Run '{run['id']}' is not awaiting approval")
+            # Refused before the new one is judged, so it is not history its own replacement
+            # could be a repeat of.
+            closed = {"superseded_by": new, "by": by, "note": note}
+            self.store.emit("request_superseded", closed, run["id"])
+            state = {
+                "decided_by": by,
+                "superseded_by": new,
+                "reason": f"Replaced by a new request ({new}).",
+            }
+            self._finish_request(run["id"], RunStatus.DENIED, state)
+        return self.start_request(agent, data, by, run_id=new, again=run, note=note)
+
+    def report_outcome(
+        self, run: dict[str, Any], data: agents.OutcomeReport, by: str | None
+    ) -> dict[str, Any]:
+        """Record what the agent says happened after the yes. The decision stays what it was."""
+        if run.get("kind") != "request" or run["status"] != RunStatus.COMPLETED:
+            raise RunConflict("Only a request that got a yes has an outcome to report")
+        if run.get("outcome"):
+            raise RunConflict("The outcome of this request was already reported")
+        said = data.model_dump(mode="json")
+        outcome = {k: said[k] for k in ("executed", "reference", "error")}
+        outcome |= {"at": utcnow().isoformat(), "reported_by": by}
+        if said["usage"]:
+            outcome["usage"] = said["usage"]
+        self.store.update_run(run["id"], run["status"], outcome=outcome)
+        self.store.emit("request_outcome", outcome, run["id"])
+        return self.store.get_run(run["id"])
 
     def expire_stale(self, now: datetime | None = None) -> list[str]:
         """Refuse every request that has waited longer than allowed. Returns the run ids."""
@@ -517,7 +776,9 @@ class Runtime:
             self.store.emit("run_failed", {"error": str(exc)}, run_id)
             return
 
-        state = {k: v for k, v in snapshot.values.items() if k not in ("run_id", "status")}
+        # `forwarded` is the graph's own note of what the last answer was.
+        inner = ("run_id", "status", "forwarded")
+        state = {k: v for k, v in snapshot.values.items() if k not in inner}
         if snapshot.next:
             state["waiting_since"] = utcnow().isoformat()
             self.store.update_run(run_id, RunStatus.AWAITING_APPROVAL, **state)
@@ -527,8 +788,10 @@ class Runtime:
                 else {"tool": state["current"]["tool"]}
             )
             self.store.emit("approval_requested", waiting, run_id)
-            # Announce it once per request, not once per step of a route.
-            if self.notifier and not state.get("approvals"):
+            # Announce it once per request, not once per step of a route, and again when a
+            # step went to another group.
+            handed = snapshot.values.get("forwarded")
+            if self.notifier and (handed or not state.get("approvals")):
                 self._spawn(self._announce(run_id))
             return
         status = snapshot.values.get("status", RunStatus.FAILED)

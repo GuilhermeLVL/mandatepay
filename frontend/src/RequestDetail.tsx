@@ -27,6 +27,8 @@ export function RequestDetail({
     { label: 'Kind of action', value: ACTION_LABEL[run.action ?? ''] ?? run.action ?? '', own: false },
   ]
   if (run.amount != null) facts.push({ label: 'Amount', value: money(run.amount, currency), own: true })
+  if (run.approved_amount != null)
+    facts.push({ label: 'Amount approved', value: money(run.approved_amount, currency), own: true })
   if (run.counterparty) facts.push({ label: 'Who receives', value: run.counterparty, own: true })
 
   return (
@@ -88,6 +90,39 @@ export function RequestDetail({
           </>
         )}
       </Sheet>
+
+      {run.status === 'completed' && (
+        <Sheet className="p-5">
+          <p className="eyebrow">What the agent did after the yes</p>
+          {run.outcome ? (
+            <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[11rem_1fr]">
+              <dt className="text-muted">Carried out</dt>
+              <dd className={`font-semibold ${run.outcome.executed ? '' : 'text-stop'}`}>
+                {run.outcome.executed ? 'yes' : 'no'}
+              </dd>
+              {run.outcome.reference && (
+                <>
+                  <dt className="text-muted">Reference</dt>
+                  <dd translate="no">{run.outcome.reference}</dd>
+                </>
+              )}
+              {run.outcome.error && (
+                <>
+                  <dt className="text-muted">Error</dt>
+                  <dd translate="no" className="break-words text-stop">
+                    {run.outcome.error}
+                  </dd>
+                </>
+              )}
+            </dl>
+          ) : (
+            <p className="mt-2 text-sm text-muted">
+              It has not said yet. An agent reports what happened with one more call, so a failure
+              after the yes shows here.
+            </p>
+          )}
+        </Sheet>
+      )}
 
       {run.message && (
         <Sheet className="p-5">

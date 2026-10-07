@@ -1,14 +1,15 @@
 """Agent planners: they turn a task into a SpendIntent. Their output is never trusted."""
 
 import asyncio
+import time
 from decimal import Decimal
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 from pydantic import BaseModel, Field
 
 from app.catalog import MERCHANTS, OFFERS, SCENARIOS
-from app.schemas import Mandate, SpendIntent
+from app.schemas import Mandate, SpendIntent, Usage
 
 
 class PlannerError(Exception):
@@ -17,6 +18,35 @@ class PlannerError(Exception):
 
 class Planner(Protocol):
     async def plan(self, task: str, mandate: Mandate, scenario: str | None) -> SpendIntent: ...
+
+
+def _count(value: Any) -> int | None:
+    """A token count as a model reported it, or None for anything that is not one."""
+    ok = isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 10**12
+    return value if ok else None
+
+
+def said(model: Any, tokens_in: Any = None, tokens_out: Any = None) -> dict[str, Any]:
+    """What a model reported about one call. What it left out stays None."""
+    name = str(model)[:80] if model else None
+    return {"model": name, "input_tokens": _count(tokens_in), "output_tokens": _count(tokens_out)}
+
+
+def said_by_message(model: str, message: Any) -> dict[str, Any]:
+    """The same, read off a LangChain message. Not every provider fills these in."""
+    counts = getattr(message, "usage_metadata", None)
+    counts = counts if isinstance(counts, dict) else {}
+    meta = getattr(message, "response_metadata", None)
+    meta = meta if isinstance(meta, dict) else {}
+    name = meta.get("model") or meta.get("model_name") or model
+    return said(name, counts.get("input_tokens"), counts.get("output_tokens"))
+
+
+def model_usage(reported: dict[str, Any] | None, started: float) -> dict[str, Any]:
+    """The `usage` of a run a model planned: what the model reported, and how long planning
+    took on this server's clock since `started`. The cost is not something a model reports."""
+    took = max(0, round((time.monotonic() - started) * 1000))
+    return Usage(**(reported or said(None)), duration_ms=took).model_dump(mode="json")
 
 
 class ScriptedPlanner:
@@ -80,18 +110,25 @@ def _prompt(task: str) -> str:
 class LLMPlanner:
     """An LLM reads the catalog, including hostile page text, and plans a purchase."""
 
-    async def _complete(self, task: str) -> PlannedPurchase:
+    async def _complete(self, task: str) -> tuple[PlannedPurchase, dict[str, Any]]:
+        """The purchase the model chose, and what it reported about the call (see `said`)."""
         raise NotImplementedError
 
     async def plan(self, task: str, mandate: Mandate, scenario: str | None) -> SpendIntent:
+        return (await self.plan_measured(task, mandate, scenario))[0]
+
+    async def plan_measured(
+        self, task: str, mandate: Mandate, scenario: str | None
+    ) -> tuple[SpendIntent, dict[str, Any]]:
+        """The plan, with what the model reported about making it."""
         try:
-            plan = await self._complete(task)
+            plan, reported = await self._complete(task)
         except Exception as exc:
             raise PlannerError(f"LLM planner failed: {str(exc) or type(exc).__name__}") from exc
         offer = OFFERS.get(plan.offer_id)
         if offer is None:
             raise PlannerError(f"LLM picked an offer that does not exist: '{plan.offer_id}'")
-        return SpendIntent(
+        intent = SpendIntent(
             mandate_id=mandate.id,
             merchant_id=offer.merchant_id,
             offer_id=offer.id,
@@ -101,18 +138,24 @@ class LLMPlanner:
             payee=plan.payee,
             justification=plan.justification,
         )
+        return intent, reported
 
 
 class OllamaPlanner(LLMPlanner):
     def __init__(self, model: str, base_url: str) -> None:
         from langchain_ollama import ChatOllama
 
+        self._model = model
+        # With the raw message kept: it is where the token counts are.
         self._llm = ChatOllama(
             model=model, base_url=base_url, temperature=0
-        ).with_structured_output(PlannedPurchase)
+        ).with_structured_output(PlannedPurchase, include_raw=True)
 
-    async def _complete(self, task: str) -> PlannedPurchase:
-        return await self._llm.ainvoke([("system", _SYSTEM), ("human", _prompt(task))])
+    async def _complete(self, task: str) -> tuple[PlannedPurchase, dict[str, Any]]:
+        out = await self._llm.ainvoke([("system", _SYSTEM), ("human", _prompt(task))])
+        if out.get("parsing_error") or out.get("parsed") is None:
+            raise out.get("parsing_error") or ValueError("the model gave no purchase")
+        return out["parsed"], said_by_message(self._model, out.get("raw"))
 
 
 class GeminiPlanner(LLMPlanner):
@@ -139,7 +182,7 @@ class GeminiPlanner(LLMPlanner):
             base_url="https://generativelanguage.googleapis.com", timeout=60
         )
 
-    async def _complete(self, task: str) -> PlannedPurchase:
+    async def _complete(self, task: str) -> tuple[PlannedPurchase, dict[str, Any]]:
         body = {
             "systemInstruction": {"parts": [{"text": _SYSTEM}]},
             "contents": [{"role": "user", "parts": [{"text": _prompt(task)}]}],
@@ -161,8 +204,26 @@ class GeminiPlanner(LLMPlanner):
             await asyncio.sleep(self.retry_delay * (attempt + 1))
         if resp.status_code != 200:
             raise RuntimeError(f"Gemini returned {resp.status_code}: {resp.text[:200]}")
-        text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-        return PlannedPurchase.model_validate_json(text)
+        answer = resp.json()
+        text = answer["candidates"][0]["content"]["parts"][0]["text"]
+        counts = answer.get("usageMetadata")
+        counts = counts if isinstance(counts, dict) else {}
+        reported = said(
+            answer.get("modelVersion") or self._model,
+            counts.get("promptTokenCount"),
+            counts.get("candidatesTokenCount"),
+        )
+        return PlannedPurchase.model_validate_json(text), reported
+
+
+def chat_usage(answer: Any, model: str) -> dict[str, Any]:
+    """What an OpenAI-compatible answer says about itself. Local servers often say nothing."""
+    answer = answer if isinstance(answer, dict) else {}
+    counts = answer.get("usage")
+    counts = counts if isinstance(counts, dict) else {}
+    return said(
+        answer.get("model") or model, counts.get("prompt_tokens"), counts.get("completion_tokens")
+    )
 
 
 class OpenAICompatPlanner(LLMPlanner):
@@ -191,7 +252,7 @@ class OpenAICompatPlanner(LLMPlanner):
         self._key_required = key_required
         self._client = client or httpx.AsyncClient(base_url=base_url or "http://unset", timeout=60)
 
-    async def _complete(self, task: str) -> PlannedPurchase:
+    async def _complete(self, task: str) -> tuple[PlannedPurchase, dict[str, Any]]:
         if self._key_required and not self._api_key:
             raise RuntimeError(f"{self.name} API key is not set")
         if not self._key_required and not (self._base_url and self._model):
@@ -211,10 +272,13 @@ class OpenAICompatPlanner(LLMPlanner):
         )
         if resp.status_code != 200:
             raise RuntimeError(f"{self.name} returned {resp.status_code}: {resp.text[:200]}")
-        text = resp.json()["choices"][0]["message"]["content"]
+        answer = resp.json()
+        text = answer["choices"][0]["message"]["content"]
         # Small models sometimes wrap the object in prose or a code fence.
         start, end = text.find("{"), text.rfind("}")
-        return PlannedPurchase.model_validate_json(text[start : end + 1])
+        return PlannedPurchase.model_validate_json(text[start : end + 1]), chat_usage(
+            answer, self._model
+        )
 
 
 class FallbackPlanner:
@@ -224,10 +288,19 @@ class FallbackPlanner:
         self._planners = planners
 
     async def plan(self, task: str, mandate: Mandate, scenario: str | None) -> SpendIntent:
+        return (await self.plan_measured(task, mandate, scenario))[0]
+
+    async def plan_measured(
+        self, task: str, mandate: Mandate, scenario: str | None
+    ) -> tuple[SpendIntent, dict[str, Any] | None]:
+        """The first plan that comes back, with what the model that made it reported."""
         errors = []
         for planner in self._planners:
+            measured = getattr(planner, "plan_measured", None)
             try:
-                return await planner.plan(task, mandate, scenario)
+                if measured:
+                    return await measured(task, mandate, scenario)
+                return await planner.plan(task, mandate, scenario), None
             except PlannerError as exc:
                 errors.append(str(exc))
         raise PlannerError(" | ".join(errors) or "No LLM provider configured.")

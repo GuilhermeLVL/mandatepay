@@ -46,6 +46,8 @@ ROUTE_SCOPES: dict[tuple[str, str], str] = {
     ("POST", "/toolkit/preview"): "requests:write",
     ("POST", "/requests"): "requests:write",
     ("POST", "/requests/preview"): "requests:write",
+    # What the agent did after the yes. Whose request it is, is checked at the route.
+    ("POST", "/requests/{run_id}/outcome"): "requests:write",
     # Read what was asked, what is waiting and what was recorded.
     ("GET", "/runs"): "requests:read",
     ("GET", "/runs/{run_id}"): "requests:read",
@@ -60,6 +62,8 @@ ROUTE_SCOPES: dict[tuple[str, str], str] = {
     ("POST", "/evidence/verify"): "requests:read",
     # Approve and reject.
     ("POST", "/approvals/{run_id}"): "decisions:write",
+    # Sending a request again closes the one that was waiting, which is deciding it.
+    ("POST", "/runs/{run_id}/again"): "decisions:write",
     # Read the rules and what the server is set up with.
     ("GET", "/routing"): "rules:read",
     ("GET", "/routing/observed"): "rules:read",

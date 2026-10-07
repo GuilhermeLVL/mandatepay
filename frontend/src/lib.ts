@@ -452,6 +452,11 @@ export function byPerson(run: Run): boolean {
 
 /** How a request stands, in one word. "Blocked" is the rules; a person's no is "Rejected". */
 export function statusOf(run: Run): { label: string; tone: Tone } {
+  // Sent back is not a no: the agent is expected to fix it and ask again.
+  if (run.returned) return { label: 'Sent back', tone: 'hold' }
+  if (run.superseded_by) return { label: 'Replaced', tone: 'neutral' }
+  // A yes the agent's own system then could not carry out.
+  if (run.outcome?.executed === false) return { label: 'Approved, then failed', tone: 'stop' }
   if (run.status === 'denied' && byPerson(run)) return { label: 'Rejected', tone: 'stop' }
   return STATUS[run.status]
 }

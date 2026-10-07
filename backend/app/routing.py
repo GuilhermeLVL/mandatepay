@@ -1244,3 +1244,60 @@ def _assess_request(
 def slots(route: list[dict[str, Any]]) -> list[str]:
     """One entry per approval a route asks for, in order: the group that has to give it."""
     return [stage["group"] for stage in route for _ in range(stage["approvals"])]
+
+
+def at_least(first: list[dict[str, Any]], second: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A route that asks for everyone `first` did and everyone `second` does.
+
+    The steps of `first` stay, in order, each with the larger number of people where `second`
+    names the same group. Steps of `second` for a group `first` did not name come after.
+    """
+    asked: dict[str, int] = {}
+    for stage in second:
+        asked[stage["group"]] = max(asked.get(stage["group"], 0), stage["approvals"])
+    kept = [s | {"approvals": max(s["approvals"], asked.get(s["group"], 0))} for s in first]
+    named = {s["group"] for s in first}
+    return [*kept, *(s for s in second if s["group"] not in named)]
+
+
+# How often one step may be handed on, so a request cannot be passed around forever.
+FORWARDS_PER_STEP = 3
+
+
+def waiting_stage(route: list[dict[str, Any]], done: int) -> tuple[int, int] | None:
+    """The step a route is on once `done` approvals are in: its index, and how many of those
+    approvals came before it. None for a route with no steps, which anyone answers once."""
+    before = 0
+    for index, stage in enumerate(route):
+        if done < before + stage["approvals"] or index == len(route) - 1:
+            return index, before
+        before += stage["approvals"]
+    return None
+
+
+def hand_over(
+    route: list[dict[str, Any]],
+    approvals: list[dict[str, Any]],
+    forwards: list[dict[str, Any]],
+    to: str,
+    by: str,
+    note: str = "",
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """The step that is waiting, given to another group to decide.
+
+    Returns the route, the approvals that stay, the list of hand-overs, and what the log says.
+    The step asks the new group for as many people as it asked the old one, and starts over:
+    what the old group had already given for it is dropped, what earlier steps got is kept.
+    """
+    at = waiting_stage(route, len(approvals))
+    if at is None:
+        index, kept, was = 0, [], None
+        route = [{"group": to, "approvals": 1}]
+    else:
+        index, before = at
+        kept, was = approvals[:before], route[index]["group"]
+        route = [*route[:index], route[index] | {"group": to}, *route[index + 1 :]]
+    dropped = [a.get("approver") for a in approvals[len(kept) :]]
+    entry = {"from": was, "to": to, "by": by, "note": note, "discarded": dropped}
+    handed = [*forwards, entry | {"step": index, "at": utcnow().isoformat()}]
+    return route, kept, handed, entry

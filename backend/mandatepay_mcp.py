@@ -7,10 +7,13 @@ validated and logged the same way. Set MANDATEPAY_URL if the backend is not on
 http://127.0.0.1:8000, and MANDATEPAY_CODE to an API key or, when sign-in is on, to an approver
 code. A key is the better choice: the assistant can then do what the key's scopes allow and no
 more, where a code gives it everything its owner can do. The tools here need rules:read,
-rules:write, requests:read and requests:write between them.
+rules:write, requests:read and requests:write between them; `run_again` alone needs
+decisions:write, which a key cannot hold together with requests:write.
 
 One thing is left out on purpose: there is no tool to approve or reject a request. Deciding is
 the one act reserved for a person, and an assistant that could do it would undo the product.
+Nor is there one to hand a request to another group or send it back. `run_again` decides
+nothing: the copy it makes always waits for a person, for at least the people the first one did.
 """
 
 import os
@@ -79,7 +82,12 @@ def get_rules() -> dict[str, Any]:
 
 @server.tool()
 def list_waiting() -> list[dict[str, Any]]:
-    """Requests stopped for a person: what is asked, why, who must answer and who already did."""
+    """Requests stopped for a person: what is asked, why, who must answer and who already did.
+
+    `route` is the route as it is now; `forwards` lists each time a step of it was handed to
+    another group (`from`, `to`, `by`, `note`). `rerun_of` is set on a copy of an earlier
+    request, which the person in `rerun_by` sent again.
+    """
     waiting = []
     for run in _call("GET", "/approvals"):
         current = run.get("current") or {}
@@ -100,6 +108,9 @@ def list_waiting() -> list[dict[str, Any]]:
                 "reasons": route.get("reasons") or failed,
                 "route": route.get("route", []),
                 "approved_so_far": [a["approver"] for a in run.get("approvals") or []],
+                "forwards": run.get("forwards") or [],
+                "rerun_of": run.get("rerun_of"),
+                "rerun_by": run.get("rerun_by"),
             }
         )
     return waiting
@@ -113,7 +124,14 @@ def get_dossier(run_id: str) -> dict[str, Any]:
 
 @server.tool()
 def get_run(run_id: str) -> dict[str, Any]:
-    """Everything recorded about one task: what was asked, each step and how it ended."""
+    """Everything recorded about one task: what was asked, each step and how it ended.
+
+    On a request of a registered agent, beyond the status: `returned` (a person sent it back,
+    the note is in `reason`), `approved_amount` (the yes is for less than `amount`),
+    `forwards` (steps handed to another group), `rerun_of` / `rerun_by` / `superseded_by`
+    (a copy and the request it replaced), `follows`, `usage` and `outcome` (what the agent
+    said it cost and what it did after the yes; `outcome.executed` false is a failure).
+    """
     return _call("GET", f"/runs/{run_id}")
 
 
@@ -448,6 +466,18 @@ def remove_agent(agent_id: str) -> dict[str, Any]:
     return _call("DELETE", f"/agents/{agent_id}")
 
 
+def _usage(model, input_tokens, output_tokens, cost, duration_ms):
+    """What something cost the agent, or None when nothing was said about it."""
+    said = {
+        "model": model,
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "cost": None if cost is None else str(cost),
+        "duration_ms": duration_ms,
+    }
+    return said if any(v is not None for v in said.values()) else None
+
+
 def _request(agent, summary, action, amount, currency, recipient, message, fields):
     return {
         "agent": agent,
@@ -494,13 +524,69 @@ def send_request(
     recipient: str | None = None,
     message: str = "",
     fields: dict[str, str] | None = None,
+    follows: str | None = None,
+    model: str | None = None,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    cost: float | None = None,
+    duration_ms: int | None = None,
 ) -> dict[str, Any]:
     """Ask, as a registered agent, whether an action may go ahead. MandatePay judges and
     records it and executes nothing. The run that comes back says `completed` (it may go
     ahead), `awaiting_approval` (a person has to answer; read it again with `get_run`) or
-    `denied`. Parameters are those of `preview_request`."""
+    `denied`. Parameters are those of `preview_request`, plus two that change no verdict.
+
+    `follows` is the id of an earlier run this one comes after. `model`, `input_tokens`,
+    `output_tokens`, `cost` (in USD) and `duration_ms` say what getting to this request cost
+    the agent; they are recorded as told and never checked.
+
+    Read the run that comes back, not only its status: `returned` on a `denied` run means a
+    person sent it back with a note in `reason` (fix that and ask again); `approved_amount`
+    on a `completed` run means the yes is for that amount and no more. After acting, call
+    `report_outcome`.
+    """
     body = _request(agent, summary, action, amount, currency, recipient, message, fields)
+    body |= {"follows": follows}
+    body |= {"usage": _usage(model, input_tokens, output_tokens, cost, duration_ms)}
     return _call("POST", "/requests", body)
+
+
+@server.tool()
+def report_outcome(
+    run_id: str,
+    executed: bool,
+    reference: str | None = None,
+    error: str | None = None,
+    model: str | None = None,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    cost: float | None = None,
+    duration_ms: int | None = None,
+) -> dict[str, Any]:
+    """Say what the agent did after a request got a yes: carried out (`executed`, with a
+    `reference` such as a payment id) or not (with the `error`). Once per request, and only
+    for one that is `completed`. The cost parameters are those of `send_request`, here for
+    what carrying it out cost. It is the agent's word: recorded, shown, never checked."""
+    body = {"executed": executed, "reference": reference, "error": error}
+    body |= {"usage": _usage(model, input_tokens, output_tokens, cost, duration_ms)}
+    return _call("POST", f"/requests/{run_id}/outcome", body)
+
+
+@server.tool()
+def run_again(
+    run_id: str, agent: str | None = None, note: str = "", approver: str = "operator"
+) -> dict[str, Any]:
+    """Send a request of a registered agent again as it was, as the same agent or as `agent`.
+
+    The copy is judged like a new request and then always waits for a person, for at least
+    the people the first one needed, and whoever sent it again is not the one person who
+    approves it. A request that was still waiting is closed first (`denied`, with
+    `superseded_by`), which only someone who may answer its current step can do. Needs a
+    personal code or a key with decisions:write. `approver` names who asks where sign-in is
+    off; with sign-in on the code or key does.
+    """
+    body = {"agent": agent, "note": note, "approver": approver}
+    return _call("POST", f"/runs/{run_id}/again", body)
 
 
 @server.tool()

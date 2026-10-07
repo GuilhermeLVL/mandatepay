@@ -8,7 +8,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { agentName } from './agents'
+import { agentName, registeredAgents } from './agents'
 import { api } from './api'
 import { Decide } from './Decide'
 import { SIGNALS } from './Dossier'
@@ -98,6 +98,14 @@ export function DecisionPanel({
   const approved = (run.approvals ?? []).filter((a) => a.approved).map((a) => a.approver)
   const { turn, approvers } = useTurn(route, approved)
 
+  // The groups there are, for handing the step to another one.
+  const [groups, setGroups] = useState<string[]>([])
+  useEffect(() => {
+    api.routing().then(
+      (doc) => setGroups(doc.groups.map((g) => g.name)),
+      () => {},
+    )
+  }, [])
   // Signs in the message itself belong next to the reasons, not a click away.
   const [signals, setSignals] = useState<string[]>([])
   // The same amount, already let through for the same party: the look of a duplicate.
@@ -235,6 +243,12 @@ export function DecisionPanel({
           }
           rejectLabel={support || asked ? 'Reject' : 'Reject payment'}
           outside={asked}
+          more={{
+            groups: groups.filter((g) => g !== turn),
+            asked: asked && amount != null ? { amount: String(amount), currency } : undefined,
+            agents: asked ? registeredAgents().map((a) => ({ id: a.id, name: a.name })) : undefined,
+            agent: run.agent,
+          }}
           effect={
             <>
               {asked ? (

@@ -60,6 +60,45 @@ These hold for requests that go through MandatePay. Each one names where the cod
 | The key that sends requests can never approve, change rules or register agents. | Scopes in `backend/app/keys.py`; `requests:write` excludes `decisions:write` and `rules:write` |
 | Nothing a request carries is executed, followed or sent anywhere: its texts are stored, shown and tested by rules, with fixed size limits. No network call is made for a request. | `RequestCreate` in `backend/app/agents.py` |
 | A waiting request survives a restart: its whole state is its row in the run table. | `Runtime.start_request` |
+| Two copies of a request arriving together are judged one after the other, and the second sees the first. | `send_request` in `backend/app/main.py` is `async` and `Runtime.start_request` has no `await` |
+| A request sent again never goes through alone, never needs fewer approvals than the one it copies, and is not approved by the person who sent it when anyone could. | `Runtime._held_to`, `Runtime.may_answer`, `routing.at_least` |
+| An outcome is reported once, only for a request that got a yes, and by a tied key only for its own agent. | `report_outcome` in `backend/app/main.py`, `Runtime.report_outcome` |
+
+### Answers other than yes and no
+
+The same check decides who may approve, reject, send back or hand on the step a run is
+waiting on (`Runtime.may_answer` in `backend/app/service.py`): a member of that step's group
+who has not already approved the request, never a key. The key of an agent holds
+`requests:write`, which cannot go with `decisions:write`, so it reaches none of them.
+
+| Guarantee | Where |
+| :-- | :-- |
+| Handing a step to another group keeps the number of approvals it needs, skips no step, and is refused for a group with too few people left to give them. | `routing.hand_over`, `Runtime._check_forward` |
+| Whoever hands a step on cannot then approve it, so nobody picks a group in order to answer as one of it. | `Runtime.may_answer` |
+| A step is handed on at most 3 times per run. | `routing.FORWARDS_PER_STEP` |
+| For the two built-in agents the hand-over is an answer the workflow itself takes: the new route is in the checkpoint, so it holds across a restart and is what decides when the run may execute. | `human_approval` in `backend/app/graph/build.py` and `backend/app/toolkit/graph.py` |
+| An approval for a smaller amount is above zero and never above what was asked; across approvers the lowest is kept, so it only goes down. It exists only for requests this server does not execute. | `ApprovalRequest` in `backend/app/schemas.py`, `Runtime._check_amount`, `Runtime._answer_request` |
+| A run that was sent back is not executed, whatever the base rules made of it. | `execute` in `backend/app/toolkit/graph.py`, `deny` in `backend/app/graph/build.py` |
+
+### Sending a request again
+
+`POST /runs/{run_id}/again` lets a person repeat a request and choose the agent it is sent
+as. Left at "judge it like a new one", that would be a way past approvers: take a request
+waiting for two people of Finance, send it again as an agent whose limit is high, and it
+would complete with nobody from Finance looking. So a copy is judged like a new request and
+then held to four more rules, none of which a setting turns off:
+
+1. It never completes alone: ALLOW becomes REVIEW.
+2. Its route contains every step of the route of the request it copies, with at least as
+   many approvals each, plus whatever the new judging adds. A chain of copies therefore
+   cannot shed a step.
+3. Closing a request that is still waiting takes someone who may answer its current step.
+4. When the copy can be answered by anyone, the person who sent it again cannot be the one
+   who approves it.
+
+What remains: the approvals the first request had collected are gone (the route starts
+over), and a copy is a new request with the same content, sent by a person. Its
+`run_started` entry says who (`rerun_by`) and of what (`rerun_of`).
 
 ### Buying agent
 
@@ -323,6 +362,28 @@ because a packet holds the entries of one run only.
   one payee (`billing@acme.example`, `billing+1@acme.example`) are two recipients, so
   `recipient.count_*` and `recipient.sum_*` rules can be avoided by varying it; a rule on
   `recipient.first_time` then catches each new spelling.
+- **What an agent reports is not checked.** `usage` (model, tokens, cost, duration), the
+  `outcome` it reports after a yes (`executed`, `reference`, `error`) and the run it says it
+  `follows` are its own word, like the request. They are size-limited, stored, shown and
+  never interpolated into anything that is executed; no rule can read them; only
+  `executed`/`failed` reaches the CSV export, and every CSV cell is defused. An agent can
+  report `executed: true` for something it never did, or report nothing.
+- **A yes for a smaller amount is a record, not an enforcement.** MandatePay executes nothing
+  for a registered agent: the agent has to read `approved_amount`. One that only checks for
+  `completed` pays what it asked. The rules are not run again for the smaller amount, so a
+  rule that treats small amounts more strictly does not get a second look.
+- **Handing a step on changes who decides.** That is its purpose, and one entitled person
+  does it alone: a member of Finance can send a Finance step to any group with enough people,
+  and an approval a colleague already gave for that step is discarded. The number of
+  approvals does not go down, the person who handed it on is out, it is bounded at 3 and
+  every hand-over is in the log with who did it; the choice of group is still theirs. A
+  later step whose only members already approved an earlier one can be left with nobody to
+  answer it, as a rule can; the request then waits until it times out.
+- **With sign-in off, names are whatever the caller writes.** The rules about who may answer,
+  hand on or send again are held against the name in the body, which anyone can choose, and
+  the rule that who sent a request again does not approve it alone is not applied at all.
+- **A note on a plain approval or rejection has no size limit**, unlike the notes of `return`
+  and `forward`. It is stored in the log as sent.
 - **A key tied to no agent sends as any registered agent**, so it can pick the one with the
   highest limit, and a rule on `agent` does not hold it. Tie each agent's key to its agent.
 - **History counts what went through, not what is waiting.** Several requests to one

@@ -7,6 +7,7 @@ changes anything happens in `execute`, after the person answered.
 """
 
 import json
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
@@ -15,6 +16,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from app import routing
+from app.planner import model_usage
 from app.schemas import RunStatus
 from app.store import Store
 from app.toolkit.demo import SCENARIOS, custom_calls
@@ -41,6 +43,14 @@ class ToolkitState(TypedDict, total=False):
     approval: dict[str, Any] | None
     # Answers collected so far for the call that is waiting, when its route asks for several.
     approvals: list[dict[str, Any]]
+    # Every time the waiting call's step was handed to another group, and whether the last
+    # answer was one of those.
+    forwards: list[dict[str, Any]]
+    forwarded: bool
+    # A refusal that asks for the task to be fixed and asked again.
+    returned: bool
+    # What the model that planned reported about itself. Absent when no model planned.
+    usage: dict[str, Any]
     # For the record of the run: who or what decided its last action, and its amount.
     decided_by: str
     amount: str | None
@@ -102,6 +112,7 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
     async def agent(state: ToolkitState) -> ToolkitState:
         run_id = state["run_id"]
         script = SCENARIOS.get(state.get("scenario") or "")
+        usage = None
         try:
             if state.get("custom"):
                 calls = custom_calls(state["custom"])
@@ -110,12 +121,21 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
             elif deps.planner is None:
                 raise RuntimeError("No model is configured for free-form tasks.")
             else:
-                calls = (await deps.planner(state["task"]))[:MAX_CALLS]
+                started = time.monotonic()
+                # Only a planner that asks a model has something to report about one.
+                measured = getattr(deps.planner, "measured", None)
+                if measured:
+                    calls, said = await measured(state["task"])
+                    usage = model_usage(said, started)
+                else:
+                    calls = await deps.planner(state["task"])
+                calls = calls[:MAX_CALLS]
         except Exception as exc:
             reason = f"The agent could not plan: {str(exc) or type(exc).__name__}"
             return {"status": RunStatus.FAILED.value, "reason": reason, "calls": []}
-        store.emit("agent_plan", {"calls": calls}, run_id)
-        return {"calls": calls, "index": 0, "results": []}
+        told = {"usage": usage} if usage else {}
+        store.emit("agent_plan", {"calls": calls} | told, run_id)
+        return {"calls": calls, "index": 0, "results": []} | told
 
     def guard_check(state: ToolkitState) -> ToolkitState:
         planned = state["calls"][state["index"]]
@@ -153,26 +173,48 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
         elif decided_by and decided_by != (blocked or {}).get("rule"):
             applied = {k: current["routing"][k] for k in ("verdict", "rule", "route")}
             store.emit("rule_applied", applied | {"action": call.tool}, state["run_id"])
-        return {"current": current, "approvals": []}
+        return {"current": current, "approvals": [], "forwards": []}
 
     def human_approval(state: ToolkitState) -> ToolkitState:
         # Nothing may come before interrupt(): this node runs again from the top on resume.
         answer = interrupt({"call": state["current"]})
+        if answer.get("action") == "forward":
+            # Nobody decided: the step goes to another group and the run pauses here again.
+            route, kept, forwards, entry = routing.hand_over(
+                _route(state),
+                state.get("approvals") or [],
+                state.get("forwards") or [],
+                answer["to"],
+                answer["by"],
+                answer.get("note", ""),
+            )
+            store.emit("approval_forwarded", entry, state["run_id"])
+            current = state["current"]
+            routed = (current.get("routing") or {}) | {"route": route}
+            return {
+                "current": current | {"routing": routed},
+                "approvals": kept,
+                "forwards": forwards,
+                "forwarded": True,
+            }
         approvals = [*state.get("approvals", []), answer]
         needed = routing.slots(_route(state))
         if answer["approved"] and needed:
             step = {"approver": answer.get("approver"), "group": needed[len(approvals) - 1]}
             store.emit("approval_recorded", step | {"of": len(needed)}, state["run_id"])
-        return {"approval": answer, "approvals": approvals}
+        return {"approval": answer, "approvals": approvals, "forwarded": False}
 
     def _stopped(call: ToolCall, status: str, reasons: list[str], answer=None) -> str:
         """A call the conditional rules or a person stopped where the guard alone would not."""
         run_id = call_run[call.id]
         store.emit("tool_call_decided", call.model_dump(mode="json", exclude={"untrusted"}), run_id)
+        flag = {"returned": True} if answer and answer.get("returned") else {}
         if answer:
             reviewed = {"id": call.id, "approved": False, "approver": answer.get("approver")}
-            store.emit("tool_call_reviewed", reviewed | {"note": answer.get("note", "")}, run_id)
+            reviewed |= {"note": answer.get("note", "")} | flag
+            store.emit("tool_call_reviewed", reviewed, run_id)
         blocked = {"id": call.id, "tool": call.tool, "status": status, "reasons": reasons}
+        blocked |= flag
         store.emit("tool_call_blocked", blocked, run_id)
         return json.dumps({"status": status, "executed": False, "tool": call.tool} | blocked)
 
@@ -187,6 +229,10 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
         base = call.decision.verdict
         if route.get("verdict") == Verdict.DENY and base is not Verdict.DENY:
             raw = _stopped(call, "denied", route["reasons"])
+        elif last and last.get("returned"):
+            # Sent back to be fixed: it does not run, whatever the base rules made of it.
+            note = f"Sent back by {last.get('approver')}: {last.get('note', '').strip()}"
+            raw = _stopped(call, "rejected", [note], last)
         elif last and not last["approved"] and base is Verdict.ALLOW:
             # A rule sent to a person something the base policy allows, and they said no.
             note = f"Rejected by {last.get('approver')}. {last.get('note', '')}".strip()
@@ -211,6 +257,8 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
             raw = deps.guard(state["run_id"]).execute(call, approval)
         planned = state["calls"][state["index"]]
         result = {"tool": call.tool, "why": planned.get("why", ""), **_outcome(raw)}
+        if last and last.get("returned"):
+            result["returned"] = True
         decided: ToolkitState = {}
         if call.risk is not Risk.READ:
             people = ", ".join(a.get("approver", "") for a in answers)
@@ -233,7 +281,8 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
         blocked = [r for r in state.get("results", []) if r["outcome"] in ("denied", "rejected")]
         if blocked:
             reason = " ".join(blocked[0]["reasons"])
-            return {"status": RunStatus.DENIED.value, "reason": reason}
+            flag = {"returned": True} if blocked[0].get("returned") else {}
+            return {"status": RunStatus.DENIED.value, "reason": reason} | flag
         if any(o in ("failed", "unknown", "in_progress") for o in outcomes):
             return {"status": RunStatus.FAILED.value, "reason": "A PayPal call did not go through."}
         return {"status": RunStatus.COMPLETED.value}
@@ -248,6 +297,8 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
         return "human_approval" if verdict == Verdict.REVIEW else "execute"
 
     def after_human(state: ToolkitState) -> Literal["human_approval", "execute"]:
+        if state.get("forwarded"):
+            return "human_approval"
         answers = state["approvals"]
         needed = len(routing.slots(_route(state)))
         # One refusal ends it; otherwise keep asking until every step of the route is filled.

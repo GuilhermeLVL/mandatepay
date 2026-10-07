@@ -118,6 +118,32 @@ the limit its owner set, an `allow` rule never applies to it, and a person who a
 it labelled as unchecked. `deny` and `review` rules, routes, groups, the dossier, evidence and
 the log work as for the other two. See [API: registered agents](api.md#registered-agents).
 
+Around that one question and its answer there is a little more:
+
+- **Before:** the request can say what getting to it cost the agent (`usage`) and which
+  earlier run it comes after (`follows`), such as the order a payment settles.
+- **After:** the agent reports what it did with the yes (`POST /requests/{run_id}/outcome`).
+  The decision stays `completed`; an outcome with `executed: false` is the failure a person
+  sees.
+- **Again:** a person can send a request again as it was, as the same agent or another
+  (`POST /runs/{run_id}/again`). The copy always waits for a person, for at least the people
+  the first one needed.
+
+All of it is the agent's word, recorded and shown, never checked.
+
+### What a person can answer
+
+Yes and no are two of four answers ([API](api.md#post-approvalsrun_id)):
+
+| Answer | What happens |
+| :-- | :-- |
+| Approve | The step is filled; the run goes on to the next step, or ahead. For a registered agent's request the yes can be for a smaller amount (`approved_amount`). |
+| Reject | The run ends `denied`. |
+| Send back | The run ends `denied` with `returned: true` and a note: fix this and ask again. |
+| Forward | The step goes to another group, which has to give as many approvals. The run keeps waiting. |
+
+Only someone who may approve the step that is waiting can give any of them.
+
 ### Support agent
 
 The support agent works on a shop's PayPal account by calling tools of the

@@ -314,6 +314,87 @@ export const TOPICS: Topic[] = [
       },
     ],
     action: { label: t('Open the rules', 'Abrir as regras', 'Abrir las reglas'), view: 'rules' },
+    next: 'agents',
+  },
+  {
+    id: 'agents',
+    title: t('Your own agents, the Lab and the trace', 'Os seus agentes, o Lab e o rastro', 'Tus agentes, el Lab y el rastro'),
+    lead: t(
+      'Register an agent of yours, give it rules from a template, and follow what happens to each request.',
+      'Registre um agente seu, dê a ele regras a partir de um modelo e acompanhe o que acontece com cada pedido.',
+      'Registra un agente tuyo, dale reglas a partir de una plantilla y sigue lo que pasa con cada petición.',
+    ),
+    time: t('10 minutes', '10 minutos', '10 minutos'),
+    parts: [
+      {
+        heading: t('Add an agent', 'Adicionar um agente', 'Añadir un agente'),
+        steps: [
+          {
+            text: t(
+              'Open Agents and look under "Add an agent". Each one is a kind of work (accounts payable, purchasing, billing, collections, deal desk, commissions, expenses, subscriptions, disputes, tax checks for Brazil) and comes with the rules for the problems of that work. Click one to see its rules and the request it sends, then "Add this agent".',
+              'Abra Agentes e veja "Adicionar um agente". Cada um é um tipo de trabalho (contas a pagar, compras, faturamento, cobrança, mesa de negócios, comissões, despesas, assinaturas, disputas, fiscal Brasil) e vem com as regras para os problemas desse trabalho. Clique em um para ver as regras e o pedido que ele envia, depois em "Adicionar este agente".',
+              'Abre Agentes y mira "Añadir un agente". Cada uno es un tipo de trabajo (cuentas por pagar, compras, facturación, cobranza, mesa de negocios, comisiones, gastos, suscripciones, disputas, fiscal Brasil) y viene con las reglas para los problemas de ese trabajo. Haz clic en uno para ver sus reglas y la petición que envía, y luego en "Añadir este agente".',
+            ),
+          },
+          {
+            text: t(
+              'On the page of the agent, set up to what amount a request goes through with nobody looking. Until you do, every request with money waits for a person. Its rules start as "Only observing": they record what they would do and decide nothing until you set them to "Active" in Rules.',
+              'Na página do agente, defina até que valor um pedido passa sem ninguém olhar. Enquanto você não definir, todo pedido com dinheiro espera uma pessoa. As regras dele começam em "Só observando": registram o que fariam e não decidem nada até você mudá-las para "Ativa" em Regras.',
+              'En la página del agente, define hasta qué importe una petición pasa sin que nadie mire. Hasta entonces, toda petición con dinero espera a una persona. Sus reglas empiezan en "Solo observa": registran lo que harían y no deciden nada hasta que las pongas en "Activa" en Reglas.',
+            ),
+          },
+          {
+            text: t(
+              'Your agent asks before each action with one call, saying what it wants to do, how much, to whom, and the fields of your business the rules read. The answer is yes, no or wait. This server judges and keeps the record; your own system carries the action out, and can report back what happened.',
+              'O seu agente pergunta antes de cada ação com uma chamada, dizendo o que quer fazer, quanto, para quem, e os campos do seu negócio que as regras leem. A resposta é sim, não ou espere. Este servidor julga e guarda o registro; o seu sistema executa a ação e pode informar depois o que aconteceu.',
+              'Tu agente pregunta antes de cada acción con una llamada, diciendo lo que quiere hacer, cuánto, a quién, y los campos de tu negocio que leen las reglas. La respuesta es sí, no o espera. Este servidor juzga y guarda el registro; tu propio sistema ejecuta la acción y puede informar después de lo que pasó.',
+            ),
+            code: 'curl -X POST http://127.0.0.1:8000/requests \\\n  -H "Authorization: Bearer $MANDATEPAY_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d \'{"agent": "payables", "action": "money_out", "summary": "Pay invoice INV-2041", "amount": "1840.00", "recipient": "billing@acme.example", "fields": {"invoice_number": "INV-2041"}}\'',
+          },
+        ],
+      },
+      {
+        heading: t('Rules from a template', 'Regras a partir de um modelo', 'Reglas a partir de una plantilla'),
+        points: [
+          t(
+            'In Rules, "Start from a template" opens a library by area: support and refunds, purchasing and payables, billing and collections, sales, expenses, Brazil. Each template is named after the problem it is for and says which fields the agent has to send.',
+            'Em Regras, "Começar de um modelo" abre uma biblioteca por área: atendimento e reembolsos, compras e contas a pagar, faturamento e cobrança, vendas, despesas, Brasil. Cada modelo tem o nome do problema que resolve e diz quais campos o agente precisa enviar.',
+            'En Reglas, "Empezar con una plantilla" abre una biblioteca por área: soporte y reembolsos, compras y cuentas por pagar, facturación y cobranza, ventas, gastos, Brasil. Cada plantilla lleva el nombre del problema que resuelve y dice qué campos tiene que enviar el agente.',
+          ),
+          t(
+            'A rule can look at what happened before: whether money ever went to this recipient, how often and how much in the last day, week or month, and whether a value such as an invoice number was already sent.',
+            'Uma regra pode olhar o que aconteceu antes: se já saiu dinheiro para este destinatário, quantas vezes e quanto no último dia, semana ou mês, e se um valor como o número da fatura já foi enviado.',
+            'Una regla puede mirar lo que pasó antes: si ya salió dinero a este destinatario, cuántas veces y cuánto en el último día, semana o mes, y si un valor como el número de factura ya se envió.',
+          ),
+        ],
+      },
+      {
+        heading: t('Follow what happens', 'Acompanhar o que acontece', 'Seguir lo que pasa'),
+        points: [
+          t(
+            'Lab draws everything as one picture: who asks, the rules in order, what becomes of a request, how it ends, and how many requests took each way. Click a part to see what it does. Pick a request to light up the way it went.',
+            'O Lab desenha tudo em uma figura só: quem pede, as regras em ordem, o que acontece com o pedido, como termina, e quantos pedidos foram por cada caminho. Clique numa parte para ver o que ela faz. Escolha um pedido para acender o caminho que ele fez.',
+            'El Lab lo dibuja todo en una sola figura: quién pide, las reglas en orden, qué pasa con la petición, cómo termina, y cuántas peticiones fueron por cada camino. Haz clic en una parte para ver qué hace. Elige una petición para iluminar el camino que siguió.',
+          ),
+          t(
+            'Every request page has "Step by step": what came in, what the rules and people did, what went out, the time between steps, the time spent waiting for a person, and the cost the agent reports. A step that failed is in red.',
+            'Toda página de pedido tem "Passo a passo": o que chegou, o que as regras e as pessoas fizeram, o que saiu, o tempo entre os passos, o tempo esperando uma pessoa e o custo que o agente informa. Um passo que falhou fica em vermelho.',
+            'Toda página de petición tiene "Paso a paso": lo que llegó, lo que hicieron las reglas y las personas, lo que salió, el tiempo entre pasos, el tiempo esperando a una persona y el coste que informa el agente. Un paso que falló sale en rojo.',
+          ),
+          t(
+            'History has "Analysis": where every request went, which rules stop what people approve anyway, how the agents are running and what failed, who receives most of the money, and what an auditor should look at.',
+            'O Histórico tem "Análise": para onde foi cada pedido, quais regras param o que as pessoas aprovam mesmo assim, como os agentes estão funcionando e o que falhou, quem recebe a maior parte do dinheiro, e o que um auditor deveria olhar.',
+            'El Historial tiene "Análisis": adónde fue cada petición, qué reglas detienen lo que la gente aprueba de todos modos, cómo funcionan los agentes y qué falló, quién recibe la mayor parte del dinero, y qué debería mirar un auditor.',
+          ),
+          t(
+            'In Decide, besides yes and no, you can send a request back to the agent with a note, hand it to another group, approve a smaller amount, or have it judged again after changing a rule.',
+            'Em Decidir, além de sim e não, você pode devolver um pedido ao agente com uma nota, encaminhá-lo a outro grupo, aprovar um valor menor ou mandar julgá-lo de novo depois de mudar uma regra.',
+            'En Decidir, además de sí y no, puedes devolver una petición al agente con una nota, pasarla a otro grupo, aprobar un importe menor o hacer que se juzgue de nuevo después de cambiar una regla.',
+          ),
+        ],
+      },
+    ],
+    action: { label: t('Open Agents', 'Abrir Agentes', 'Abrir Agentes'), view: 'agents' },
     next: 'real',
   },
   {
