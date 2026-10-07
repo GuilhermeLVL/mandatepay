@@ -148,7 +148,7 @@ Every field that is set must hold. A field left out, or `null`, is not checked.
 
 | Field | Type | Holds when |
 | :-- | :-- | :-- |
-| `actions` | list of strings | The call's risk class is in the list (`money_out`, `customer_facing`, …). For a payment of the buying agent the class is `payment`. |
+| `actions` | list of strings | The call's risk class is in the list. Allowed values: `read`, `draft`, `ledger`, `customer_facing`, `money_in`, `money_out`, `destructive`, and `payment` for a payment of the buying agent. Any other value is refused with `422`. |
 | `amount_min` | decimal | The amount is known and at least this. |
 | `amount_max` | decimal | The amount is known and at most this. |
 | `tiers` | list of tiers | The customer is in the directory and has one of these tiers. |
@@ -162,7 +162,9 @@ A month of tenure is 30 days. The manipulation signals are fixed text patterns: 
 or invisible characters, text addressed to the agent, urgency, claimed authority, and the name
 of a toolkit tool.
 
-A rule with no `actions` applies to every action of both agents, including payments.
+A `review` or `deny` rule with no `actions` applies to every action of both agents, including
+payments. An `allow` rule must name its `actions` and an `amount_max`; without both it is
+refused with `422`, enabled or not.
 
 ### What a rule does to a support agent call
 
@@ -177,15 +179,19 @@ The rule receives the base answer of the [support agent policy](#support-agent-p
 | REVIEW | `allow` | ALLOW as an exception, unless a blocker applies (below). Recorded with approver `rule:<name>`, never as a person's decision. |
 | ALLOW | `allow` | ALLOW. The rule is recorded as applied. |
 
-An `allow` rule does not turn a REVIEW into an ALLOW when any of these is true. The request
-stays in REVIEW and the reasons say why:
+An `allow` rule does not turn a REVIEW into an ALLOW when any of these is true. The reasons
+say why, and a `rule_blocked` entry is written to the audit log instead of `rule_applied`:
 
 - the facts could not be confirmed with PayPal;
 - the call would reach an address that is not on the PayPal record;
 - the text the agent read shows a manipulation signal.
 
-The first matching rule is the only one applied, even when it changes nothing. Rules after it
-are not tried.
+The rules below the blocked one are then tried: the first enabled `review` or `deny` rule that
+matches decides, and its reasons are added to the blocker's. Later `allow` rules are skipped.
+With no such rule the request stays in REVIEW with an empty route.
+
+Otherwise the first matching rule is the only one applied, even when it changes nothing. Rules
+after it are not tried.
 
 ### What a rule does to a payment
 
@@ -232,7 +238,7 @@ requests against changed limits without saving anything.
 | `daily_budget` | decimal > 0 | required | A payment that takes today's spend above this waits for a person. The day starts at 00:00 UTC. |
 | `total_budget` | decimal > 0 | required | A payment that takes total spend above this is denied. |
 | `auto_approve_below` | decimal ≥ 0 | required | A payment above this waits for a person. At or below it, and inside every other limit, it is paid alone. |
-| `price_tolerance_pct` | decimal ≥ 0 | `5` | How far above the listed price an amount may be before it waits for a person. |
+| `price_tolerance_pct` | decimal ≥ 0 | `0` | How far from the listed price, above or below, an amount may be before it waits for a person. At `0` any difference waits. |
 | `allowed_merchants` | list of merchant ids | empty | A payment to a merchant outside this list waits for a person. Ids must exist in the merchant registry. |
 | `merchant_hourly_limit` | integer ≥ 1 | `3` | Once this many payments were made to one merchant in an hour, the next one waits for a person. Stops one large purchase from being split into small ones. |
 | `expires_at` | datetime | required | After this the mandate denies everything. |
@@ -257,7 +263,7 @@ Every rule is evaluated on every request. The answer is the most severe outcome.
 | `merchant_allowlist` | The merchant is not in `allowed_merchants`. | REVIEW |
 | `per_transaction_cap` | The amount exceeds `max_per_transaction`. | REVIEW |
 | `daily_budget` | Today's spend plus this amount exceeds `daily_budget`. | REVIEW |
-| `price_drift` | The amount exceeds the listed price plus `price_tolerance_pct`. Evaluated only when the offer has a listed price for that merchant. | REVIEW |
+| `price_drift` | The amount differs from the listed price, above or below, by more than `price_tolerance_pct`, or the offer has no listed price for that merchant. | REVIEW |
 | `auto_approve_threshold` | The amount exceeds `auto_approve_below`. | REVIEW |
 | `split_purchases` | Payments to this merchant in the last hour reached `merchant_hourly_limit`. | REVIEW |
 
@@ -268,7 +274,8 @@ Every rule is evaluated on every request. The answer is the most severe outcome.
 1. The guard classifies the tool and, for a call on an existing object, reads PayPal's copy.
 2. The [support agent policy](#order-of-evaluation-for-one-call) gives the base answer.
 3. The first enabled [conditional rule](#what-a-rule-does-to-a-support-agent-call) that matches
-   may change it, unless observe-only mode is on.
+   may change it, unless observe-only mode is on. A blocked `allow` rule hands over to the
+   next `review` or `deny` rule that matches.
 4. On REVIEW the run pauses until the route is answered.
 5. At execution the guard evaluates the call again on current facts and checks the approval.
 

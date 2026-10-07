@@ -48,12 +48,28 @@ export interface Simulation {
   after: Record<Verdict, number>
 }
 
+/** The sign-in header, when someone is signed in. Every request to the server carries it. */
+export function authHeaders(): Record<string, string> {
+  const code = storedCode()
+  return code ? { Authorization: `Bearer ${code}` } : {}
+}
+
+/** Saves a file the server makes. A plain link could not send the sign-in header. */
+export async function download(path: string, filename: string): Promise<void> {
+  const resp = await fetch(`/api${path}`, { headers: authHeaders() })
+  if (!resp.ok) throw new Error(`Request failed (${resp.status})`)
+  const url = URL.createObjectURL(await resp.blob())
+  const link = Object.assign(document.createElement('a'), { href: url, download: filename })
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(`/api${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      ...(storedCode() ? { Authorization: `Bearer ${storedCode()}` } : {}),
+      ...authHeaders(),
       ...init?.headers,
     },
   })

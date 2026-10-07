@@ -52,23 +52,19 @@ Authorization: Bearer <your-approver-code>
 The server compares codes in constant time and maps the code to its name. On an approval, the
 name from the code replaces whatever `approver` the body carries.
 
-With sign-in on, these endpoints answer `401` without a valid code:
+**With sign-in on, every endpoint answers `401` without a valid code**, reads included: runs,
+the audit log and its live stream, the customer directory, evidence packets, starting runs,
+previews, the mandate simulation and the rules test. These stay open:
 
-| Endpoint |
-| :-- |
-| `POST /setup/check` |
-| `POST /mandates` |
-| `POST /mandates/{mandate_id}/revoke` |
-| `PUT /toolkit/policy` |
-| `PUT /routing` |
-| `POST /routing/customers/import` |
-| `POST /approvals/{run_id}` |
+| Endpoint | Why |
+| :-- | :-- |
+| `GET /health` | Says only that the server is up. |
+| `GET /me` | Lets a client find out that it has to sign in. |
+| `GET /docs`, `GET /redoc`, `GET /openapi.json` | The description of the API, not its data. |
 
-**Every other endpoint stays open with sign-in on.** That includes every `GET` (runs, the audit
-log, the customer directory, evidence packets), starting runs (`POST /agent/runs`,
-`POST /toolkit/runs`), the previews, the mandate simulation, the rules test and
-`POST /evidence/verify`. Sign-in controls who may decide and who may change rules. It does not
-make the data private.
+The code is read from the `Authorization` header only, never from the address. That includes
+`GET /audit/stream`: a browser's `EventSource` cannot send headers, so a browser client has to
+read the stream with `fetch`.
 
 All approvers have the same rights. There are no roles other than membership of a
 [group](rules.md#group), which decides who may answer a step of a route.
@@ -77,7 +73,7 @@ All approvers have the same rights. There are no roles other than membership of 
 
 ### The `X-Confirm` header on reset
 
-`POST /demo/reset` is not protected by a code. It exists only in demo mode, and it requires:
+`POST /demo/reset` exists only in demo mode, where there are no codes, and it requires:
 
 - the header `X-Confirm: restart-demo`, and
 - no `Origin` header, or an `Origin` listed in `CORS_ORIGINS`.
@@ -85,7 +81,7 @@ All approvers have the same rights. There are no roles other than membership of 
 A page on another site cannot add a custom header without the browser first asking the server,
 which CORS refuses. This stops a foreign web page from resetting your demo. It does not stop a
 person or a script with network access. `DEMO_RESET=false` or any `APPROVERS` value removes the
-endpoint's effect: it then answers `403`.
+endpoint's effect: it then answers `403` (`401` when sign-in is on and no code was sent).
 
 ### CORS
 
@@ -275,7 +271,7 @@ Creates and signs a mandate. Requires an approver code when sign-in is on.
 | `daily_budget` | decimal > 0 | yes | |
 | `total_budget` | decimal > 0 | yes | |
 | `auto_approve_below` | decimal ≥ 0 | yes | |
-| `price_tolerance_pct` | decimal ≥ 0 | no | `5` |
+| `price_tolerance_pct` | decimal ≥ 0 | no | `0` |
 | `allowed_merchants` | list of merchant ids | no | `[]` |
 | `merchant_hourly_limit` | integer ≥ 1 | no | `3` |
 | `expires_at` | datetime | yes | |
@@ -535,9 +531,10 @@ one), plus every step under `steps`.
 | `tool` | string | Tool of the deciding step. |
 | `verdict` | `ALLOW`, `REVIEW` or `DENY` | Answer after conditional rules. |
 | `reasons` | list of strings | Why. |
-| `rule` | object or null | `id` and `name` of the conditional rule that applied. |
+| `rule` | object or null | `id` and `name` of the conditional rule that applied. When an `allow` rule was blocked and no rule below it matched, the blocked rule. |
 | `route` | list of stages | Who would have to approve: `group`, `approvals`. |
 | `exception` | boolean | An `allow` rule let it through. |
+| `blocked` | object | Present when an `allow` rule matched but a protection stopped it: its `rule` and the `reasons`. |
 | `customer` | object or null | The directory entry of the subject, with `tenure_months`. |
 | `subject` | string or null | Who the request is about. |
 | `refunds_30d` | integer | Refunds this subject got in the last 30 days. |
@@ -619,7 +616,8 @@ becomes empty.
 **Response `200`** the saved document.
 
 **Errors** `401`; `422` two groups share a name, a rule names a group that does not exist, a
-stage asks for more people than its group has, or validation.
+stage asks for more people than its group has, a rule names an action that does not exist, an
+`allow` rule has no `actions` or no `amount_max`, or validation.
 
 ```bash
 curl -X PUT $BASE/routing -H "Content-Type: application/json" -d '{
@@ -936,14 +934,16 @@ curl "$BASE/audit?after=0&run_id=<run-id>"
 
 ### `GET /audit/verify`
 
-Recomputes the hash chain of the whole log.
+Recomputes the hash chain of the whole log and holds it against the signed head.
 
 **Response `200`** fields:
 
 | Field | Type | Meaning |
 | :-- | :-- | :-- |
-| `valid` | boolean | Every entry matches its hash and links to the one before. |
-| `broken_at_seq` | integer or null | `seq` of the first entry that does not. |
+| `valid` | boolean | Every entry matches its hash, links to the one before, follows it in `seq` with no gap, and the head fits the log. |
+| `broken_at_seq` | integer or null | `seq` of the first entry that does not. When every entry does but the head disagrees: the first missing `seq` if entries were cut from the end, the last `seq` otherwise. |
+| `head` | object or null | `count` (entries in the log), `last_hash` (hash of the last entry, 64 zeros for an empty log) and `signature` (Ed25519, base64). See [Security: the audit log](security.md#the-audit-log). |
+| `head_valid` | boolean | The head's signature verifies and its `count` and `last_hash` are those of the log as it is now. |
 | `public_key` | string | The server's Ed25519 public key, base64 of the 32 raw bytes. |
 
 ```bash
@@ -963,6 +963,8 @@ entries as they are written. The server looks for new entries every 0.3 seconds.
 
 **Response `200`** `text/event-stream`. Each event has `id` set to the entry's `seq` and `data`
 set to the entry as JSON.
+
+**Errors** `401` when sign-in is on and the `Authorization` header carries no valid code.
 
 ```bash
 curl -N "$BASE/audit/stream?after=0"

@@ -53,7 +53,9 @@ class MandateCreate(BaseModel):
     daily_budget: Decimal = Field(gt=0)
     total_budget: Decimal = Field(gt=0)
     auto_approve_below: Decimal = Field(ge=0)
-    price_tolerance_pct: Decimal = Field(default=Decimal("5"), ge=0)
+    # How far from the listed price, above or below, an amount may be with no person asked.
+    # Zero unless whoever signs the mandate chooses otherwise.
+    price_tolerance_pct: Decimal = Field(default=Decimal("0"), ge=0)
     allowed_merchants: list[str] = Field(default_factory=list)
     # Purchases at one merchant inside an hour before a human is asked. Stops an agent
     # from splitting one large purchase into many that each fit the auto-approve limit.

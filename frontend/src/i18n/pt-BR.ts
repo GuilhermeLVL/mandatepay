@@ -1395,6 +1395,11 @@ export const exact: Record<string, string> = {
   'Copied': 'Copiado',
   'Sign-in is on: send your personal code as Authorization: Bearer.': 'O login está ligado: envie o seu código pessoal como Authorization: Bearer.',
   'This server has no keys and no sign-in: anyone who reaches it can call it.': 'Este servidor não tem chaves nem login: quem o alcança pode chamá-lo.',
+  'An exception was not applied to this request': 'Uma exceção não foi aplicada a este pedido',
+  'The log started being signed from here': 'O registro passou a ser assinado a partir daqui',
+  'This server asks for a personal code': 'Este servidor pede um código pessoal',
+  'Nothing is shown and nothing can be started without one. Whoever runs the server hands the codes out.': 'Sem ele nada é mostrado e nada pode ser iniciado. Quem cuida do servidor distribui os códigos.',
+  'There is no listed price to compare the amount with.': 'Não há preço de tabela para comparar com o valor.',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
@@ -1413,6 +1418,8 @@ export const patterns: Pattern[] = [
   // Conditional rules
   [/^Rule '(.+)' sends it to (.+)\.$/, (m, tr) => `A regra '${m[1]}' manda para ${m[2].split(', then ').map(tr).join(', depois ')}.`],
   [/^Allowed by rule '(.+)'\.$/, "Liberado pela regra '$1'."],
+  [/^(?:Value error, )?Rule '(.+)' names an action that does not exist: (.+)\. Use one of: (.+)\.$/, "A regra '$1' cita uma ação que não existe: $2. Use uma destas: $3."],
+  [/^(?:Value error, )?Rule '(.+)' lets requests through without a person, so it has to name its actions and a maximum amount\.$/, "A regra '$1' deixa pedidos passarem sem uma pessoa, então precisa dizer as ações e um valor máximo."],
   [/^Rule '(.+)' never allows this\.$/, "A regra '$1' nunca permite isto."],
   [/^Rule '(.+)' would let it through\.$/, "A regra '$1' deixaria passar."],
   [/^This step is for the (.+) group$/, 'Esta etapa é do grupo $1'],

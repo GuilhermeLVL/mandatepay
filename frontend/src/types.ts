@@ -165,6 +165,8 @@ export interface ChainStatus {
   valid: boolean
   broken_at_seq: number | null
   public_key: string
+  // Whether the signed count and last hash still match the log: catches a rewritten or cut log.
+  head_valid?: boolean
 }
 
 export interface GuardPolicyData {

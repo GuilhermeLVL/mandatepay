@@ -92,7 +92,8 @@ What the rules use:
 - The **payee** always comes from the merchant registry (`backend/app/catalog.py`). If the agent
   names a different payee, the request is denied.
 - The **amount** is the one the agent asks for. The rules compare it with the listed price of
-  the offer; an amount above the price plus the mandate's tolerance stops for a person.
+  the offer; an amount that differs from it, above or below, by more than the mandate's
+  tolerance (none by default) stops for a person, and so does a purchase with no listed price.
 - **Spend so far** comes from the payments table, not from the agent.
 
 An allowed payment goes through the payment gateway: PayPal Payouts when PayPal is connected,
@@ -145,9 +146,12 @@ the default refuses everything that needs a person.
 Every state change is appended to one log in SQLite. Each entry stores the hash of the entry
 before it and its own hash, which is the SHA-256 of the previous hash followed by the entry's
 content. Changing an entry, or removing one that has entries after it, breaks the hash of that
-entry or of the next one.
+entry or of the next one. The server also keeps a **head**: the number of entries and the last
+hash, signed with its key and updated with every entry, so that a log whose hashes were all
+recomputed, or that lost entries from the end, no longer fits it.
 
-`GET /audit/verify` recomputes the chain and reports the first broken entry.
+`GET /audit/verify` recomputes the chain, holds it against the head and reports the first
+broken entry.
 [Security](security.md#verify-it-yourself) shows how to check it yourself.
 
 Entry types you will see:
@@ -161,6 +165,8 @@ Entry types you will see:
 | `agent_plan` | Support agent: the list of tool calls it wants to make. |
 | `tool_call_read`, `tool_call_decided`, `tool_call_reviewed`, `tool_call_executed`, `tool_call_blocked`, `tool_call_replayed`, `tool_call_failed`, `tool_call_unknown` | Support agent: one per read, decision, answer, execution, block, repeat, refusal by PayPal, and call whose outcome is not known. |
 | `rule_applied`, `rule_observed` | A conditional rule changed the outcome, or would have in observe-only mode. |
+| `rule_blocked` | An `allow` rule matched but a protection stopped it. The entry names the rule and the reasons. |
+| `audit_head_started` | A log from before the signed head existed got its first head. The entry records the length and last hash it found. |
 | `approval_requested`, `approval_recorded`, `approval_expired`, `human_decision` | A run pauses, one step of a route is answered, a request times out, a person answers a payment. |
 | `payment_executed`, `payment_blocked`, `payment_failed`, `payment_status` | Buying agent: paid, blocked, provider error, later status from the provider. |
 | `notification_sent`, `notification_failed` | A notice was posted to `NOTIFY_WEBHOOK_URL`. |

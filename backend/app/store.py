@@ -8,7 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from app.policy.signing import GENESIS_HASH, chain_hash
+from app.policy.signing import GENESIS_HASH, Signer, chain_hash
 from app.schemas import AuditEvent, Mandate, Receipt, utcnow
 
 _SCHEMA = """
@@ -25,18 +25,22 @@ CREATE TABLE IF NOT EXISTS events (
     seq INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, type TEXT NOT NULL, ts TEXT NOT NULL,
     payload TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS audit_head (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL);
 """
 
 
 class Store:
-    def __init__(self, path: Path | str) -> None:
+    def __init__(self, path: Path | str, signer: Signer | None = None) -> None:
         if path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._lock = threading.Lock()
+        # Signs the head of the audit log. Without one the head is kept but proves less.
+        self._signer = signer
         with self._lock, self._db:
             self._db.executescript(_SCHEMA)
+        self._adopt_log()
 
     def close(self) -> None:
         self._db.close()
@@ -46,6 +50,7 @@ class Store:
         with self._lock, self._db:
             for table in ("mandates", "runs", "payments", "events", "config"):
                 self._db.execute(f"DELETE FROM {table}")  # noqa: S608 - fixed table names
+            self._write_head(0, GENESIS_HASH)
 
     # -- configuration ----------------------------------------------------------
     def get_config(self, key: str) -> str | None:
@@ -177,6 +182,36 @@ class Store:
     def _entry(run_id: str | None, type_: str, ts: str, payload: dict[str, Any]) -> dict:
         return {"run_id": run_id, "type": type_, "ts": ts, "payload": payload}
 
+    # The head says how many entries the log has and what the last hash is, signed with the
+    # server key. Hashes alone can be recomputed by whoever can write to the database, and
+    # entries cut from the end leave a chain that still adds up; neither fits the head.
+    def _read_head(self) -> dict[str, Any] | None:
+        row = self._db.execute("SELECT data FROM audit_head WHERE id = 1").fetchone()
+        return json.loads(row["data"]) if row else None
+
+    def _write_head(self, count: int, last_hash: str) -> None:
+        signature = self._signer.sign_head(count, last_hash) if self._signer else None
+        head = {"count": count, "last_hash": last_hash, "signature": signature}
+        self._db.execute(
+            "INSERT OR REPLACE INTO audit_head (id, data) VALUES (1, ?)", (json.dumps(head),)
+        )
+
+    def _head_signed(self, head: dict[str, Any]) -> bool:
+        if self._signer is None:
+            return True
+        return self._signer.verify_head(head["count"], head["last_hash"], head.get("signature"))
+
+    def _adopt_log(self) -> None:
+        """Give a log from before the head existed its first head, and say so in the log."""
+        with self._lock, self._db:
+            if self._read_head() is not None:
+                return
+            rows = self._db.execute("SELECT hash FROM events ORDER BY seq").fetchall()
+            last_hash = rows[-1]["hash"] if rows else GENESIS_HASH
+            self._write_head(len(rows), last_hash)
+        if rows:
+            self.emit("audit_head_started", {"entries": len(rows), "last_hash": last_hash})
+
     def emit(self, type_: str, payload: dict[str, Any], run_id: str | None = None) -> AuditEvent:
         ts = utcnow().isoformat()
         payload = json.loads(json.dumps(payload, default=str))
@@ -189,6 +224,11 @@ class Store:
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 (run_id, type_, ts, json.dumps(payload), prev_hash, digest),
             )
+            # The head only moves on from a head that fits the log as it was. Signing over a
+            # log that was already altered would make the alteration look genuine.
+            head = self._read_head()
+            if head and head["last_hash"] == prev_hash and self._head_signed(head):
+                self._write_head(head["count"] + 1, digest)
         return AuditEvent(
             seq=cur.lastrowid,
             run_id=run_id,
@@ -209,12 +249,43 @@ class Store:
 
     def verify_chain(self) -> tuple[bool, int | None]:
         """Recompute the chain. Returns (ok, seq of the first broken entry)."""
+        report = self.verify()
+        return report["valid"], report["broken_at_seq"]
+
+    def verify(self) -> dict[str, Any]:
+        """Recompute the chain and hold it against the signed head.
+
+        `broken_at_seq` is the first entry that does not follow from the one before it. When
+        every entry does but the head disagrees, it is where the log stops matching the head:
+        the first missing entry if some were cut from the end, the last entry otherwise.
+        """
         with self._lock:
             rows = self._db.execute("SELECT * FROM events ORDER BY seq").fetchall()
-        prev_hash = GENESIS_HASH
+            head = self._read_head()
+        tail = rows[-1] if rows else None
+        head_valid = (
+            head is not None
+            and head["count"] == len(rows)
+            and head["last_hash"] == (tail["hash"] if tail else GENESIS_HASH)
+            and self._head_signed(head)
+        )
+
+        def report(broken_at: int | None) -> dict[str, Any]:
+            return {
+                "valid": broken_at is None and head_valid,
+                "broken_at_seq": broken_at,
+                "head": head,
+                "head_valid": head_valid,
+            }
+
+        prev_hash, prev_seq = GENESIS_HASH, None
         for r in rows:
             entry = self._entry(r["run_id"], r["type"], r["ts"], json.loads(r["payload"]))
-            if r["prev_hash"] != prev_hash or r["hash"] != chain_hash(prev_hash, entry):
-                return False, r["seq"]
-            prev_hash = r["hash"]
-        return True, None
+            skipped = prev_seq is not None and r["seq"] != prev_seq + 1
+            if skipped or r["prev_hash"] != prev_hash or r["hash"] != chain_hash(prev_hash, entry):
+                return report(r["seq"])
+            prev_hash, prev_seq = r["hash"], r["seq"]
+        if head_valid or tail is None:
+            return report(None)
+        cut = head is not None and len(rows) < head["count"]
+        return report(tail["seq"] + 1 if cut else tail["seq"])

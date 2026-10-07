@@ -1,6 +1,7 @@
 """The MCP server drives the same API as the console, and cannot decide for a person."""
 
 import asyncio
+from typing import get_args
 
 import pytest
 from fastapi.testclient import TestClient
@@ -65,11 +66,39 @@ def test_a_change_the_api_refuses_is_reported_not_swallowed(api):
         mcp.remove_group("Finance")  # a demo rule still routes to it
 
 
+def test_a_rule_about_purchases_can_be_saved_and_an_unbounded_exception_cannot(api):
+    assert "payment" in get_args(mcp.Action)  # what an assistant is told it may pass
+    rules = mcp.save_rule(name="Payments over 100 wait", then="review", actions=["payment"])
+    assert rules["rules"][0]["when"]["actions"] == ["payment"]
+    with pytest.raises(RuntimeError, match="name its actions and a maximum amount"):
+        mcp.save_rule(name="Anything goes", then="allow", tiers=["enterprise"])
+    mcp.save_rule(name="Small refunds", then="allow", actions=["money_out"], amount_max=30)
+
+
 def test_rules_can_be_tested_and_purchases_previewed(api):
     report = mcp.test_rules()
     assert report["attacks"]["got_through"] == 0
     assert mcp.preview_purchase("api-credits-10k")["verdict"] == "ALLOW"
     assert mcp.verify_audit_log()["valid"] is True
+
+
+def test_with_sign_in_on_the_tools_work_only_with_a_code(tmp_path, monkeypatch):
+    settings = Settings(
+        _env_file=None, data_dir=tmp_path, payment_gateway="mock", approvers="ana:secret"
+    )
+    with TestClient(create_app(settings)) as client:
+        monkeypatch.setattr(mcp, "http", client)
+        with pytest.raises(RuntimeError, match="401"):
+            mcp.status()
+        with pytest.raises(RuntimeError, match="401"):
+            mcp.preview_purchase("api-credits-10k")
+        # What MANDATEPAY_CODE does: the code goes with every request, reads included.
+        client.headers["Authorization"] = "Bearer secret"
+        assert mcp.status()["waiting_for_a_person"] == 0
+        assert mcp.get_rules()["rules"]
+        assert mcp.list_offers()
+        assert mcp.preview_purchase("api-credits-10k")["verdict"] == "ALLOW"
+        assert mcp.verify_audit_log()["valid"] is True
 
 
 def test_observing_and_importing_through_the_tools(api):

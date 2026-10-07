@@ -6,17 +6,23 @@ denial by the base policy, and an exception does not apply to a request that cou
 confirmed with PayPal or whose message shows signs of manipulation. No model is involved.
 """
 
+import json
+import logging
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from app import dossier
 from app.schemas import AuditEvent, new_id, utcnow
 from mandatepay_guard import Risk
 
+log = logging.getLogger(__name__)
+
 Tier = Literal["standard", "premium", "enterprise"]
+# What a rule's `actions` may name: the guard's classes, and purchases by the buying agent.
+ACTIONS = (*(risk.value for risk in Risk), "payment")
 
 
 class Customer(BaseModel):
@@ -72,6 +78,22 @@ class Rule(BaseModel):
     # For "review": who has to approve, in order. Empty means anyone, once.
     route: list[Stage] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def _real_and_bounded(self) -> "Rule":
+        unknown = [a for a in self.when.actions or [] if a not in ACTIONS]
+        if unknown:
+            raise ValueError(
+                f"Rule '{self.name}' names an action that does not exist: "
+                f"{', '.join(unknown)}. Use one of: {', '.join(ACTIONS)}."
+            )
+        # An exception with no action or no ceiling would cover things nobody thought of.
+        if self.then == "allow" and (not self.when.actions or self.when.amount_max is None):
+            raise ValueError(
+                f"Rule '{self.name}' lets requests through without a person, so it has to "
+                "name its actions and a maximum amount."
+            )
+        return self
+
 
 class Routing(BaseModel):
     groups: list[Group] = Field(default_factory=list)
@@ -102,6 +124,31 @@ class Routing(BaseModel):
 
     def members(self, group: str) -> list[str]:
         return next((g.members for g in self.groups if g.name == group), [])
+
+
+def load(saved: str) -> Routing:
+    """Rules as they were saved, minus what the checks on a rule would refuse today.
+
+    A document saved before those checks existed must not stop every request. An action that
+    does not exist never matched anything, so it is dropped from the rule; an exception with
+    no action or no ceiling is left out, which only ever means one more request for a person.
+    """
+    try:
+        return Routing.model_validate_json(saved)
+    except ValidationError:
+        doc = json.loads(saved)
+    kept = []
+    for raw in doc.get("rules") or []:
+        when = raw.get("when") or {}
+        if when.get("actions"):
+            when["actions"] = [a for a in when["actions"] if a in ACTIONS]
+        try:
+            Rule.model_validate(raw)
+        except ValidationError:
+            log.warning("saved rule %r is no longer valid and was left out", raw.get("name"))
+            continue
+        kept.append(raw)
+    return Routing.model_validate(doc | {"rules": kept})
 
 
 def demo() -> Routing:
@@ -241,21 +288,13 @@ def assess(
     if base == "DENY" or call["risk"] == Risk.READ:
         return outcome  # nothing a rule may change
 
-    rule = next((r for r in routing.rules if r.enabled and _matches(r.when, ctx)), None)
-    if rule is None:
+    matching = [r for r in routing.rules if r.enabled and _matches(r.when, ctx)]
+    if not matching:
         return outcome
+    rule = matching[0]
     outcome["rule"] = {"id": rule.id, "name": rule.name}
-    if rule.then == "deny":
-        outcome |= {"verdict": "DENY", "reasons": [f"Rule '{rule.name}' never allows this."]}
-    elif rule.then == "review":
-        who = ", then ".join(s.group for s in rule.route) or "a person"
-        kept = outcome["reasons"] if base == "REVIEW" else []
-        outcome |= {
-            "verdict": "REVIEW",
-            "route": [s.model_dump() for s in rule.route],
-            "reasons": [*kept, f"Rule '{rule.name}' sends it to {who}."],
-        }
-    elif base == "REVIEW":
+    held: list[str] = []
+    if rule.then == "allow" and base == "REVIEW":
         # An exception only covers a request that is exactly what it looks like.
         blockers = []
         if not facts.get("verified"):
@@ -264,14 +303,35 @@ def assess(
             blockers.append("It would reach an address that is not on the PayPal record.")
         if signals:
             blockers.append("The message shows signs of manipulation.")
-        if blockers:
-            outcome["reasons"] += [f"Rule '{rule.name}' would let it through.", *blockers]
-        else:
+        if not blockers:
             outcome |= {
                 "verdict": "ALLOW",
                 "exception": True,
                 "reasons": [f"Allowed by rule '{rule.name}'."],
             }
+            return _observed(outcome, call["decision"], routing)
+        held = [f"Rule '{rule.name}' would let it through.", *blockers]
+        outcome["blocked"] = {"rule": outcome["rule"], "reasons": blockers}
+        outcome["reasons"] += held
+        # The exception is out, so the rules below it get their turn: the first that routes
+        # or refuses decides. Another exception would be stopped by the same protections.
+        rule = next((r for r in matching[1:] if r.then != "allow"), None)
+        if rule is None:
+            return _observed(outcome, call["decision"], routing)
+        outcome["rule"] = {"id": rule.id, "name": rule.name}
+    if rule.then == "deny":
+        outcome |= {
+            "verdict": "DENY",
+            "reasons": [*held, f"Rule '{rule.name}' never allows this."],
+        }
+    elif rule.then == "review":
+        who = ", then ".join(s.group for s in rule.route) or "a person"
+        kept = list(call["decision"]["reasons"]) if base == "REVIEW" else []
+        outcome |= {
+            "verdict": "REVIEW",
+            "route": [s.model_dump() for s in rule.route],
+            "reasons": [*kept, *held, f"Rule '{rule.name}' sends it to {who}."],
+        }
     return _observed(outcome, call["decision"], routing)
 
 
@@ -280,6 +340,10 @@ def _observed(outcome: dict[str, Any], base: dict[str, Any], routing: Routing) -
     if not routing.observe_only or outcome["rule"] is None:
         return outcome
     would = {k: outcome[k] for k in ("verdict", "rule", "route", "exception")}
+    # A blocked exception is part of what would have happened, not of what did.
+    blocked = outcome.pop("blocked", None)
+    if blocked:
+        would["blocked"] = blocked
     return outcome | {
         "verdict": base["verdict"],
         "rule": None,

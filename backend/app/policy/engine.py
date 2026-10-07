@@ -104,11 +104,21 @@ def evaluate(
         f"Within daily budget ({spent_today + amount} of {mandate.daily_budget}).",
         f"Would exceed the daily budget ({spent_today + amount} of {mandate.daily_budget}).",
     )
-    if quoted_amount is not None:
-        ceiling = quoted_amount * (1 + mandate.price_tolerance_pct / 100)
+    if quoted_amount is None:
+        # Nothing trusted to compare the amount with: a person looks at it.
         check(
             "price_drift",
-            amount <= ceiling,
+            False,
+            Verdict.REVIEW,
+            "",
+            "There is no listed price to compare the amount with.",
+        )
+    else:
+        # Paying less than the listed price is as unexpected as paying more.
+        slack = quoted_amount * mandate.price_tolerance_pct / 100
+        check(
+            "price_drift",
+            abs(amount - quoted_amount) <= slack,
             Verdict.REVIEW,
             f"Amount matches the merchant quote of {quoted_amount}.",
             f"Amount {amount} drifted from the merchant quote of {quoted_amount} "

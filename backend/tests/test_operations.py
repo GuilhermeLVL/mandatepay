@@ -107,8 +107,9 @@ def test_a_rule_can_refuse_a_payment_and_never_loosens_the_budget(client):
     assert run["status"] == "denied" and "No payments at all" in run["reason"]
 
     doc = client.get("/routing").json()
-    loose = {"name": "Let payments through", "when": {"actions": ["payment"]}, "then": "allow"}
-    client.put("/routing", json=doc | {"rules": [loose]})
+    bounded = {"actions": ["payment"], "amount_max": "1000"}
+    loose = {"name": "Let payments through", "when": bounded, "then": "allow"}
+    assert client.put("/routing", json=doc | {"rules": [loose]}).status_code == 200
     # "Goes through alone" is not an option for payments: the signed budget stays the limit.
     assert settle(client, buy(client, "needs_approval"))["status"] == "awaiting_approval"
 

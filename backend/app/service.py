@@ -90,7 +90,7 @@ class Runtime:
     # -- customers, groups and conditional rules --------------------------------
     def get_routing(self) -> routing.Routing:
         saved = self.store.get_config("routing")
-        return routing.Routing.model_validate_json(saved) if saved else routing.Routing()
+        return routing.load(saved) if saved else routing.Routing()
 
     def save_routing(self, doc: routing.Routing, by: str) -> routing.Routing:
         self.store.set_config("routing", doc.model_dump_json())

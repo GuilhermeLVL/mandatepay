@@ -24,10 +24,11 @@ MANDATE = MandateCreate(
 
 @pytest.fixture
 def deps(tmp_path) -> Deps:
-    store = Store(tmp_path / "app.db")
+    signer = Signer(Ed25519PrivateKey.generate())
+    store = Store(tmp_path / "app.db", signer)
     yield Deps(
         store=store,
-        signer=Signer(Ed25519PrivateKey.generate()),
+        signer=signer,
         gateway=MockGateway(),
         scripted_planner=ScriptedPlanner(),
     )

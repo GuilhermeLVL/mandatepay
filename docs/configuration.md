@@ -34,7 +34,7 @@ optional: with no file the server runs in simulated mode. Never commit `backend/
 
 | Variable | Default | Meaning |
 | :-- | :-- | :-- |
-| `APPROVERS` | empty | People allowed to approve, sign and revoke mandates, and change rules, as `name:code` pairs separated by commas. Empty means demo mode: no sign-in, and anyone who can reach the API can approve. See [API: authentication](api.md#authentication). |
+| `APPROVERS` | empty | People allowed to approve, sign and revoke mandates, and change rules, as `name:code` pairs separated by commas. Empty means demo mode: no sign-in, and anyone who can reach the API can approve. Set, every request except `GET /health` and `GET /me` needs a code, reads included. See [API: authentication](api.md#authentication). |
 | `APPROVAL_TTL_HOURS` | `24` | A request nobody answers in this many hours is refused. `0` keeps it waiting forever. The server checks once a minute. |
 | `DEMO_RESET` | `true` | Offer "Start over" (`POST /demo/reset`). It is only ever available while `APPROVERS` is empty. Set it to `false` for anything that is not a demonstration. |
 | `NOTIFY_WEBHOOK_URL` | empty | When a request stops for a person, the server sends a `POST` with a short JSON notice to this URL. Empty means no notices. |

@@ -22,6 +22,12 @@ def chain_hash(prev_hash: str, entry: dict[str, Any]) -> str:
     return hashlib.sha256(prev_hash.encode() + canonical(entry)).hexdigest()
 
 
+def head_payload(count: int, last_hash: str) -> bytes:
+    """What is signed for the head of the audit log. `kind` keeps it apart from anything else
+    this key signs."""
+    return canonical({"kind": "audit_head", "count": count, "last_hash": last_hash})
+
+
 class Signer:
     def __init__(self, private_key: Ed25519PrivateKey) -> None:
         self._key = private_key
@@ -63,6 +69,20 @@ class Signer:
 
     def sign_bytes(self, data: bytes) -> str:
         return base64.b64encode(self._key.sign(data)).decode()
+
+    def verify_bytes(self, data: bytes, signature: str | None) -> bool:
+        try:
+            self._public.verify(base64.b64decode(signature or ""), data)
+        except (InvalidSignature, ValueError):
+            return False
+        return True
+
+    def sign_head(self, count: int, last_hash: str) -> str:
+        """Signature over how long the audit log is and how it ends."""
+        return self.sign_bytes(head_payload(count, last_hash))
+
+    def verify_head(self, count: int, last_hash: str, signature: str | None) -> bool:
+        return self.verify_bytes(head_payload(count, last_hash), signature)
 
     def verify(self, model: BaseModel) -> bool:
         signature = getattr(model, "signature", None)

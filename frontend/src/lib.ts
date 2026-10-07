@@ -87,7 +87,11 @@ export function spendDiff(
     rows.splice(1, 0, {
       label: 'Listed price',
       requested: money(intent.amount, c),
-      allowed: `${money(decision.quoted_amount, c)} (+${Number(mandate.price_tolerance_pct)}%)`,
+      // Any difference stops for a person, unless the budget was signed with a tolerance.
+      allowed:
+        Number(mandate.price_tolerance_pct) > 0
+          ? `${money(decision.quoted_amount, c)} (±${Number(mandate.price_tolerance_pct)}%)`
+          : money(decision.quoted_amount, c),
       ok: !failed.has('price_drift'),
     })
   }
@@ -184,6 +188,14 @@ export function describeEvent(e: AuditEvent): { title: string; detail?: string; 
       return { title: 'No answer from PayPal, outcome unknown', detail: p.error, tone: 'hold' }
     case 'rule_applied':
       return { title: 'A conditional rule decided what happens', detail: p.rule?.name, tone: 'neutral' }
+    case 'rule_blocked':
+      return {
+        title: 'An exception was not applied to this request',
+        detail: [p.rule?.name, ...(p.reasons ?? [])].filter(Boolean).join(' '),
+        tone: 'hold',
+      }
+    case 'audit_head_started':
+      return { title: 'The log started being signed from here', tone: 'neutral' }
     case 'rule_observed':
       return {
         title: 'A rule that is only observing would have changed this',

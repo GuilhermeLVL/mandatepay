@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, setApproverCode, type Me } from './api'
+import { Button, Input } from './ui'
 
 /** Approver sign-in, shown only when the backend requires a code to approve. */
 export function SignIn({
@@ -47,21 +48,18 @@ export function SignIn({
       <label className="sr-only" htmlFor="approver-code">
         Approver code
       </label>
-      <input
+      <Input
         id="approver-code"
         type="password"
         autoComplete="off"
         value={code}
         onChange={(e) => setCode(e.target.value)}
         placeholder="Approver code"
-        className="w-36 rounded-full border border-line bg-sheet px-3 py-1.5 text-sm"
+        className="w-44"
       />
-      <button
-        type="submit"
-        className="pressable rounded-full bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-deep"
-      >
+      <Button type="submit" variant="primary">
         Sign in
-      </button>
+      </Button>
     </form>
   )
 }

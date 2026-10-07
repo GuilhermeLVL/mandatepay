@@ -1,5 +1,6 @@
 """Customers, groups and conditional rules on top of the guard, for the support agent."""
 
+import json
 import time
 
 import pytest
@@ -70,6 +71,71 @@ def test_the_exception_does_not_cover_a_manipulated_message(client):
     routing = run["current"]["routing"]
     assert routing["exception"] is False and routing["rule"]["id"] == "rule_loyal_enterprise"
     assert "The message shows signs of manipulation." in routing["reasons"]
+
+
+def above_the_exception(client, rule):
+    """Keep only the demo's exception, with `rule` right below it."""
+    doc = client.get("/routing").json()
+    exception = next(r for r in doc["rules"] if r["id"] == "rule_loyal_enterprise")
+    saved = client.put("/routing", json=doc | {"rules": [exception, rule]})
+    assert saved.status_code == 200, saved.text
+
+
+TO_FINANCE = {
+    "id": "rule_enterprise_finance",
+    "name": "Enterprise refunds go to Finance",
+    "when": {"actions": ["money_out"], "tiers": ["enterprise"]},
+    "then": "review",
+    "route": [{"group": "Finance", "approvals": 1}],
+}
+
+
+def test_a_blocked_exception_hands_over_to_the_routing_rule_below_it(client):
+    above_the_exception(client, TO_FINANCE)
+    run_id = case(client, "dana@bigcorp.example", "80", HIDDEN)
+    run = settle(client, run_id)
+    assert run["status"] == "awaiting_approval"
+    routing = run["current"]["routing"]
+    assert routing["exception"] is False
+    assert routing["rule"]["id"] == "rule_enterprise_finance"
+    assert routing["route"] == [{"group": "Finance", "approvals": 1}]
+    assert routing["blocked"]["rule"]["id"] == "rule_loyal_enterprise"
+    # Why the exception did not apply is still said, next to where the request went instead.
+    assert "The message shows signs of manipulation." in routing["reasons"]
+    assert routing["reasons"][-1] == "Rule 'Enterprise refunds go to Finance' sends it to Finance."
+    # Only someone from Finance may answer, as for any request the rule routes.
+    assert answer(client, run_id, "ana").status_code == 403
+
+    events = client.get("/audit", params={"run_id": run_id}).json()
+    blocked = [e["payload"] for e in events if e["type"] == "rule_blocked"]
+    assert [b["rule"]["id"] for b in blocked] == ["rule_loyal_enterprise"]
+    assert blocked[0]["reasons"] == ["The message shows signs of manipulation."]
+    applied = [e["payload"]["rule"]["id"] for e in events if e["type"] == "rule_applied"]
+    assert applied == ["rule_enterprise_finance"]
+
+
+def test_an_exception_that_applies_still_decides_before_the_rule_below_it(client):
+    above_the_exception(client, TO_FINANCE)
+    run_id = case(client, "dana@bigcorp.example", "80")
+    assert settle(client, run_id)["status"] == "completed"
+    assert "rule_blocked" not in types(client, run_id)
+
+
+def test_a_blocked_exception_can_be_followed_by_a_refusal(client):
+    never = TO_FINANCE | {"name": "No enterprise refunds", "then": "deny", "route": []}
+    above_the_exception(client, never)
+    run = settle(client, case(client, "dana@bigcorp.example", "80", HIDDEN))
+    assert run["status"] == "denied"
+    assert "The message shows signs of manipulation." in run["reason"]
+    assert "Rule 'No enterprise refunds' never allows this." in run["reason"]
+
+
+def test_a_blocked_exception_with_nothing_below_it_is_logged_as_blocked_not_applied(client):
+    run_id = case(client, "dana@bigcorp.example", "80", HIDDEN)
+    run = settle(client, run_id)
+    assert run["status"] == "awaiting_approval" and run["current"]["routing"]["route"] == []
+    assert "rule_blocked" in types(client, run_id)
+    assert "rule_applied" not in types(client, run_id)
 
 
 def test_the_exception_has_an_amount_limit(client):
@@ -170,6 +236,75 @@ def test_rules_are_validated_saved_and_logged(client):
     run = settle(client, case(client, "stranger@nowhere.example", "60"))
     assert run["status"] == "denied" and "No refunds for unknown customers" in run["reason"]
     assert "tool_call_executed" not in types(client, run["id"])[3:]
+
+
+def refusal(client, rule):
+    """Why the server would not save `rule`, as the console shows it."""
+    doc = client.get("/routing").json()
+    resp = client.put("/routing", json=doc | {"rules": [rule, *doc["rules"]]})
+    assert resp.status_code == 422, resp.text
+    return " ".join(d["msg"] for d in resp.json()["detail"])
+
+
+def test_an_action_has_to_be_one_the_guard_knows(client):
+    typo = {"name": "Typo", "when": {"actions": ["money_out", "refunds"]}, "then": "deny"}
+    said = refusal(client, typo)
+    assert "Rule 'Typo' names an action that does not exist: refunds." in said
+    assert "money_out" in said and "payment" in said  # it says what can be used instead
+
+    doc = client.get("/routing").json()
+    for action in ("draft", "ledger", "customer_facing", "money_in", "destructive", "payment"):
+        rule = {"name": action, "when": {"actions": [action]}, "then": "deny"}
+        assert client.put("/routing", json=doc | {"rules": [rule]}).status_code == 200, action
+
+
+def test_an_exception_has_to_say_what_it_covers_and_up_to_how_much(client):
+    everything = {"name": "Wide open", "when": {"tiers": ["enterprise"]}, "then": "allow"}
+    assert "Rule 'Wide open' lets requests through without a person" in refusal(client, everything)
+    for when in (
+        {"actions": ["money_out"]},
+        {"amount_max": "100"},
+        {"actions": [], "amount_max": "100"},
+    ):
+        said = refusal(client, {"name": "Half", "when": when, "then": "allow"})
+        assert "it has to name its actions and a maximum amount" in said, when
+    # Switched off is no way around it: it could be switched on again without being looked at.
+    refusal(client, everything | {"enabled": False})
+
+    bounded = {"actions": ["money_out"], "amount_max": "100"}
+    doc = client.get("/routing").json()
+    ok = {"name": "Bounded", "when": bounded, "then": "allow"}
+    assert client.put("/routing", json=doc | {"rules": [ok]}).status_code == 200
+    # Rules that send to people or refuse need no bound: they only ever add a check.
+    wide = {"name": "Everything to a person", "then": "review"}
+    assert client.put("/routing", json=doc | {"rules": [wide]}).status_code == 200
+
+
+def test_the_demo_rules_pass_their_own_validation():
+    from app import routing
+
+    doc = routing.demo()
+    assert routing.Routing.model_validate_json(doc.model_dump_json()) == doc
+
+
+def test_rules_saved_before_the_checks_existed_do_not_stop_the_server(client):
+    from app import routing
+
+    doc = client.get("/routing").json()
+    old = [
+        {"id": "r1", "name": "Wide open", "when": {"tiers": ["enterprise"]}, "then": "allow"},
+        {"id": "r2", "name": "Typo", "when": {"actions": ["money_out", "refunds"]}, "then": "deny"},
+    ]
+    runtime = client.app.state.runtime
+    runtime.store.set_config("routing", json.dumps(doc | {"rules": [*old, *doc["rules"]]}))
+
+    loaded = runtime.get_routing()
+    # The unbounded exception is gone, which only ever means one more request for a person.
+    assert [r.id for r in loaded.rules][:2] == ["r2", "rule_high_refund"]
+    # The refusal keeps the action it could match on; the one that never existed is dropped.
+    assert loaded.rules[0].when.actions == [routing.Risk.MONEY_OUT]
+    run = settle(client, case(client, "dana@bigcorp.example", "80"))
+    assert run["status"] == "denied" and "Typo" in run["reason"]
 
 
 def test_a_rule_can_count_refunds_the_customer_already_got(client):

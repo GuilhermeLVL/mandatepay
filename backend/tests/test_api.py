@@ -1,11 +1,15 @@
+import base64
 import time
 from datetime import timedelta
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from fastapi import Response
 from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+from app.policy.signing import canonical
 from app.schemas import utcnow
 
 
@@ -71,7 +75,15 @@ def test_approval_flow_over_http(client):
     assert run["receipt"]["provider_payment_id"].startswith("MOCK-")
     assert client.get("/approvals").json() == []
     assert client.post(f"/approvals/{run_id}", json={"approved": True}).status_code == 409
-    assert client.get("/audit/verify").json()["valid"] is True
+    report = client.get("/audit/verify").json()
+    assert report["valid"] is True and report["head_valid"] is True
+    log = client.get("/audit").json()
+    head = report["head"]
+    assert (head["count"], head["last_hash"]) == (len(log), log[-1]["hash"])
+    # Anyone holding the public key can check the head without trusting this server.
+    signed = canonical({"kind": "audit_head", "count": head["count"], "last_hash": log[-1]["hash"]})
+    key = Ed25519PublicKey.from_public_bytes(base64.b64decode(report["public_key"]))
+    key.verify(base64.b64decode(head["signature"]), signed)
     types = [e["type"] for e in client.get("/audit", params={"run_id": run_id}).json()]
     assert types[0] == "run_started" and types[-1] == "run_finished"
 
@@ -134,30 +146,73 @@ def locked(tmp_path):
         yield client
 
 
+GUI = {"Authorization": "Bearer code-1"}
+ANA = {"Authorization": "Bearer code-2"}
+WRONG = {"Authorization": "Bearer nope"}
+
+
 def test_approving_requires_a_valid_code_and_takes_the_name_from_it(locked):
     me = locked.get("/me").json()
     assert me["sign_in_required"] is True and me["approver"] is None
-    ana = {"Authorization": "Bearer code-2"}
-    assert locked.get("/me", headers=ana).json()["approver"] == "ana"
+    assert locked.get("/me", headers=ANA).json()["approver"] == "ana"
 
+    locked.headers.update(GUI)
     run_id = start(locked, "needs_approval")
     wait_for(locked, run_id, "awaiting_approval")
+    del locked.headers["Authorization"]
     body = {"approved": True, "approver": "someone-else"}
 
     assert locked.post(f"/approvals/{run_id}", json=body).status_code == 401
-    wrong = {"Authorization": "Bearer nope"}
-    assert locked.post(f"/approvals/{run_id}", json=body, headers=wrong).status_code == 401
-    assert locked.get(f"/runs/{run_id}").json()["status"] == "awaiting_approval"
+    assert locked.post(f"/approvals/{run_id}", json=body, headers=WRONG).status_code == 401
+    assert locked.get(f"/runs/{run_id}", headers=GUI).json()["status"] == "awaiting_approval"
 
-    assert locked.post(f"/approvals/{run_id}", json=body, headers=ana).status_code == 202
+    assert locked.post(f"/approvals/{run_id}", json=body, headers=ANA).status_code == 202
+    locked.headers.update(GUI)
     run = wait_for(locked, run_id, "paid", "denied", "failed")
     assert run["receipt"]["authorized_by"] == "human:ana"
 
 
 def test_mandates_cannot_be_signed_or_revoked_without_a_code(locked):
-    mandate_id = locked.get("/mandates").json()[0]["id"]
+    mandate_id = locked.get("/mandates", headers=GUI).json()[0]["id"]
     assert locked.post(f"/mandates/{mandate_id}/revoke").status_code == 401
-    assert locked.post("/mandates", json={}).status_code in (401, 422)
-    assert locked.get("/mandates").json()[0]["revoked"] is False
-    gui = {"Authorization": "Bearer code-1"}
-    assert locked.post(f"/mandates/{mandate_id}/revoke", headers=gui).status_code == 200
+    assert locked.post("/mandates", json={}).status_code == 401
+    assert locked.get("/mandates", headers=GUI).json()[0]["revoked"] is False
+    assert locked.post(f"/mandates/{mandate_id}/revoke", headers=GUI).status_code == 200
+
+
+def test_with_sign_in_on_every_route_needs_a_code(locked):
+    paths = locked.get("/openapi.json").json()["paths"]
+    # Who is asking and whether the server is up: the console needs both to offer sign-in.
+    still_open = {("get", "/health"), ("get", "/me")}
+    routes = {(method, path) for path, item in paths.items() for method in item}
+    assert still_open < routes and len(routes) > 30
+    for method, path in sorted(routes - still_open):
+        url = path.replace("{run_id}", "nope").replace("{mandate_id}", "nope")
+        for headers in ({}, WRONG, {"Authorization": "code-1"}):
+            resp = locked.request(method, url, headers=headers, json={})
+            assert resp.status_code == 401, f"{method} {path} answered {resp.status_code}"
+    for method, path in still_open:
+        assert locked.request(method, path).status_code == 200
+    assert locked.get("/docs").status_code == 200
+    # Nothing was started or read on the way.
+    assert locked.get("/runs", headers=GUI).json() == []
+    assert locked.get("/mandates", headers=GUI).status_code == 200
+
+
+def test_the_live_feed_needs_the_header_like_every_other_route(locked, monkeypatch):
+    # The real feed never ends; what is under test is who gets as far as opening it.
+    monkeypatch.setattr("app.main.EventSourceResponse", lambda stream: Response("opened"))
+    assert locked.get("/audit/stream").status_code == 401
+    assert locked.get("/audit/stream", headers=WRONG).status_code == 401
+    # A code in the address is not a code: addresses end up in logs and history.
+    assert locked.get("/audit/stream", params={"code": "code-1"}).status_code == 401
+    opened = locked.get("/audit/stream", headers=GUI)
+    assert opened.status_code == 200 and opened.text == "opened"
+
+
+def test_with_sign_in_off_nothing_asks_for_a_code(client):
+    assert client.get("/me").json()["sign_in_required"] is False
+    assert client.get("/runs").status_code == 200
+    assert client.get("/audit", headers=WRONG).status_code == 200
+    run = wait_for(client, start(client, "auto_approve"), "paid", "denied", "failed")
+    assert run["status"] == "paid"

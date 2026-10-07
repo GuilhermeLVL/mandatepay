@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from paypal_agent_toolkit.shared.api import PayPalAPI
@@ -141,11 +141,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         settings.data_dir.mkdir(parents=True, exist_ok=True)
-        store = Store(settings.db_path)
+        signer = Signer.load_or_create(settings.signing_key_path)
+        store = Store(settings.db_path, signer)
         gateway = make_gateway(settings)
         deps = Deps(
             store=store,
-            signer=Signer.load_or_create(settings.signing_key_path),
+            signer=signer,
             gateway=gateway,
             scripted_planner=ScriptedPlanner(),
             llm_planner=make_llm_planner(settings),
@@ -175,17 +176,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await gateway.aclose()
         store.close()
 
-    app = FastAPI(title="MandatePay AI", version="0.1.0", lifespan=lifespan)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-
-    def rt(request: Request) -> Runtime:
-        return request.app.state.runtime
-
     codes = settings.approver_codes
     policy_path = settings.data_dir / "guard_policy.json"
 
@@ -204,6 +194,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if name is None:
             raise HTTPException(401, "Sign in with an approver code to do this")
         return name
+
+    # Enough to show a sign-in form and to tell that the server is up. Nothing else.
+    open_routes = {"/health", "/me"}
+
+    def gate(request: Request) -> None:
+        """With sign-in on, every route asks for a code unless it is listed as open.
+
+        The code is only ever read from the Authorization header, the live feed included: an
+        address ends up in logs and browser history, and a code is long-lived.
+        """
+        if request.scope["route"].path not in open_routes:
+            require_approver(request)
+
+    app = FastAPI(
+        title="MandatePay AI", version="0.1.0", lifespan=lifespan, dependencies=[Depends(gate)]
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    def rt(request: Request) -> Runtime:
+        return request.app.state.runtime
 
     can_restart = settings.demo_reset and not codes
 
@@ -546,12 +561,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/audit/verify")
     def audit_verify(request: Request) -> dict:
         runtime = rt(request)
-        ok, broken_at = runtime.store.verify_chain()
-        return {
-            "valid": ok,
-            "broken_at_seq": broken_at,
-            "public_key": runtime.deps.signer.public_key_b64,
-        }
+        # `head` is the signed length and last hash of the log; `head_valid` says whether it
+        # fits the log as it is now.
+        return runtime.store.verify() | {"public_key": runtime.deps.signer.public_key_b64}
 
     @app.get("/audit/stream")
     async def audit_stream(request: Request, after: int = 0) -> EventSourceResponse:

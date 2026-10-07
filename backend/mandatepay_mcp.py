@@ -33,7 +33,9 @@ http = httpx.Client(
 )
 
 Tier = Literal["standard", "premium", "enterprise"]
-Action = Literal["draft", "ledger", "customer_facing", "money_in", "money_out", "destructive"]
+Action = Literal[
+    "draft", "ledger", "customer_facing", "money_in", "money_out", "destructive", "payment"
+]
 
 
 def _call(method: str, path: str, body: Any = None) -> Any:
@@ -191,10 +193,11 @@ def save_rule(
 
     Rules are tried in order and the first match decides, so `position` matters (0 is first).
     Every condition given must hold; one left out is not checked. `then` is "allow" (an
-    exception: runs with no person, unless the request looks manipulated or unconfirmed),
-    "review" (waits for people; `route` is a list like [{"group": "Finance", "approvals": 2}],
-    in order) or "deny". `actions` uses the guard's classes: "money_out" is a refund,
-    "customer_facing" is anything a customer receives.
+    exception: runs with no person, unless the request looks manipulated or unconfirmed; it
+    must give `actions` and `amount_max`), "review" (waits for people; `route` is a list like
+    [{"group": "Finance", "approvals": 2}], in order) or "deny". `actions` uses the guard's
+    classes: "money_out" is a refund, "customer_facing" is anything a customer receives.
+    "payment" is a purchase by the buying agent, which a rule can route or refuse, never allow.
     """
     when = {
         "actions": actions,

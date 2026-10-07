@@ -55,8 +55,8 @@ graph TD
 ```
 
 - **Facts do not come from the model.** The payee of a purchase comes from a merchant
-  registry, and the amount the agent asks for is checked against the listed price: more than
-  the tolerance above it stops for a person. Before a refund, a capture or an invoice goes out, the guard reads the dispute,
+  registry, and the amount the agent asks for is checked against the listed price: any
+  difference, above or below, stops for a person unless the signed budget grants a tolerance. Before a refund, a capture or an invoice goes out, the guard reads the dispute,
   order or invoice back from PayPal and decides on that.
 - **Every recipient is traced to where it came from.** An address that appears only in the
   message the agent read, and not on the PayPal record, stops for a person and is labelled so.
@@ -81,7 +81,8 @@ agent's requests go through rules with conditions (Rules page, or the MCP server
   30 days, signs of manipulation) then (goes through alone / needs approval by a group, by one
   or several different people / never)". Tried in order; the first match decides.
 - A rule never lifts a block by the base limits, and an exception does not apply to a request
-  that could not be confirmed with PayPal or whose message shows signs of manipulation.
+  that could not be confirmed with PayPal or whose message shows signs of manipulation; the
+  rules below it are then tried. An exception has to name its actions and a maximum amount.
 - Each step of a route can only be answered by a member of its group, once per person.
 - **Payments too.** A rule with the action `payment` can refuse a purchase or send it to people,
   even one the signed budget allows. It cannot let one through: the budget stays the limit.
@@ -261,7 +262,7 @@ OpenAI chat completions API (LM Studio, vLLM, llama.cpp, LiteLLM, OpenAI): set
 ## How it was checked
 
 ```bash
-cd backend && uv run pytest -q     # 195 tests
+cd backend && uv run pytest -q     # 222 tests
 cd frontend && npm test            # 30 tests
 ```
 
@@ -285,11 +286,13 @@ cd frontend && npm test            # 30 tests
 - For payments, conditional rules can match on amount and signals only: there is no customer
   behind a purchase. The customer directory is entered by hand, by CSV or through MCP. In demo mode "answering as" is a choice
   on screen, not a verified identity.
-- The HTTP API is open unless `APPROVERS` is set. "Start over" exists only in that open mode,
+- The HTTP API is open unless `APPROVERS` is set; with it set, every request but `GET /health`
+  and `GET /me` needs an approver code. "Start over" exists only in that open mode,
   takes a header a foreign site cannot send, archives the old log under `data/archive/` and
   opens the new one with its length and last hash. `DEMO_RESET=false` removes it.
 - An evidence packet proves what this server recorded and that the copy was not edited. Whoever
-  holds the server's key could still produce a different one; nothing outside anchors it.
+  holds the server's key could still produce a different one; nothing outside anchors it. The
+  log's signed head catches a rewritten or shortened log, under the same condition.
 - The rule suggestion and the "stands out" notes cover the support agent only, and a suggestion
   counts approvals, not whether they were wise.
 - The backend must run as a single process.

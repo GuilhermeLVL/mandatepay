@@ -216,7 +216,8 @@ def test_demo_cannot_be_restarted_when_sign_in_is_on(tmp_path):
         _env_file=None, data_dir=tmp_path, payment_gateway="mock", approvers="ana:secret"
     )
     with TestClient(create_app(settings)) as client:
-        assert client.post("/demo/reset", headers=CONFIRM).status_code == 403
+        # Without a code nothing is answered at all; with one, restarting is still refused.
+        assert client.post("/demo/reset", headers=CONFIRM).status_code == 401
         signed_in = {"Authorization": "Bearer secret", **CONFIRM}
         assert client.post("/demo/reset", headers=signed_in).status_code == 403
         assert client.get("/me").json()["can_restart_demo"] is False

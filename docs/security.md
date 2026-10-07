@@ -59,8 +59,9 @@ These hold for requests that go through MandatePay. Each one names where the cod
 | Two runs cannot spend the same budget at once. | One lock per mandate, in the process |
 | A run is paid at most once. | Payments are keyed by intent id, which is also the provider's idempotency key |
 
-The amount paid is the amount the agent asked for. The rules bound it: above the listed price
-plus tolerance, above the cap, or above the auto-approve threshold, it needs a person.
+The amount paid is the amount the agent asked for. The rules bound it: different from the listed
+price by more than the tolerance (none by default), above the cap, or above the auto-approve
+threshold, it needs a person.
 
 ### Support agent
 
@@ -74,7 +75,8 @@ plus tolerance, above the cap, or above the auto-approve threshold, it needs a p
 | A repeated identical call inside a run returns the first result. Each real call carries a `PayPal-Request-Id`. | `Guard.execute`, `_send_request_ids` |
 | Only a 4xx answer from PayPal is reported as "did not happen". Anything else is reported as unknown. | `Guard._perform` |
 | A tool the guard has not classified is treated as `money_out`. | `backend/mandatepay_guard/catalog.py` |
-| A conditional rule cannot lift a DENY, and an `allow` exception does not apply to an unconfirmed, off-record or manipulated-looking request. | `backend/app/routing.py` |
+| A conditional rule cannot lift a DENY, and an `allow` exception does not apply to an unconfirmed, off-record or manipulated-looking request; the rules below it are then tried. | `backend/app/routing.py` |
+| An `allow` exception names its actions and a maximum amount, or it is not saved. | `Rule` in `backend/app/routing.py` |
 | A blocked call returns a result that tells the model not to retry. | `Guard._blocked` |
 
 ## Signatures
@@ -88,6 +90,7 @@ packet.
 | Mandate | The mandate as JSON without `signature`, in canonical form. `merchant_hourly_limit` is left out when it is `3`. |
 | Receipt | The receipt as JSON without `signature`, in canonical form. `delivered_to` is left out when it is null. |
 | Evidence packet | The packet's `digest`, as its hexadecimal text. |
+| Head of the audit log | `{"kind": "audit_head", "count", "last_hash"}` in canonical form. |
 
 **Canonical form** is JSON with keys sorted, no spaces (separators `,` and `:`), and non-ASCII
 characters escaped, encoded as UTF-8. In Python:
@@ -112,7 +115,20 @@ the first entry. `ts` is hashed as the text the server stored, in the form
 `2026-10-07T14:46:16.676982+00:00`.
 
 A check walks the log in order. An entry is broken when its `prev_hash` is not the previous
-entry's `hash`, or its `hash` is not the value recomputed from its content.
+entry's `hash`, its `hash` is not the value recomputed from its content, or its `seq` is not
+the previous `seq` plus one.
+
+The server also keeps a **head**: `count` (how many entries the log has) and `last_hash` (the
+hash of the last one), signed with the server key and replaced in the same transaction as
+every new entry. The check fails when the head's signature does not verify, or when its
+`count` and `last_hash` are not those of the log. That catches what the hashes alone cannot: a
+log whose hashes were all recomputed after an edit, and a log that lost entries from the end.
+Once the head and the log disagree, new entries no longer move the head, so the disagreement
+stays visible.
+
+A database from before the head existed gets one the first time the server starts on it, and
+an `audit_head_started` entry records the length and last hash it found. "Start over" signs a
+head for the empty log.
 
 ## Verify it yourself
 
@@ -123,7 +139,9 @@ curl http://127.0.0.1:8000/audit/verify
 ```
 
 ```json
-{"valid": true, "broken_at_seq": null, "public_key": "<base64-public-key>"}
+{"valid": true, "broken_at_seq": null,
+ "head": {"count": 42, "last_hash": "<64 hex characters>", "signature": "<base64>"},
+ "head_valid": true, "public_key": "<base64-public-key>"}
 ```
 
 ### Recompute the chain
@@ -235,9 +253,9 @@ because a packet holds the entries of one run only.
 - **The HTTP API is open by default.** With `APPROVERS` empty, anyone who can reach the server
   can approve payments and change rules. In that mode the name of the approver is whatever the
   caller writes.
-- **With sign-in on, reading is still open.** Every `GET`, including runs, customers, the audit
-  log and evidence packets, and the endpoints that start runs, need no code. See
-  [API: authentication](api.md#authentication).
+- **With sign-in on, a code is all there is.** Every endpoint except `GET /health`, `GET /me`
+  and the API description needs one, reads included, but any approver's code opens all of it.
+  See [API: authentication](api.md#authentication).
 - **Approver codes are shared secrets in an environment variable.** There are no accounts, no
   expiry, no rotation and no second factor. All approvers have the same rights apart from group
   membership.
@@ -249,11 +267,12 @@ because a packet holds the entries of one run only.
 
 ### Signatures and the log
 
-- **Nothing outside anchors the log.** The chain has no secret in it. Someone who can write to
-  the database can rewrite entries and recompute every hash after them, and the chain then
-  verifies. Removing entries from the end is not detected either. What they cannot forge
-  without the private key are the signatures on mandates, receipts and evidence packets that
-  already left the server. Keep copies of the last hash, or of evidence packets, elsewhere.
+- **Nothing outside anchors the log.** Someone who can write to the database can rewrite
+  entries and recompute every hash after them, or remove entries from the end; the signed head
+  then no longer fits and the check fails. The head is only as safe as the key that signs it,
+  which is a file next to the database, and someone who also deletes the head and restarts the
+  server gets a new one, with an `audit_head_started` entry as the only trace. Keep copies of
+  the head, or of evidence packets, elsewhere.
 - **The private key is a file, not encrypted.** Whoever holds the server's key can produce a
   different history that verifies.
 - **A mandate's signature proves local integrity.** Nobody outside this system verifies it. It

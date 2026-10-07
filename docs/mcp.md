@@ -31,9 +31,8 @@ the configuration below.
 | `MANDATEPAY_URL` | `http://127.0.0.1:8000` | Base URL of the backend. |
 | `MANDATEPAY_CODE` | empty | An approver code, sent as `Authorization: Bearer <code>`. Set it when the backend has sign-in on (`APPROVERS`). |
 
-Without `MANDATEPAY_CODE`, on a backend with sign-in on, the tools that change customers,
-groups, rules or base limits fail with `MandatePay answered 401`. Reading and running test cases
-still work, because those endpoints are open.
+Without `MANDATEPAY_CODE`, on a backend with sign-in on, every tool fails with
+`MandatePay answered 401`: the backend answers nothing but `/health` and `/me` without a code.
 
 ## Add it to an MCP client
 
@@ -87,7 +86,7 @@ carries the HTTP status and the API's `detail`.
 | `list_waiting` | none | One object per waiting run: `run_id`, `task`, `action`, `amount`, `reasons`, `route`, `approved_so_far`. |
 | `get_dossier` | `run_id` (string) | The [dossier](api.md#get-runsrun_iddossier) of one run. |
 | `get_run` | `run_id` (string) | The [run object](api.md#run-object). |
-| `verify_audit_log` | none | The body of [`GET /audit/verify`](api.md#get-auditverify): `valid`, `broken_at_seq`, `public_key`. |
+| `verify_audit_log` | none | The body of [`GET /audit/verify`](api.md#get-auditverify): `valid`, `broken_at_seq`, `head`, `head_valid`, `public_key`. |
 | `observed_report` | none | The body of [`GET /routing/observed`](api.md#get-routingobserved). |
 | `list_offers` | none | The offers of the demo catalog, with listed prices. |
 

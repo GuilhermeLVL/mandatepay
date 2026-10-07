@@ -1,5 +1,6 @@
 import { ArrowLeft, Ban, Check, Download, Hand, Loader, ScrollText, type LucideIcon } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
+import { download } from './api'
 import { requestAmount, requestTitle, statusOf, when, type Tone } from './lib'
 import { RunDetail } from './RunDetail'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
@@ -145,7 +146,13 @@ export function RunsView({
           <TextLink onClick={onOpenAudit}>
             <ScrollText className="size-4" aria-hidden /> Audit log
           </TextLink>
-          <TextLink href="/api/export/runs.csv" download>
+          <TextLink
+            onClick={() =>
+              download('/export/runs.csv', 'mandatepay-runs.csv').catch((e: Error) =>
+                onError(e.message),
+              )
+            }
+          >
             <Download className="size-4" aria-hidden /> Export as CSV
           </TextLink>
         </div>

@@ -133,11 +133,17 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
             current, dict(state), store.events(), deps.get_routing()
         )
         would = current["routing"].get("observed")
+        blocked = current["routing"].get("blocked")
+        decided_by = current["routing"].get("rule")
+        if blocked:
+            # An exception that a protection stopped did not decide anything: it is logged as
+            # that, so it is never counted as a use of the rule.
+            store.emit("rule_blocked", blocked | {"action": call.tool}, state["run_id"])
         if would and (would["verdict"] != current["decision"]["verdict"] or would["route"]):
             seen = {"action": call.tool, "base": current["decision"]["verdict"]}
             seen |= {"would": would["verdict"], "rule": would["rule"]}
             store.emit("rule_observed", seen, state["run_id"])
-        elif current["routing"].get("rule"):
+        elif decided_by and decided_by != (blocked or {}).get("rule"):
             applied = {k: current["routing"][k] for k in ("verdict", "rule", "route")}
             store.emit("rule_applied", applied | {"action": call.tool}, state["run_id"])
         return {"current": current, "approvals": []}

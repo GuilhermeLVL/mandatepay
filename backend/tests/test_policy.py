@@ -60,12 +60,35 @@ def test_soft_violations_require_human_review(intent_kw, eval_kw, rule):
     assert failed(decision)[rule] is Verdict.REVIEW
 
 
-def test_price_within_tolerance_passes():
+@pytest.mark.parametrize("amount", ["12.60", "12.01", "11.99", "6"])
+def test_any_difference_from_the_listed_price_needs_review(amount):
     mandate = make_mandate()
     decision = evaluate(
-        make_intent(mandate, amount=Decimal("12.60")), mandate, quoted_amount=Decimal("12")
+        make_intent(mandate, amount=Decimal(amount)), mandate, quoted_amount=Decimal("12")
     )
-    assert decision.verdict is Verdict.ALLOW
+    assert decision.verdict is Verdict.REVIEW
+    assert failed(decision) == {"price_drift": Verdict.REVIEW}
+
+
+def test_a_signed_tolerance_covers_both_directions_and_no_further():
+    mandate = make_mandate(price_tolerance_pct=Decimal("5"))
+    for amount, verdict in [
+        ("12.60", Verdict.ALLOW),
+        ("11.40", Verdict.ALLOW),
+        ("12.61", Verdict.REVIEW),
+        ("11.39", Verdict.REVIEW),
+    ]:
+        decision = evaluate(
+            make_intent(mandate, amount=Decimal(amount)), mandate, quoted_amount=Decimal("12")
+        )
+        assert decision.verdict is verdict, amount
+
+
+def test_a_purchase_with_no_listed_price_needs_review():
+    mandate = make_mandate()
+    decision = evaluate(make_intent(mandate), mandate)
+    assert decision.verdict is Verdict.REVIEW
+    assert failed(decision) == {"price_drift": Verdict.REVIEW}
 
 
 @pytest.mark.parametrize(
@@ -133,9 +156,12 @@ def test_chain_hash_depends_on_previous_hash_and_content():
 def test_repeated_purchases_at_one_merchant_need_review():
     mandate = make_mandate()
     intent = make_intent(mandate)
-    assert evaluate(intent, mandate, merchant_purchases_last_hour=2).verdict is Verdict.ALLOW
+    quote = {"quoted_amount": intent.amount}
+    assert evaluate(intent, mandate, merchant_purchases_last_hour=2, **quote).verdict is (
+        Verdict.ALLOW
+    )
 
-    decision = evaluate(intent, mandate, merchant_purchases_last_hour=3)
+    decision = evaluate(intent, mandate, merchant_purchases_last_hour=3, **quote)
     assert decision.verdict is Verdict.REVIEW
     assert failed(decision) == {"split_purchases": Verdict.REVIEW}
 

@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Me } from './api'
+import { api, authHeaders, type Me } from './api'
+import { follow } from './stream'
 import { AuditView } from './AuditView'
 import { useLang } from './i18n'
 import { InboxView } from './InboxView'
@@ -15,7 +16,7 @@ import { SetupView } from './SetupView'
 import { SignIn } from './SignIn'
 import { TopBar } from './TopBar'
 import type { AgentKind } from './TaskLauncher'
-import { TextLink } from './ui'
+import { Sheet, TextLink } from './ui'
 import { WorldContext } from './world'
 import { TestView } from './TestView'
 import type {
@@ -64,29 +65,39 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    api.me().then(setMe, () => {})
+  }, [])
+
+  // A server with sign-in on answers nothing without a code: until someone signs in there is
+  // nothing to load, and after they do everything is loaded as them.
+  const locked = Boolean(me?.sign_in_required && !me.approver)
+  const who = me === null ? null : locked ? null : (me.approver ?? 'anyone')
+  useEffect(() => {
+    if (who === null) return
     api.catalog().then(setCatalog, (e: Error) => setError(e.message))
     api.setup().then(setSetup, () => {})
-    api.me().then(setMe, () => {})
     api.toolkit().then(setToolkit, () => {})
     refresh()
 
     // The audit log is the single live feed: every new entry also means run state changed.
-    const source = new EventSource('/api/audit/stream')
     // On connect the whole log arrives at once; one refresh after a burst is enough.
     let pending: number | undefined
-    source.onmessage = (msg) => {
-      const event = JSON.parse(msg.data) as AuditEvent
-      setEvents((prev) => (prev.some((e) => e.seq === event.seq) ? prev : [...prev, event]))
-      window.clearTimeout(pending)
-      pending = window.setTimeout(refresh, 120)
-    }
-    source.onerror = () => setError('Lost the live connection. Retrying.')
-    source.onopen = () => setError(null)
+    const close = follow('/api/audit/stream', {
+      headers: authHeaders,
+      onMessage: (data) => {
+        const event = JSON.parse(data) as AuditEvent
+        setEvents((prev) => (prev.some((e) => e.seq === event.seq) ? prev : [...prev, event]))
+        window.clearTimeout(pending)
+        pending = window.setTimeout(refresh, 120)
+      },
+      onError: () => setError('Lost the live connection. Retrying.'),
+      onOpen: () => setError(null),
+    })
     return () => {
       window.clearTimeout(pending)
-      source.close()
+      close()
     }
-  }, [refresh])
+  }, [refresh, who])
 
   // The live feed normally says when something changed. While an agent is working, also ask
   // directly, so a feed that went quiet (a proxy, a dropped connection) cannot freeze the page.
@@ -159,7 +170,7 @@ export default function App() {
         onGo={navigate}
       >
         <LangSwitch />
-        {me?.sign_in_required && <SignIn me={me} onChange={setMe} onError={setError} />}
+        {me?.sign_in_required && !locked && <SignIn me={me} onChange={setMe} onError={setError} />}
       </TopBar>
 
         <main className="flex min-h-0 flex-1 flex-col">
@@ -172,7 +183,20 @@ export default function App() {
             </p>
           )}
           <div key={view === 'run' ? 'test' : view} className="view min-h-0 flex-1">
-            {view === 'home' ? (
+            {locked && me ? (
+              <div className="mx-auto w-full max-w-xl px-4 pt-10">
+                <Sheet className="px-6 py-10 text-center sm:px-10">
+                  <h1 className="title text-title">This server asks for a personal code</h1>
+                  <p className="mx-auto mt-2 max-w-prose text-muted">
+                    Nothing is shown and nothing can be started without one. Whoever runs the
+                    server hands the codes out.
+                  </p>
+                  <div className="mt-6 flex justify-center">
+                    <SignIn me={me} onChange={setMe} onError={setError} />
+                  </div>
+                </Sheet>
+              </div>
+            ) : view === 'home' ? (
               <InboxView
                 runs={runs}
                 events={events}

@@ -1395,6 +1395,11 @@ export const exact: Record<string, string> = {
   'Copied': 'Copiado',
   'Sign-in is on: send your personal code as Authorization: Bearer.': 'El inicio de sesión está activo: envía tu código personal como Authorization: Bearer.',
   'This server has no keys and no sign-in: anyone who reaches it can call it.': 'Este servidor no tiene claves ni inicio de sesión: quien lo alcanza puede llamarlo.',
+  'An exception was not applied to this request': 'Una excepción no se aplicó a esta petición',
+  'The log started being signed from here': 'El registro empezó a firmarse desde aquí',
+  'This server asks for a personal code': 'Este servidor pide un código personal',
+  'Nothing is shown and nothing can be started without one. Whoever runs the server hands the codes out.': 'Sin él no se muestra nada ni se puede iniciar nada. Quien administra el servidor reparte los códigos.',
+  'There is no listed price to compare the amount with.': 'No hay precio de lista con el que comparar el importe.',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
@@ -1413,6 +1418,8 @@ export const patterns: Pattern[] = [
   // Conditional rules
   [/^Rule '(.+)' sends it to (.+)\.$/, (m, tr) => `La regla '${m[1]}' lo envía a ${m[2].split(', then ').map(tr).join(', luego ')}.`],
   [/^Allowed by rule '(.+)'\.$/, "Permitido por la regla '$1'."],
+  [/^(?:Value error, )?Rule '(.+)' names an action that does not exist: (.+)\. Use one of: (.+)\.$/, "La regla '$1' nombra una acción que no existe: $2. Usa una de estas: $3."],
+  [/^(?:Value error, )?Rule '(.+)' lets requests through without a person, so it has to name its actions and a maximum amount\.$/, "La regla '$1' deja pasar peticiones sin una persona, así que debe indicar las acciones y un importe máximo."],
   [/^Rule '(.+)' never allows this\.$/, "La regla '$1' nunca permite esto."],
   [/^Rule '(.+)' would let it through\.$/, "La regla '$1' lo dejaría pasar."],
   [/^This step is for the (.+) group$/, 'Este paso es del grupo $1'],

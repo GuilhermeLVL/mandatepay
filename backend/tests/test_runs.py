@@ -1,14 +1,17 @@
 """End-to-end runs through the LangGraph workflow with a mock gateway."""
 
 import asyncio
+import json
 import sqlite3
 from decimal import Decimal
 
 import pytest
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
+from app.policy.signing import GENESIS_HASH, chain_hash
 from app.schemas import ApprovalRequest, RunCreate, RunStatus
 from app.service import RunConflict, Runtime
+from app.store import Store
 from tests.conftest import MANDATE
 
 
@@ -160,6 +163,104 @@ async def test_audit_chain_detects_tampering(runtime, deps, tmp_path):
 
     ok, broken_at = deps.store.verify_chain()
     assert not ok and broken_at == 4
+
+
+def rewrite_chain(db: sqlite3.Connection) -> None:
+    """What someone with the database but not the key can do: make every hash fit again."""
+    prev = GENESIS_HASH
+    for seq, run_id, type_, ts, payload in db.execute(
+        "SELECT seq, run_id, type, ts, payload FROM events ORDER BY seq"
+    ).fetchall():
+        entry = {"run_id": run_id, "type": type_, "ts": ts, "payload": json.loads(payload)}
+        digest = chain_hash(prev, entry)
+        db.execute("UPDATE events SET prev_hash = ?, hash = ? WHERE seq = ?", (prev, digest, seq))
+        prev = digest
+    db.commit()
+
+
+async def test_recomputing_the_chain_after_editing_an_entry_is_detected(runtime, deps, tmp_path):
+    await run(runtime, "auto_approve")
+    last = deps.store.events()[-1]
+    head = deps.store.verify()["head"]
+    assert head["count"] == len(deps.store.events()) and head["last_hash"] == last.hash
+
+    db = sqlite3.connect(tmp_path / "app.db")
+    db.execute("UPDATE events SET payload = replace(payload, '12.00', '1.00') WHERE seq = 4")
+    rewrite_chain(db)
+    # Entry by entry the log is consistent again; only the signed head still knows better.
+    report = deps.store.verify()
+    assert report["valid"] is False and report["head_valid"] is False
+    assert deps.store.verify_chain() == (False, last.seq)
+
+    # Writing the new tail into the head does not help without the key that signs it.
+    tail = db.execute("SELECT hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()[0]
+    forged = json.dumps(head | {"last_hash": tail})
+    db.execute("UPDATE audit_head SET data = ?", (forged,))
+    db.commit()
+    db.close()
+    assert deps.store.verify()["valid"] is False
+
+
+async def test_deleting_entries_from_the_end_is_detected(runtime, deps, tmp_path):
+    result = await run(runtime, "auto_approve")
+    last = deps.store.events()[-1]
+    assert last.type == "run_finished" and last.run_id == result["id"]
+
+    db = sqlite3.connect(tmp_path / "app.db")
+    db.execute("DELETE FROM events WHERE seq >= ?", (last.seq - 1,))
+    db.commit()
+    db.close()
+    # What is left is an intact chain, two entries shorter than the head says it is.
+    report = deps.store.verify()
+    assert report["valid"] is False and report["broken_at_seq"] == last.seq - 1
+    assert report["head"]["count"] == last.seq
+
+
+async def test_a_gap_in_the_numbering_is_detected(runtime, deps, tmp_path):
+    await run(runtime, "auto_approve")
+    db = sqlite3.connect(tmp_path / "app.db")
+    db.execute("UPDATE events SET seq = seq + 10 WHERE seq >= 4")
+    db.commit()
+    db.close()
+    assert deps.store.verify_chain() == (False, 14)
+
+
+async def test_a_log_from_before_the_head_existed_is_adopted_not_reported(deps, tmp_path):
+    deps.store.emit("something", {"a": 1})
+    deps.store.emit("something", {"a": 2})
+    db = sqlite3.connect(tmp_path / "app.db")
+    db.execute("DELETE FROM audit_head")
+    db.commit()
+    db.close()
+    # A head that goes missing while the server runs is a finding.
+    assert deps.store.verify()["valid"] is False
+
+    reopened = Store(tmp_path / "app.db", deps.signer)
+    try:
+        report = reopened.verify()
+        assert report["valid"] is True and report["head"]["count"] == 3
+        # Adopting a log is itself on the record, with what it found.
+        adopted = reopened.events()[-1]
+        assert adopted.type == "audit_head_started" and adopted.payload["entries"] == 2
+    finally:
+        reopened.close()
+
+
+def test_the_head_follows_a_log_that_is_started_over(deps):
+    assert deps.store.verify()["head"]["count"] == 0
+    deps.store.emit("something", {})
+    deps.store.reset()
+    assert deps.store.verify() | {"head": None} == {
+        "valid": True,
+        "broken_at_seq": None,
+        "head_valid": True,
+        "head": None,
+    }
+    assert deps.store.verify()["head"]["count"] == 0
+    first = deps.store.emit("demo_reset", {})
+    head = deps.store.verify()["head"]
+    assert (head["count"], head["last_hash"]) == (1, first.hash)
+    assert deps.store.verify_chain() == (True, None)
 
 
 async def test_concurrent_runs_cannot_overspend_the_mandate(runtime, deps):
