@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, authHeaders, type Me } from './api'
 import { follow } from './stream'
+import { AgentsView } from './AgentsView'
 import { AuditView } from './AuditView'
 import { useLang } from './i18n'
 import { InboxView } from './InboxView'
@@ -272,6 +273,15 @@ export default function App() {
                     onRestart={restartDemo}
                     onTasks={() => navigate('test')}
                     onError={setError}
+                  />
+                )}
+                {view === 'agents' && (
+                  <AgentsView
+                    runs={runs}
+                    mandates={mandates}
+                    catalog={catalog}
+                    toolkit={toolkit}
+                    onGo={navigate}
                   />
                 )}
                 {view === 'setup' && <SetupView onGo={navigate} onError={setError} />}

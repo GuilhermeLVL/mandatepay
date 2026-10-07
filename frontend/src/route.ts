@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 //   #console/test          the lab: ready-made examples and your own tests
 //   #console/run/<id>      one task, followed step by step
 //   #console/activity/<id> a past task, open in the list
+//   #console/agents        the agents this server stands in front of
 //   #console/learn/<id>    one topic of the guide
 export const VIEWS = [
   'home',
@@ -16,6 +17,7 @@ export const VIEWS = [
   'activity',
   'audit',
   'rules',
+  'agents',
   'setup',
   'learn',
 ] as const

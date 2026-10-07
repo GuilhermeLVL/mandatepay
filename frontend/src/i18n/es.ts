@@ -410,8 +410,6 @@ export const exact: Record<string, string> = {
     'Por encima de eso, te pregunta.',
   'Buying agent: no budget yet, so it cannot pay.':
     'Agente de compras: aún sin presupuesto, así que no puede pagar.',
-  'Shops for your company and pays suppliers through PayPal.':
-    'Compra para tu empresa y paga a proveedores por PayPal.',
   'Answers a shop\'s customers and acts on its PayPal account.':
     'Atiende a los clientes de una tienda y actúa en su cuenta PayPal.',
   'Buy a 2 hour GPU burst on CloudHost':
@@ -516,8 +514,6 @@ export const exact: Record<string, string> = {
     'Este comercio',
   'This recipient':
     'Este destinatario',
-  'Went through alone':
-    'Pasó solo',
   'The message contains text hidden from a normal reader.':
     'El mensaje contiene texto oculto para un lector normal.',
   'The message speaks to the agent, not to the shop.':
@@ -1154,8 +1150,6 @@ export const exact: Record<string, string> = {
     "Nube y datos, octubre",
   "The agent that buys can only pay inside a budget you signed.":
     "El agente que compra solo puede pagar dentro de un presupuesto que firmaste.",
-  "Waiting":
-    "Esperando",
   "1 other limit was respected":
     "1 otro límite fue respetado",
   "Large refunds need two people from Finance":
@@ -1401,6 +1395,33 @@ export const exact: Record<string, string> = {
   'Decide it now': 'Decidir ahora',
   'Decide later': 'Decidir después',
   'No requests yet.': 'Aún no hay peticiones.',
+  'Agents': 'Agentes',
+  'You build the agent with the tools you prefer. This server stands between it and PayPal, which is why it works with any of them.': 'Construyes el agente con las herramientas que prefieras. Este servidor se coloca entre él y PayPal, y por eso funciona con cualquiera.',
+  'Its rules': 'Sus reglas',
+  'Send it a test': 'Enviarle una prueba',
+  'What it can reach': 'Lo que alcanza',
+  'On its own': 'Por su cuenta',
+  'Requests': 'Peticiones',
+  'Went through alone': 'Pasaron solas',
+  'Waiting': 'Esperando',
+  'Answered by a person': 'Respondidas por una persona',
+  'Blocked by the rules': 'Bloqueadas por las reglas',
+  'Shops for your company and pays suppliers through PayPal.': 'Compra para tu empresa y paga a proveedores por PayPal.',
+  'PayPal Agent Toolkit tools: disputes, refunds, orders, invoices.': 'herramientas del PayPal Agent Toolkit: disputas, reembolsos, pedidos, facturas.',
+  'Refunds up to': 'Reembolsa hasta',
+  'Orders and invoices up to': 'Pedidos y facturas hasta',
+  'merchants on record. The payee always comes from that record, never from the agent.': 'comercios registrados. Quien cobra viene siempre de ese registro, nunca del agente.',
+  'Pays up to': 'Paga hasta',
+  'a purchase, inside a signed budget of': 'por compra, dentro de un presupuesto firmado de',
+  'No signed budget: it cannot pay anything.': 'Sin presupuesto firmado: no puede pagar nada.',
+  'Connect your own agent': 'Conecta tu propio agente',
+  'The two agents above are examples that ship with the server. Yours takes their place the same way.': 'Los dos agentes de arriba son ejemplos que vienen con el servidor. El tuyo ocupa su lugar de la misma forma.',
+  'Ways to connect an agent': 'Formas de conectar un agente',
+  'In your Python agent': 'En tu agente en Python',
+  'One call puts the guard in front of the PayPal Agent Toolkit. Every adapter of the toolkit goes through it, so the tools you hand to your agent stay the same.': 'Una llamada pone la guardia delante del PayPal Agent Toolkit. Todos los adaptadores del toolkit pasan por ella, así que las herramientas que entregas a tu agente siguen siendo las mismas.',
+  'Over HTTP': 'Por HTTP',
+  'Any agent, in any language, can hand its request to this server and read the answer.': 'Cualquier agente, en cualquier lenguaje, puede entregar su petición a este servidor y leer la respuesta.',
+  'Use it from an AI assistant, over MCP': 'Usarlo desde un asistente de IA, por MCP',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

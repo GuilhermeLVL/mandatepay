@@ -8,6 +8,7 @@ const SECTIONS: [View, string][] = [
   ['home', 'Decide'],
   ['activity', 'History'],
   ['rules', 'Rules'],
+  ['agents', 'Agents'],
   ['test', 'Test'],
 ]
 
