@@ -54,7 +54,7 @@ export function SetupView({
         <p className="eyebrow">
           <Settings className="size-3.5" aria-hidden /> Setup
         </p>
-        <h1 className="title mt-1.5 text-[clamp(1.6rem,2.6vw,2.1rem)]">
+        <h1 className="title mt-1.5 text-title">
           It works right away. <em>Connect</em> when you want.
         </h1>
       </header>
@@ -200,7 +200,7 @@ function Card({
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-deep">
           {icon}
         </span>
-        <h2 className="mr-auto text-lg font-bold text-ink">{title}</h2>
+        <h2 className="mr-auto text-lg font-semibold text-ink">{title}</h2>
         <Pill tone={state.tone}>{state.label}</Pill>
         {onCheck && (
           <Button className="py-1.5" disabled={check === 'busy'} onClick={onCheck}>
@@ -208,7 +208,7 @@ function Card({
           </Button>
         )}
       </div>
-      <p className="mt-3 max-w-[75ch] text-sm text-muted">{summary}</p>
+      <p className="mt-3 max-w-prose text-sm text-muted">{summary}</p>
       {check && check !== 'busy' && (
         <p
           className={`enter mt-3 rounded-lg px-3 py-2 text-sm ${check.ok ? 'bg-mint-soft text-mint' : 'bg-stop-soft text-stop'}`}

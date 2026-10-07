@@ -162,7 +162,7 @@ body {
 }
 .lift:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 30px -22px rgb(0 48 135 / 0.55);
+  box-shadow: var(--shadow-overlay);
 }
 
 /* Sheet that rises from the bottom for whatever is one step away from the main path. */

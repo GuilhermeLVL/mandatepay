@@ -66,7 +66,7 @@ export function Dossier({ runId, currency = 'USD' }: { runId: string; currency?:
   return (
     <section
       aria-label="Before you decide"
-      className="enter rounded-xl border border-line bg-paper p-4"
+      className="enter rounded-lg border border-line bg-paper p-4"
     >
       <p className="flex items-center gap-2 font-semibold text-brand-deep">
         <FileSearch className="size-4" aria-hidden /> Before you decide
@@ -83,7 +83,7 @@ export function Dossier({ runId, currency = 'USD' }: { runId: string; currency?:
                   className={`mt-0.5 size-4 shrink-0 ${signal.warn ? 'text-hold' : 'text-muted'}`}
                   aria-hidden
                 />
-                <span className={signal.warn ? 'font-medium text-ink' : 'text-muted'}>
+                <span className={signal.warn ? 'font-normal text-ink' : 'text-muted'}>
                   {signal.text}
                 </span>
               </li>

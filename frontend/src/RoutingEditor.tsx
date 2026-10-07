@@ -123,12 +123,12 @@ export function RoutingEditor({
         ]}
       />
       <Sheet className={part === 'rules' ? 'p-5' : 'hidden'}>
-        <p className="max-w-[75ch] text-sm text-muted">
+        <p className="max-w-prose text-sm text-muted">
           Tried from top to bottom; the first one that matches decides. When none matches, the
           limits above apply. A rule never lifts a block, and "goes through alone" does not
           apply to a request that looks manipulated or could not be confirmed with PayPal.
         </p>
-        <label className="mt-4 flex items-start gap-2 rounded-xl bg-paper p-3 text-sm">
+        <label className="mt-4 flex items-start gap-2 rounded-lg bg-paper p-3 text-sm">
           <input
             type="checkbox"
             className="mt-1"
@@ -144,7 +144,7 @@ export function RoutingEditor({
           </span>
         </label>
         {observed && observed.total > 0 && (
-          <div className="mt-3 rounded-xl border border-line p-3 text-sm">
+          <div className="mt-3 rounded-lg border border-line p-3 text-sm">
             <p className="font-semibold">What the rules would have changed while observing</p>
             <ul className="mt-1 space-y-0.5">
               {observed.by_rule.map((row) => (
@@ -160,10 +160,10 @@ export function RoutingEditor({
           {doc.rules.map((rule, i) => (
             <li
               key={rule.id ?? rule.name}
-              className={`rounded-xl border border-line p-3 ${rule.enabled ? '' : 'opacity-60'}`}
+              className={`rounded-lg border border-line p-3 ${rule.enabled ? '' : 'opacity-60'}`}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="grid size-6 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand-deep">
+                <span className="grid size-6 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-brand-deep">
                   {i + 1}
                 </span>
                 <p className="min-w-0 font-semibold">{rule.name}</p>
@@ -225,7 +225,7 @@ export function RoutingEditor({
           ))}
         </ol>
 
-        <details className="mt-4 rounded-xl bg-paper p-4">
+        <details className="mt-4 rounded-lg bg-paper p-4">
           <summary className="cursor-pointer text-sm font-semibold text-brand-deep">
             Add a rule
           </summary>
@@ -482,7 +482,7 @@ export function RoutingEditor({
               const set = (patch: Partial<typeof c>) =>
                 change({ customers: doc.customers.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
               return (
-                <li key={i} className="grid grid-cols-2 gap-2 rounded-xl border border-line p-3">
+                <li key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-line p-3">
                   <input
                     aria-label="Email"
                     type="email"
@@ -550,7 +550,7 @@ export function RoutingEditor({
           >
             <Plus className="size-4" aria-hidden /> Add a customer
           </Button>
-          <details className="mt-4 rounded-xl bg-paper p-3">
+          <details className="mt-4 rounded-lg bg-paper p-3">
             <summary className="cursor-pointer text-sm font-semibold text-brand-deep">
               Import many from a spreadsheet
             </summary>
@@ -581,7 +581,7 @@ export function RoutingEditor({
       </div>
 
       <div
-        className={`sticky bottom-3 items-center gap-3 rounded-full border border-line bg-sheet px-4 py-2 shadow-lg ${dirty || saved ? 'enter flex' : 'hidden'}`}
+        className={`sticky bottom-3 items-center gap-3 rounded-full border border-line bg-sheet px-4 py-2 shadow-overlay ${dirty || saved ? 'enter flex' : 'hidden'}`}
       >
         <Button variant="primary" disabled={!dirty} onClick={save}>
           Save customers, groups and rules

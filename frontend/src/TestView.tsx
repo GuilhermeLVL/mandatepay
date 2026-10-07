@@ -57,7 +57,7 @@ export function TestView({
       <p className="eyebrow">
         <FlaskConical className="size-3.5" aria-hidden /> Test
       </p>
-      <h1 className="display mt-2 max-w-[22ch] text-[clamp(2rem,4.2vw,3.25rem)]">
+      <h1 className="display mt-2 max-w-[22ch] text-display">
         Send a request and <em>see what the rules do.</em>
       </h1>
 
@@ -80,7 +80,7 @@ export function TestView({
           ]}
         />
       </div>
-      <p className="mt-4 max-w-[62ch] text-muted">
+      <p className="mt-4 max-w-prose text-muted">
         {mode === 'examples'
           ? sandbox
             ? 'In these, the agent follows a script, so each one ends the same way every time. The rules and the PayPal Sandbox calls are the real ones.'
@@ -108,7 +108,7 @@ export function TestView({
         )}
       </div>
 
-      <p className="mt-12 max-w-[80ch] text-sm text-muted">
+      <p className="mt-12 max-w-prose text-sm text-muted">
         {mandate
           ? `Buying agent: pays on its own up to ${money(mandate.auto_approve_below, mandate.currency)}. Above that, it asks you.`
           : 'Buying agent: no budget yet, so it cannot pay.'}{' '}

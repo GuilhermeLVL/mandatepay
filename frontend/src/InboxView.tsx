@@ -119,10 +119,15 @@ export function InboxView({
     others: pending.filter((r) => !mine(r)).sort(order),
     decided: runs.filter(byPerson).slice(0, 50),
   }
-  const visible = lists[tab]
+  // A tab that no longer exists (sign-in went off) falls back to the first one.
+  const shown: Tab = tab === 'others' && !me?.sign_in_required ? 'mine' : tab
+  const visible = lists[shown]
   // Falls back to the first one, so answering a request moves straight on to the next.
   const selected = visible.find((r) => r.id === selectedId) ?? visible[0]
-  const suggestion = tab === 'mine' ? insights?.suggestions[0] : undefined
+  const suggestion = shown === 'mine' ? insights?.suggestions[0] : undefined
+  // The request just answered, as it stands now: with several approvals it may still wait.
+  const answeredRun = answered && runs.find((r) => r.id === answered.id)
+  const stillWaiting = Boolean(answeredRun && waitingNow(answeredRun))
 
   // J and K walk the list. A and R only open the second step of an answer; they send nothing.
   const ids = visible.map((r) => r.id).join()
@@ -218,7 +223,7 @@ export function InboxView({
       <div className="mt-5">
         <Tabs
           label="Inbox"
-          value={tab}
+          value={shown}
           onChange={setTab}
           options={[
             {
@@ -242,17 +247,23 @@ export function InboxView({
           className="enter mt-4 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-sheet px-4 py-3 text-sm"
         >
           <span className="font-semibold">
-            {answered.approved ? 'Approved. It is running now.' : 'Rejected. Nothing was paid or sent.'}
+            {!answered.approved
+              ? 'Rejected. Nothing was paid or sent.'
+              : stillWaiting
+                ? 'Your approval is recorded. It still needs another approval before it runs.'
+                : 'Approved. It is running now.'}
           </span>
           <span className="text-muted">{answered.title}</span>
-          <TextLink
-            onClick={() => {
-              setTab('decided')
-              onSelect(answered.id)
-            }}
-          >
-            See it and the proof
-          </TextLink>
+          {answeredRun && !stillWaiting && (
+            <TextLink
+              onClick={() => {
+                setTab('decided')
+                onSelect(answered.id)
+              }}
+            >
+              See it and the proof
+            </TextLink>
+          )}
           <button
             type="button"
             aria-label="Dismiss"
@@ -264,7 +275,7 @@ export function InboxView({
         </p>
       )}
 
-      {visible.length === 0 && tab === 'mine' && newcomer && runs.length === 0 ? (
+      {visible.length === 0 && shown === 'mine' && newcomer && runs.length === 0 ? (
         <FirstVisit
           onExample={() => {
             rememberVisit()
@@ -279,22 +290,22 @@ export function InboxView({
         <div className="mx-auto max-w-xl py-14 text-center">
           <CircleCheck className="mx-auto size-10 text-mint" aria-hidden />
           <p className="mt-4 text-lg font-semibold text-ink">
-            {tab === 'mine'
+            {shown === 'mine'
               ? "You're all caught up"
-              : tab === 'others'
+              : shown === 'others'
                 ? 'Nothing is waiting on someone else'
                 : 'No request has needed a person yet'}
           </p>
           <p className="mt-2 text-muted">
-            {tab === 'mine'
+            {shown === 'mine'
               ? 'When an agent asks for something outside your rules, it stops and shows up here.'
-              : tab === 'others'
+              : shown === 'others'
                 ? me?.sign_in_required
                   ? 'Requests whose next step belongs to a group you are not in show up here.'
                   : 'Sign-in is off on this server, so anyone here can answer every request. With personal codes on, steps that belong to other groups show up here.'
                 : 'Requests a person approved or rejected are kept here, with who answered and why.'}
           </p>
-          {tab === 'mine' && (
+          {shown === 'mine' && (
             <Button variant="primary" className="mt-6" onClick={() => onGo('test')}>
               <FlaskConical className="size-4" aria-hidden /> Run an example
             </Button>
@@ -336,7 +347,7 @@ export function InboxView({
                       </span>
                       <span className="text-right">
                         <span className="figure block text-sm text-ink">{requestAmount(r) ?? ''}</span>
-                        {tab === 'decided' ? (
+                        {shown === 'decided' ? (
                           <Pill tone={statusOf(r).tone}>{statusOf(r).label}</Pill>
                         ) : (
                           paypalDue && (
@@ -363,7 +374,7 @@ export function InboxView({
             <p className="mt-2 hidden shrink-0 text-xs text-muted lg:block">
               Keys: J and K move through the list. A and R open the answer; nothing is sent until
               you confirm.
-              {ttl > 0 && tab !== 'decided' && ` A request nobody answers in ${ttl} hours is refused.`}
+              {ttl > 0 && shown !== 'decided' && ` A request nobody answers in ${ttl} hours is refused.`}
             </p>
           </aside>
 

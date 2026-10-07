@@ -107,7 +107,7 @@ export function ToolkitRunDetail({ run, events, risk, onDecide, onError }: Props
               return (
                 <li
                   key={`${planned.tool}-${i}`}
-                  className="grid grid-cols-[1.5rem_1fr_auto] items-start gap-3 rounded-xl border border-line p-3"
+                  className="grid grid-cols-[1.5rem_1fr_auto] items-start gap-3 rounded-lg border border-line p-3"
                 >
                   <StepIcon tone={state.tone} done={Boolean(result)} />
                   <div className="min-w-0">
@@ -143,7 +143,7 @@ export function ToolkitRunDetail({ run, events, risk, onDecide, onError }: Props
               >
                 <StepIcon tone={d.tone} done />
                 <div>
-                  <p className="text-sm font-medium">{d.title}</p>
+                  <p className="text-sm font-normal">{d.title}</p>
                   {d.detail && <p className="text-sm text-muted">{d.detail}</p>}
                   <p className="text-xs text-muted">
                     {clock(e.ts)}, entry {e.seq}, {short(e.hash)}
@@ -243,7 +243,7 @@ function ActionApproval({ run, call, why }: { run: Run; call: ToolCall; why?: st
             <summary className="cursor-pointer font-semibold text-muted">
               What the agent says about it (unverified)
             </summary>
-            <p className="mt-2 rounded-xl border border-dashed border-line bg-paper px-3 py-2 text-muted">
+            <p className="mt-2 rounded-lg border border-dashed border-line bg-paper px-3 py-2 text-muted">
               "{why}"
             </p>
             <p className="mt-1.5 text-xs text-muted">

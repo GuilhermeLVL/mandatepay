@@ -1,7 +1,6 @@
 import { Info, ShieldCheck } from 'lucide-react'
 import {
   useEffect,
-  useId,
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type ComponentProps,
@@ -165,28 +164,6 @@ export function Select({ className = '', ...props }: SelectHTMLAttributes<HTMLSe
   return <select {...props} className={`${CONTROL} ${className}`} />
 }
 
-/** One control with its label above and, when it helps, a line of help below. */
-export function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: ReactNode
-  hint?: ReactNode
-  children: (id: string) => ReactNode
-}) {
-  const id = useId()
-  return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-semibold text-ink">
-        {label}
-      </label>
-      <div className="mt-1">{children(id)}</div>
-      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
-    </div>
-  )
-}
-
 export function Sheet({ className = '', children }: { className?: string; children: ReactNode }) {
   return <section className={`rounded-2xl border border-line bg-sheet ${className}`}>{children}</section>
 }
@@ -248,7 +225,7 @@ export function Glyph({
   children: ReactNode
 }) {
   return (
-    <span className={`grid size-11 shrink-0 place-items-center rounded-2xl text-xl ${GLYPH[tone]}`}>
+    <span className={`grid size-11 shrink-0 place-items-center rounded-2xl text-lg ${GLYPH[tone]}`}>
       {children}
     </span>
   )
@@ -302,7 +279,7 @@ export function Hint({ children, below = false }: { children: ReactNode; below?:
       </button>
       <span
         role="tooltip"
-        className={`pointer-events-none absolute left-1/2 z-20 w-60 -translate-x-1/2 rounded-xl bg-ink px-3 py-2 text-left text-xs leading-relaxed font-normal tracking-normal text-white normal-case opacity-0 shadow-overlay transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 ${below ? 'top-full mt-2' : 'bottom-full mb-2'}`}
+        className={`pointer-events-none absolute left-1/2 z-20 w-60 -translate-x-1/2 rounded-lg bg-ink px-3 py-2 text-left text-xs leading-relaxed font-normal tracking-normal text-white normal-case opacity-0 shadow-overlay transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 ${below ? 'top-full mt-2' : 'bottom-full mb-2'}`}
       >
         {children}
       </span>

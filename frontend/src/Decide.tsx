@@ -13,7 +13,7 @@ const REASONS = [
   'Not enough information',
 ] as const
 
-type Step = 'choose' | 'approve' | 'reject'
+type Step = 'choose' | 'approve' | 'reject' | 'sent'
 
 /**
  * Approve or reject a waiting request. Both answers take two steps: the first says which, the
@@ -49,22 +49,24 @@ export function Decide({
 
   // The second step opens with the way back in focus, never the button that commits.
   useEffect(() => {
-    if (step !== 'choose') back.current?.focus()
+    if (step === 'approve' || step === 'reject') back.current?.focus()
   }, [step])
   useEffect(() => {
-    if (step === 'choose') return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setStep('choose')
+    if (step !== 'approve' && step !== 'reject') return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && setStep('choose')
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [step])
+  }, [step, busy])
 
   async function send(approved: boolean) {
     setBusy(true)
     try {
       await api.resolve(runId, approved, as ?? 'operator', approved ? '' : note.trim())
+      setStep('sent')
       onDone?.(approved)
     } catch (e) {
       onError((e as Error).message)
+    } finally {
       setBusy(false)
     }
   }
@@ -86,7 +88,11 @@ export function Decide({
           </Select>
         </label>
       )}
-      {step === 'choose' ? (
+      {step === 'sent' ? (
+        <p role="status" className="text-sm font-semibold text-muted">
+          Your answer was sent.
+        </p>
+      ) : step === 'choose' ? (
         <div className="flex flex-wrap justify-center gap-2">
           <Button variant="danger" size="lg" data-answer="reject" onClick={() => setStep('reject')}>
             <X className="size-4" aria-hidden /> {rejectLabel}

@@ -80,17 +80,17 @@ export function TaskLauncher({ mandate, catalog, toolkit, startHere, onStart }: 
                   <li key={s.id} className="enter" style={{ '--i': i } as CSSProperties}>
                     <button
                       onClick={() => onStart(kind, s.task, s.id)}
-                      className={`lift group flex h-full w-full flex-col items-start rounded-3xl border-[1.5px] bg-paper p-5 text-left hover:border-brand hover:bg-sheet ${first ? 'start-here border-brand' : 'border-transparent'}`}
+                      className={`lift group flex h-full w-full flex-col items-start rounded-2xl border-[1.5px] bg-paper p-5 text-left hover:border-brand hover:bg-sheet ${first ? 'start-here border-brand' : 'border-transparent'}`}
                     >
                       <Glyph tone={outcome === 'blocks' ? 'stop' : 'brand'}>
                         <Icon aria-hidden />
                       </Glyph>
                       {first && (
-                        <span className="mt-3 text-xs font-bold tracking-wide text-brand uppercase">
+                        <span className="mt-3 text-xs font-semibold tracking-wide text-brand uppercase">
                           Start here
                         </span>
                       )}
-                      <span className={`${first ? 'mt-1' : 'mt-4'} flex-1 font-bold text-ink`}>
+                      <span className={`${first ? 'mt-1' : 'mt-4'} flex-1 font-semibold text-ink`}>
                         {s.label}
                       </span>
                       <span className="mt-4">

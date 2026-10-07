@@ -1,8 +1,9 @@
 # Design
 
 The one source of visual decisions for the console. A value that is not here is not used. This
-is the target system, written on 2026-10-07 from the audit in `docs/audit/`; screens are moved
-to it one at a time, and a screen is either fully on it or untouched.
+is the target system, written on 2026-10-07 from the audit in `docs/audit/`; the scales below
+(type, radius, shadow, weight) hold on every screen since 2026-10-07; the shared controls are
+adopted screen by screen (state in `docs/audit/05-relatorio-final.md`).
 
 ## Overview
 
@@ -52,7 +53,8 @@ Six sizes plus the figure. No other `text-*` step and no bracketed font size. We
 - Page: `PageHeader` (eyebrow, title, optional lead, optional actions) then content in one
   column up to `max-w-5xl`, or a list beside a detail up to `max-w-7xl`.
 - Spacing follows the Tailwind scale; sections are separated by `mt-8`, items by `gap-3`.
-- Reading width is one of `max-w-prose` (65ch) or `max-w-xl`. No bracketed `ch` widths.
+- Reading width is `max-w-prose` (65ch) or `max-w-xl`. A bracketed `ch` width is allowed only
+  to set the measure of a headline (up to 22ch).
 - A card is never placed inside a card. A second level is a divider or a tinted row.
 
 ## Shapes
@@ -93,14 +95,14 @@ All in `frontend/src/ui.tsx`. A screen on this system has no hand-built control.
 | :-- | :-- | :-- |
 | `Button` | `primary`, `approve`, `danger`, `quiet`; size `md`, `lg` | one `primary` or `approve` per screen |
 | `TextLink` | — | `text-brand-deep`, underline on hover; one colour direction |
-| `Field` | label, hint, error | wraps one control |
-| `Input`, `Select`, `Textarea` | — | `rounded-lg border-line bg-sheet px-3 py-2 text-sm` |
+| `Input`, `Select` | — | `rounded-lg border-line bg-sheet px-3 py-2 text-sm`; a labelled `Field` and a `Textarea` are added when the forms in Rules and Test are moved |
 | `Tabs` | `line`, `pill` | `line` for the views of a page, `pill` for a filter |
 | `PageHeader` | — | eyebrow, `.title`, lead, actions |
 | `Sheet`, `Pill`, `Meter`, `Drawer`, `Hint`, `Glyph` | as today | |
 | `Brand` | size `sm`, `md` | the mark, drawn once |
 
-Raw `<button>` is allowed only inside `ui.tsx` and for a whole-row target in a list.
+Raw `<button>` is allowed only inside `ui.tsx`, for a whole-row target in a list, for the
+ready-made reasons of a rejection (toggle chips) and for an icon-only dismiss.
 
 ## Do's and Don'ts
 

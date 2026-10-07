@@ -20,7 +20,7 @@ export function RoutePanel({
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-xl border border-line p-3">
+      <div className="rounded-lg border border-line p-3">
         <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
           <Building2 className="size-3.5" aria-hidden /> Customer
         </p>
@@ -56,7 +56,7 @@ export function RoutePanel({
         )}
       </div>
 
-      <div className="rounded-xl border border-line p-3">
+      <div className="rounded-lg border border-line p-3">
         <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
           <GitBranch className="size-3.5" aria-hidden /> Who decides
         </p>
@@ -81,7 +81,7 @@ export function RoutePanel({
               return (
                 <li key={`${stage.group}-${i}`} className="flex flex-wrap items-center gap-2 text-sm">
                   <span
-                    className={`grid size-5 place-items-center rounded-full text-xs font-bold ${done ? 'bg-brand-deep text-white' : 'bg-gold text-ink'}`}
+                    className={`grid size-5 place-items-center rounded-full text-xs font-semibold ${done ? 'bg-brand-deep text-white' : 'bg-gold text-ink'}`}
                   >
                     {done ? <Check className="size-3" aria-hidden /> : i + 1}
                   </span>

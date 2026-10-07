@@ -109,7 +109,7 @@ export function RealTest({ setup, mandate, catalog, onStart, onGo }: Props) {
         <Drawer label={AGENTS[building].label} onClose={() => setBuilding(null)}>
           <div className="mx-auto max-w-xl text-left">
             <p className="eyebrow">{AGENTS[building].label}</p>
-            <h2 className="display mt-2 text-4xl">
+            <h2 className="display mt-2 text-display">
               Make <em>your own case.</em>
             </h2>
             <p className="mt-2 text-sm text-muted">
@@ -164,12 +164,12 @@ function Status({
         className="pressable group flex h-full w-full items-center gap-3 rounded-2xl bg-paper px-4 py-3 text-left hover:bg-brand-soft"
       >
         <span
-          className={`grid size-9 shrink-0 place-items-center rounded-xl text-base ${ok ? 'bg-mint-soft text-mint' : 'bg-line/70 text-muted'}`}
+          className={`grid size-9 shrink-0 place-items-center rounded-lg text-base ${ok ? 'bg-mint-soft text-mint' : 'bg-line/70 text-muted'}`}
         >
           {icon}
         </span>
         <span className="min-w-0 text-sm">
-          <span className="block font-bold text-ink">{title}</span>
+          <span className="block font-semibold text-ink">{title}</span>
           <span className="block truncate text-xs text-muted">{detail}</span>
         </span>
       </button>
@@ -198,7 +198,7 @@ function Ask({
   const [task, setTask] = useState('')
   const agent = AGENTS[kind]
   return (
-    <section className="flex flex-col rounded-3xl border border-line bg-sheet p-5 sm:p-6">
+    <section className="flex flex-col rounded-2xl border border-line bg-sheet p-5 sm:p-6">
       <p className="eyebrow">{agent.label}</p>
       <p className="mt-1 text-sm text-muted">{agent.who}</p>
       <form
@@ -208,7 +208,7 @@ function Ask({
           if (ready && task.trim()) onSend(task.trim())
         }}
       >
-        <label className="flex items-center gap-1.5 text-sm font-bold text-ink">
+        <label className="flex items-center gap-1.5 text-sm font-semibold text-ink">
           {agent.ask}
           <Hint>
             A real model reads this text and decides what to ask PayPal for. It can get it wrong
@@ -238,7 +238,7 @@ function Ask({
             </li>
           ))}
         </ul>
-        {blocked && <p className="mt-3 rounded-xl bg-hold-soft px-3 py-2 text-xs text-hold">{blocked}</p>}
+        {blocked && <p className="mt-3 rounded-lg bg-hold-soft px-3 py-2 text-xs text-hold">{blocked}</p>}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Button type="submit" variant="primary" disabled={!ready || !task.trim()}>
             <Send className="size-4" aria-hidden /> Send to the agent

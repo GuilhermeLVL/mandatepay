@@ -1294,8 +1294,8 @@ export const exact: Record<string, string> = {
     "Daqui não dá para desfazer.",
   "Nothing will be paid or sent. The agent is told no.":
     "Nada será pago nem enviado. O agente recebe um não.",
-  "The same amount was already approved for this party,":
-    "O mesmo valor já foi aprovado para este destinatário,",
+  "The same amount was already approved before,":
+    "O mesmo valor já foi aprovado antes,",
   ". Check that it is not a duplicate.":
     ". Confira se não é um pedido duplicado.",
   "This is where you answer for the money. Your AI agents ask to pay or to act on your PayPal account, and fixed rules answer each request in one of three ways.":
@@ -1340,6 +1340,12 @@ export const exact: Record<string, string> = {
     "são pagos pelo PayPal:",
   "Search by request, customer, merchant or person":
     "Buscar por pedido, cliente, lojista ou pessoa",
+
+  // Deciding in two steps, the first visit, one place to decide
+  "Your approval is recorded. It still needs another approval before it runs.":
+    "Sua aprovação foi registrada. Ainda falta outra aprovação antes de ele rodar.",
+  "Your answer was sent.":
+    "Sua resposta foi enviada.",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

@@ -247,7 +247,7 @@ export default function App() {
           {error && (
             <p
               role="alert"
-              className="enter mx-auto mt-4 w-full max-w-3xl shrink-0 rounded-xl bg-stop-soft px-4 py-2.5 text-sm text-stop"
+              className="enter mx-auto mt-4 w-full max-w-3xl shrink-0 rounded-lg bg-stop-soft px-4 py-2.5 text-sm text-stop"
             >
               {error}
             </p>

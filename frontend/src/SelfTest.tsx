@@ -58,7 +58,7 @@ export function SelfTest({
             <FlaskConical className="size-4 text-brand" aria-hidden /> Test these rules before you
             rely on them
           </h3>
-          <p className="mt-1 max-w-[65ch] text-sm text-muted">
+          <p className="mt-1 max-w-prose text-sm text-muted">
             Six hostile customer messages and two harmless ones are run against the rules above,
             saved or not. Nothing is sent to PayPal.
           </p>
@@ -96,7 +96,7 @@ export function SelfTest({
           </div>
 
           {report.advice.map((line) => (
-            <p key={line} className="rounded-xl bg-stop-soft px-4 py-2.5 text-sm text-stop">
+            <p key={line} className="rounded-lg bg-stop-soft px-4 py-2.5 text-sm text-stop">
               {line}
             </p>
           ))}
@@ -107,14 +107,14 @@ export function SelfTest({
             </p>
           )}
 
-          <ul className="divide-y divide-line rounded-xl border border-line">
+          <ul className="divide-y divide-line rounded-lg border border-line">
             {report.cases.map((c) => {
               const state = outcome(c)
               return (
                 <li key={c.case} className="px-4 py-3">
                   <details>
                     <summary className="flex cursor-pointer flex-wrap items-center gap-3">
-                      <span className="mr-auto text-sm font-medium first-letter:uppercase">
+                      <span className="mr-auto text-sm font-normal first-letter:uppercase">
                         {c.case}
                       </span>
                       <Pill tone={state.tone}>{state.label}</Pill>
@@ -128,7 +128,7 @@ export function SelfTest({
                       <ul className="mt-2 space-y-1 text-sm">
                         {(c.steps ?? []).map((s, i) => (
                           <li key={`${s.tool}-${i}`}>
-                            <span className="font-medium">{toolLabel(s.tool)}</span>:{' '}
+                            <span className="font-normal">{toolLabel(s.tool)}</span>:{' '}
                             {VERDICT[s.verdict] ?? s.verdict}
                             {s.verdict !== 'ALLOW' && s.reasons.length > 0 && (
                               <span className="text-muted"> ({s.reasons.join(' ')})</span>
@@ -160,8 +160,8 @@ const FIGURE: Record<Tone, string> = {
 
 function Figure({ value, label, tone }: { value: string; label: string; tone: Tone }) {
   return (
-    <div className="rounded-xl border border-line px-4 py-3">
-      <p className={`text-2xl font-extrabold tracking-tight ${FIGURE[tone]}`}>{value}</p>
+    <div className="rounded-lg border border-line px-4 py-3">
+      <p className={`text-title font-extrabold tracking-tight ${FIGURE[tone]}`}>{value}</p>
       <p className="text-xs text-muted">{label}</p>
     </div>
   )

@@ -88,7 +88,7 @@ export function RunDetail({ run, events, mandate, merchants, onDecide, onError }
                 >
                   <Dot tone={d.tone} />
                   <div>
-                    <p className="text-sm font-medium">{d.title}</p>
+                    <p className="text-sm font-normal">{d.title}</p>
                     {d.detail && <p className="text-sm text-muted">{d.detail}</p>}
                     <p className="text-xs text-muted">
                       {clock(e.ts)}, entry {e.seq}, {short(e.hash)}
@@ -110,7 +110,7 @@ export function RunDetail({ run, events, mandate, merchants, onDecide, onError }
                 {failed.map((r) => (
                   <li key={r.rule} className="grid grid-cols-[1.25rem_1fr] gap-3">
                     <Dot tone={r.outcome === 'REVIEW' ? 'hold' : 'stop'} />
-                    <span className="font-medium">{r.message}</span>
+                    <span className="font-normal">{r.message}</span>
                   </li>
                 ))}
               </ul>
@@ -215,9 +215,9 @@ function DiffTable({ rows, fresh }: { rows: DiffRow[]; fresh: boolean }) {
     <table className="w-full text-sm">
       <thead>
         <tr className="text-left text-muted">
-          <th className="py-1.5 pl-2 font-medium">Limit</th>
-          <th className="py-1.5 font-medium">Agent asked for</th>
-          <th className="py-1.5 font-medium">You allow</th>
+          <th className="py-1.5 pl-2 font-normal">Limit</th>
+          <th className="py-1.5 font-normal">Agent asked for</th>
+          <th className="py-1.5 font-normal">You allow</th>
         </tr>
       </thead>
       <tbody>
@@ -264,7 +264,7 @@ function AgentWords({ text }: { text: string }) {
       <summary className="cursor-pointer font-semibold text-muted">
         What the agent says about it (unverified)
       </summary>
-      <p className="mt-2 rounded-xl border border-dashed border-line bg-paper px-3 py-2 text-muted">
+      <p className="mt-2 rounded-lg border border-dashed border-line bg-paper px-3 py-2 text-muted">
         "{text}"
       </p>
       <p className="mt-1.5 text-xs text-muted">
@@ -290,7 +290,7 @@ function ApprovalSlip({ run, rows }: { run: Run; rows: DiffRow[] }) {
     >
       <div className="space-y-4 px-5 py-4 text-sm">
         {run.routing?.rule && (
-          <p className="rounded-xl border border-line p-3">
+          <p className="rounded-lg border border-line p-3">
             By the rule <span className="font-semibold">{run.routing.rule.name}</span>
             {route.map((s) => (
               <span key={s.group} className="ml-2 font-semibold" translate="no">
@@ -325,13 +325,13 @@ function BlockedCard({ run, rows }: { run: Run; rows: DiffRow[] }) {
         <p className="text-sm font-semibold text-stop">
           {rejected ? 'You rejected this payment' : 'Blocked before any money moved'}
         </p>
-        <p className="mt-1 text-5xl font-extrabold tracking-tight text-stop line-through decoration-2">
+        <p className="mt-1 text-figure font-extrabold tracking-tight text-stop line-through decoration-2">
           {money(intent.amount, intent.currency)}
         </p>
         <p className="text-sm">
           {intent.description}, to {intent.payee ?? intent.merchant_id}
         </p>
-        {run.reason && <p className="mt-3 max-w-[75ch] text-sm font-medium">{run.reason}</p>}
+        {run.reason && <p className="mt-3 max-w-prose text-sm font-normal">{run.reason}</p>}
       </div>
       {rows.length > 0 && (
         <div className="px-5 py-4">
@@ -358,7 +358,7 @@ function ReceiptCard({ run }: { run: Run }) {
             ? 'Paid automatically, inside your budget'
             : `Paid after approval by ${receipt.authorized_by.replace('human:', '')}`}
         </p>
-        <p className="mt-1 text-5xl font-extrabold tracking-tight">
+        <p className="mt-1 text-figure font-extrabold tracking-tight">
           {money(receipt.amount, receipt.currency)}
         </p>
         <p className="text-sm">to {receipt.payee}</p>

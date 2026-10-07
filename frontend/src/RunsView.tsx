@@ -100,7 +100,7 @@ export function RunsView({
       <aside className="flex min-h-0 flex-col pt-6 lg:pb-6">
         <Sheet className="flex max-h-96 min-h-0 flex-col overflow-hidden lg:max-h-none lg:flex-1">
           <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-3">
-            <h1 className="title text-xl text-ink">Activity</h1>
+            <h1 className="title text-lg text-ink">Activity</h1>
             <Button variant="primary" onClick={onNewTask}>
               <Plus className="size-4" aria-hidden /> New test
             </Button>

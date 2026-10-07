@@ -57,7 +57,7 @@ export function MandatesView({ mandates, catalog, onChange, onError }: Props) {
         <Sheet key={m.id} className="p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 translate="no" className="text-lg font-bold text-ink">
+              <h3 translate="no" className="text-lg font-semibold text-ink">
                 {m.name}
               </h3>
               <p className="flex items-center gap-1.5 text-sm text-muted">
@@ -153,7 +153,7 @@ export function MandatesView({ mandates, catalog, onChange, onError }: Props) {
 }
 
 function Line({ children }: { children: ReactNode }) {
-  return <li className="max-w-[60ch] text-ink">{children}</li>
+  return <li className="max-w-prose text-ink">{children}</li>
 }
 
 function Value({ children }: { children: ReactNode }) {
@@ -201,7 +201,7 @@ function SignForm({
   return (
     <div className="mx-auto max-w-xl">
       <p className="eyebrow">Buying agent</p>
-      <h2 className="display mt-2 text-4xl">
+      <h2 className="display mt-2 text-display">
         Sign a <em>new budget.</em>
       </h2>
       {replaces && (

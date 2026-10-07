@@ -50,7 +50,7 @@ export function RulesView({
         <p className="eyebrow">
           <SlidersHorizontal className="size-3.5" aria-hidden /> Rules
         </p>
-        <h1 className="title mt-1.5 text-[clamp(1.6rem,2.6vw,2.1rem)]">
+        <h1 className="title mt-1.5 text-title">
           What an agent may do <em>alone.</em>
         </h1>
         </div>
@@ -73,7 +73,7 @@ export function RulesView({
 
       {tab === 'support' && (
       <section className="enter">
-        <p className="mb-4 max-w-[70ch] text-sm text-muted">
+        <p className="mb-4 max-w-prose text-sm text-muted">
           Applies to every PayPal Agent Toolkit call the agent makes on the shop's account.
         </p>
         {toolkit ? (
@@ -86,7 +86,7 @@ export function RulesView({
 
       {tab === 'people' && (
       <section className="enter">
-        <p className="mb-4 max-w-[70ch] text-sm text-muted">
+        <p className="mb-4 max-w-prose text-sm text-muted">
           Send requests to the right people, ask for more than one approval, and make exceptions
           for the customers you trust. These apply to the support agent.
         </p>
@@ -96,7 +96,7 @@ export function RulesView({
 
       {tab === 'buying' && (
       <section className="enter">
-        <p className="mb-4 max-w-[70ch] text-sm text-muted">
+        <p className="mb-4 max-w-prose text-sm text-muted">
           The agent that buys can only pay inside a budget you signed.
         </p>
         {mandate && used && (
@@ -129,8 +129,8 @@ function Restart({ onRestart }: { onRestart: () => Promise<void> }) {
   const [stage, setStage] = useState<'idle' | 'confirm' | 'busy'>('idle')
   return (
     <section className="rounded-2xl border border-dashed border-line p-5">
-      <h2 className="font-bold text-ink">Start the demonstration over</h2>
-      <p className="mt-1 max-w-[70ch] text-sm text-muted">
+      <h2 className="font-semibold text-ink">Start the demonstration over</h2>
+      <p className="mt-1 max-w-prose text-sm text-muted">
         Clears every task, payment record and log entry on this server and puts the budget and
         rules back to where they started. Use it before showing the product to someone.
       </p>

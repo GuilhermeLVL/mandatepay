@@ -195,11 +195,11 @@ export function RunFocus({
         className="screen mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-5 py-12 text-center"
       >
         <p className="eyebrow">{support ? 'Support agent' : 'Buying agent'}</p>
-        <h1 className="display mt-4 max-w-[20ch] text-[clamp(2.2rem,5vw,3.75rem)]">{title}</h1>
+        <h1 className="display mt-4 max-w-[20ch] text-display">{title}</h1>
         <div className="mt-12 w-full max-w-2xl">
           <Pipeline stations={stations} />
         </div>
-        <p className="mt-10 min-h-8 text-xl font-semibold" role="status">
+        <p className="mt-10 min-h-8 text-lg font-semibold" role="status">
           {act < 2 ? OPENING[act].text : (live?.note ?? story.text)}
         </p>
         {origin.agent === 'model' && (
@@ -253,17 +253,17 @@ export function RunFocus({
       className="screen mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-5 py-12 text-center"
     >
       <span
-        className={`medal mb-7 grid size-24 place-items-center rounded-full text-5xl ${good ? 'bg-mint-soft text-mint' : 'bg-stop-soft text-stop'}`}
+        className={`medal mb-7 grid size-24 place-items-center rounded-full text-figure ${good ? 'bg-mint-soft text-mint' : 'bg-stop-soft text-stop'}`}
       >
         {good ? <Check aria-hidden /> : <X aria-hidden />}
       </span>
-      <h1 className="display max-w-[16ch] text-[clamp(2.6rem,6vw,4.75rem)]">
+      <h1 className="display max-w-[16ch] text-display">
         {HEADLINE[ending][0]} <em>{HEADLINE[ending][1]}</em>
       </h1>
-      <p className="mt-4 max-w-[52ch] text-lg text-muted">
+      <p className="mt-4 max-w-prose text-lg text-muted">
         {!good && run.reason ? run.reason : story.text}
       </p>
-      <p className="mt-2 mb-6 max-w-[60ch] text-sm text-muted">
+      <p className="mt-2 mb-6 max-w-prose text-sm text-muted">
         {title.replace(/\.$/, '')}
         {amount != null && <> · {money(amount, currency)}</>}
       </p>

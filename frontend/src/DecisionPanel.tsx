@@ -141,7 +141,7 @@ export function DecisionPanel({
           <li className="enter flex gap-3 rounded-2xl bg-stop-soft px-4 py-3 text-stop">
             <Copy className="mt-0.5 size-5 shrink-0" aria-hidden />
             <span>
-              The same amount was already approved for this party,{' '}
+              The same amount was already approved before,{' '}
               <span translate="no">{when(twin.at)}</span>. Check that it is not a duplicate.
             </span>
           </li>

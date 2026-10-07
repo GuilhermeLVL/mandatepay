@@ -72,7 +72,7 @@ export function Sidebar({
         onClick={() => onGo.out()}
         aria-label="MandatePay, back to the start page"
         title="Back to the start page"
-        className={`hidden items-center gap-2.5 pt-5 pb-6 text-xl font-extrabold tracking-tight text-brand-deep lg:flex ${narrow ? 'justify-center' : 'px-5'}`}
+        className={`hidden items-center gap-2.5 pt-5 pb-6 text-lg font-extrabold tracking-tight text-brand-deep lg:flex ${narrow ? 'justify-center' : 'px-5'}`}
       >
         <Brand />
         <span translate="no" className={label}>

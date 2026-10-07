@@ -78,9 +78,9 @@ export function WhatIf({ mandate, onError }: { mandate: Mandate; onError: (m: st
             <table className="w-full max-w-md">
               <thead>
                 <tr className="text-left text-muted">
-                  <th className="py-1.5 font-medium">Of {result.total} past requests</th>
-                  <th className="py-1.5 font-medium">Today</th>
-                  <th className="py-1.5 font-medium">With these limits</th>
+                  <th className="py-1.5 font-normal">Of {result.total} past requests</th>
+                  <th className="py-1.5 font-normal">Today</th>
+                  <th className="py-1.5 font-normal">With these limits</th>
                 </tr>
               </thead>
               <tbody>
@@ -100,7 +100,7 @@ export function WhatIf({ mandate, onError }: { mandate: Mandate; onError: (m: st
                 })}
               </tbody>
             </table>
-            <p className="mt-2 max-w-[65ch] text-xs text-muted">
+            <p className="mt-2 max-w-prose text-xs text-muted">
               Each request is judged on its own against {money(autoApprove, mandate.currency)} and{' '}
               {money(cap, mandate.currency)}; running budgets and purchase frequency are left out.
               Nothing was changed.

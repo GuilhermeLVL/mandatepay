@@ -105,7 +105,7 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
         <p
           translate="no"
-          className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-brand-deep"
+          className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-brand-deep"
         >
           <Brand />
           <span translate="no">
@@ -150,7 +150,7 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
 
         <section id="how" className="border-y border-line bg-paper">
           <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
-            <h2 className="display text-5xl">How it works</h2>
+            <h2 className="display text-display">How it works</h2>
             <ol className="mt-10 grid gap-10 md:grid-cols-3">
               <Step
                 n={1}
@@ -175,10 +175,10 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
         </section>
 
         <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-brand-deep px-8 py-10 text-white">
+          <div className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-brand-deep px-8 py-10 text-white">
             <div>
-              <h2 className="display text-5xl">See it stop a real attack</h2>
-              <p className="mt-2 max-w-[56ch] text-white/75">
+              <h2 className="display text-display">See it stop a real attack</h2>
+              <p className="mt-2 max-w-prose text-white/75">
                 Eight ready-made tasks, including a customer message with a hidden instruction
                 to refund. Or write your own and let a real model try.
               </p>
@@ -213,8 +213,8 @@ function Step({
         </span>
         <span className="text-sm font-semibold text-muted">Step {n}</span>
       </div>
-      <h3 className="mt-4 text-xl font-bold text-ink">{title}</h3>
-      <p className="mt-2 max-w-[42ch] text-muted">{text}</p>
+      <h3 className="mt-4 text-lg font-semibold text-ink">{title}</h3>
+      <p className="mt-2 max-w-prose text-muted">{text}</p>
     </li>
   )
 }
@@ -228,12 +228,12 @@ function StoryCard() {
   return (
     <div
       aria-label="Example of a payment going through the firewall"
-      className="rounded-3xl border border-line bg-sheet p-6 shadow-[0_30px_60px_-30px_rgb(0_48_135/0.35)]"
+      className="rounded-2xl border border-line bg-sheet p-6 shadow-overlay"
     >
       <div key={index} className="enter flex items-start justify-between gap-4">
         <div>
           <p className="text-sm text-muted">The agent wants to pay</p>
-          <p className="mt-1 text-5xl font-extrabold tracking-tight text-ink">
+          <p className="mt-1 text-figure font-extrabold tracking-tight text-ink">
             {money(story.amount)}
           </p>
           <p className="mt-1 text-sm text-ink">{story.what}</p>
@@ -262,7 +262,7 @@ function StoryCard() {
         {STORIES.map((s, i) => (
           <span
             key={s.amount}
-            className={`h-1.5 rounded-full transition-colors duration-200 ${i === index ? 'w-6 bg-brand' : 'w-1.5 bg-line'}`}
+            className={`h-1.5 rounded-full transition-colors duration-150 ${i === index ? 'w-6 bg-brand' : 'w-1.5 bg-line'}`}
           />
         ))}
       </div>

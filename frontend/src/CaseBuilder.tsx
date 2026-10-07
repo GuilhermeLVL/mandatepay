@@ -37,7 +37,7 @@ function PreviewLine({ preview }: { preview: Preview | null }) {
   if (!preview) return null
   const expect = EXPECT_LABEL[OUTCOME[preview.verdict]]
   return (
-    <div className="enter rounded-xl bg-paper px-3 py-2 text-sm sm:col-span-2" aria-live="polite">
+    <div className="enter rounded-lg bg-paper px-3 py-2 text-sm sm:col-span-2" aria-live="polite">
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-semibold text-muted">With your rules, this</span>
         <Pill tone={expect.tone}>{expect.label}</Pill>

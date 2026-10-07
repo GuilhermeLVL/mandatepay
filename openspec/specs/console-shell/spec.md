@@ -8,7 +8,7 @@ The console SHALL answer only to the addresses of screens that exist. An address
 screen SHALL open the inbox.
 
 #### Scenario: A retired address
-- **WHEN** a person opens `#console/approvals` or `#console/history`
+- **WHEN** a person opens `#console/approvals`, `#console/history` or `#console/intro`
 - **THEN** the inbox is shown
 
 #### Scenario: Every current screen still opens

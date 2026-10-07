@@ -29,5 +29,5 @@
 
 ## 6. Sweep
 
-- [ ] 6.1 Captures after the change, in three languages for the changed screens
-- [ ] 6.2 Tests, lint, build; scoreboard; independent review of the diff
+- [x] 6.1 Captures after the change, in three languages for the changed screens
+- [x] 6.2 Tests, lint, build; scoreboard; independent review of the diff
