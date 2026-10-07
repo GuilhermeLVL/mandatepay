@@ -2,9 +2,9 @@
 
 ## Onde estou
 
-- **Fase:** 2 (auditoria). A rodada de perguntas já foi feita: não há mais paradas.
-- **Mudança do OpenSpec:** nenhuma ainda
-- **Próxima ação:** jornadas por subagente (uma por vez, MCP do Playwright), sonda de decisão (`probe-decision.cjs`), inventário funcional, gravar achados em `02-achados.md`.
+- **Fase:** 6 (implementação). A rodada de perguntas já foi feita: não há mais paradas.
+- **Mudança do OpenSpec:** `main-journey` (a segunda de quatro)
+- **Próxima ação:** escrever specs, design e tasks de `main-journey`; começar por tokens e primitivos em `index.css` e `ui.tsx`, depois decisão em dois passos (`Decide.tsx`, `InboxView.tsx`), depois abertura na Inbox.
 
 ## Horários
 
@@ -41,7 +41,12 @@ O MCP do Chrome DevTools não abre nesta máquina (outro Chrome usa o mesmo perf
 
 ## Mudanças do OpenSpec
 
-Nenhuma ainda.
+1. `cut-and-merge`: **fechada e arquivada**, tag `ux/1-cuts`. Placar: linhas 8694 → 8387, traduções 862 → 770, apelidos de rota 3 → 0.
+2. `main-journey`: em curso.
+3. `remaining-screens`: só proposta.
+4. `states-and-access`: só proposta.
+
+Fases 2 a 5 concluídas em 2026-10-07: `02-achados.md`, `03-diagnostico.md`, `04-decisoes.md`, `DESIGN.md`. Não rodei uxaudit nem impeccable critique (motivo no fim de `03-diagnostico.md`).
 
 ## Pendências de fechamento
 

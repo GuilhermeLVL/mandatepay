@@ -84,3 +84,6 @@ Preenchido conforme cada corte é commitado. Para trazer algo de volta:
 
 | Corte | Commit | Caminhos |
 | :-- | :-- | :-- |
+| Restos do template do Vite | `b79899e` | `frontend/src/App.css`, `frontend/src/assets/`, `frontend/public/icons.svg`, `frontend/README.md` |
+| Modo `approvals` de Activity, endereços antigos, `api.health`, `api.audit`, `pipelineProgress`, `.track-fill` | `f450ae4` | `frontend/src/RunsView.tsx`, `route.ts`, `api.ts`, `lib.ts`, `index.css` |
+| 92 entradas de tradução sem origem | `98e016c` | `frontend/src/i18n/pt-BR.ts`, `es.ts` |
