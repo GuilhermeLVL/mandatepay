@@ -1,0 +1,661 @@
+{
+  "moment": "antes",
+  "base": "http://127.0.0.1:5501",
+  "ids": {
+    "paid": "run_ddf8fbc9333e",
+    "blocked": "run_6bb890e3b164",
+    "approved": "run_286d77712f32",
+    "supportDone": "run_391c2bfb60f6",
+    "waiting": "run_b55d77dbe69a",
+    "supportWaiting": "run_3e154f547694"
+  },
+  "statuses": {
+    "run_3e154f547694": "awaiting_approval",
+    "run_b55d77dbe69a": "awaiting_approval",
+    "run_391c2bfb60f6": "completed",
+    "run_286d77712f32": "paid",
+    "run_6bb890e3b164": "denied",
+    "run_ddf8fbc9333e": "paid"
+  },
+  "shots": [
+    {
+      "screen": "landing",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-landing-1440-en.png",
+      "url": "/"
+    },
+    {
+      "screen": "intro",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-intro-1440-en.png",
+      "url": "/#console/intro"
+    },
+    {
+      "screen": "test",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-test-1440-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "test-own",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-test-own-1440-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "run-decide",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-decide-1440-en.png",
+      "url": "/#console/run/run_b55d77dbe69a"
+    },
+    {
+      "screen": "run-decide-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-decide-support-1440-en.png",
+      "url": "/#console/run/run_3e154f547694"
+    },
+    {
+      "screen": "run-result-paid",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-result-paid-1440-en.png",
+      "url": "/#console/run/run_ddf8fbc9333e"
+    },
+    {
+      "screen": "run-result-blocked",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-result-blocked-1440-en.png",
+      "url": "/#console/run/run_6bb890e3b164"
+    },
+    {
+      "screen": "inbox",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-inbox-1440-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "inbox-item-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-inbox-item-support-1440-en.png",
+      "url": "/#console/inbox/run_3e154f547694"
+    },
+    {
+      "screen": "inbox-decided",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-inbox-decided-1440-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "activity",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-1440-en.png",
+      "url": "/#console/activity"
+    },
+    {
+      "screen": "activity-waiting",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-waiting-1440-en.png",
+      "url": "/#console/activity/run_b55d77dbe69a"
+    },
+    {
+      "screen": "activity-waiting-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-waiting-support-1440-en.png",
+      "url": "/#console/activity/run_3e154f547694"
+    },
+    {
+      "screen": "activity-paid",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-paid-1440-en.png",
+      "url": "/#console/activity/run_ddf8fbc9333e"
+    },
+    {
+      "screen": "activity-blocked",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-blocked-1440-en.png",
+      "url": "/#console/activity/run_6bb890e3b164"
+    },
+    {
+      "screen": "audit",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-audit-1440-en.png",
+      "url": "/#console/audit"
+    },
+    {
+      "screen": "rules-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-support-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-who-decides",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-who-decides-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-groups",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-groups-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-customers",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-customers-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-buying",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-buying-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-start-over",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-start-over-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "setup",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-setup-1440-en.png",
+      "url": "/#console/setup"
+    },
+    {
+      "screen": "guide",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-guide-1440-en.png",
+      "url": "/#console/learn"
+    },
+    {
+      "screen": "guide-topic",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-guide-topic-1440-en.png",
+      "url": "/#console/learn/rules"
+    },
+    {
+      "screen": "landing",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-landing-390-en.png",
+      "url": "/"
+    },
+    {
+      "screen": "intro",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-intro-390-en.png",
+      "url": "/#console/intro"
+    },
+    {
+      "screen": "test",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-test-390-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "test-own",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-test-own-390-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "run-decide",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-decide-390-en.png",
+      "url": "/#console/run/run_b55d77dbe69a"
+    },
+    {
+      "screen": "run-decide-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-decide-support-390-en.png",
+      "url": "/#console/run/run_3e154f547694"
+    },
+    {
+      "screen": "run-result-paid",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-result-paid-390-en.png",
+      "url": "/#console/run/run_ddf8fbc9333e"
+    },
+    {
+      "screen": "run-result-blocked",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-result-blocked-390-en.png",
+      "url": "/#console/run/run_6bb890e3b164"
+    },
+    {
+      "screen": "inbox",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-inbox-390-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "inbox-item-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-inbox-item-support-390-en.png",
+      "url": "/#console/inbox/run_3e154f547694"
+    },
+    {
+      "screen": "inbox-decided",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-inbox-decided-390-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "activity",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-390-en.png",
+      "url": "/#console/activity"
+    },
+    {
+      "screen": "activity-waiting",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-waiting-390-en.png",
+      "url": "/#console/activity/run_b55d77dbe69a"
+    },
+    {
+      "screen": "activity-waiting-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-waiting-support-390-en.png",
+      "url": "/#console/activity/run_3e154f547694"
+    },
+    {
+      "screen": "activity-paid",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-paid-390-en.png",
+      "url": "/#console/activity/run_ddf8fbc9333e"
+    },
+    {
+      "screen": "activity-blocked",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-blocked-390-en.png",
+      "url": "/#console/activity/run_6bb890e3b164"
+    },
+    {
+      "screen": "audit",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-audit-390-en.png",
+      "url": "/#console/audit"
+    },
+    {
+      "screen": "rules-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-support-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-who-decides",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-who-decides-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-groups",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-groups-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-customers",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-customers-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-buying",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-buying-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-start-over",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-start-over-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "setup",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-setup-390-en.png",
+      "url": "/#console/setup"
+    },
+    {
+      "screen": "guide",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-guide-390-en.png",
+      "url": "/#console/learn"
+    },
+    {
+      "screen": "guide-topic",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "antes-guide-topic-390-en.png",
+      "url": "/#console/learn/rules"
+    },
+    {
+      "screen": "landing",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-landing-1440-pt-BR.png",
+      "url": "/"
+    },
+    {
+      "screen": "intro",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-intro-1440-pt-BR.png",
+      "url": "/#console/intro"
+    },
+    {
+      "screen": "test",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-test-1440-pt-BR.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "run-decide",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-decide-1440-pt-BR.png",
+      "url": "/#console/run/run_b55d77dbe69a"
+    },
+    {
+      "screen": "run-decide-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-decide-support-1440-pt-BR.png",
+      "url": "/#console/run/run_3e154f547694"
+    },
+    {
+      "screen": "run-result-paid",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-result-paid-1440-pt-BR.png",
+      "url": "/#console/run/run_ddf8fbc9333e"
+    },
+    {
+      "screen": "run-result-blocked",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-run-result-blocked-1440-pt-BR.png",
+      "url": "/#console/run/run_6bb890e3b164"
+    },
+    {
+      "screen": "inbox",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-inbox-1440-pt-BR.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "inbox-item-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-inbox-item-support-1440-pt-BR.png",
+      "url": "/#console/inbox/run_3e154f547694"
+    },
+    {
+      "screen": "activity",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-1440-pt-BR.png",
+      "url": "/#console/activity"
+    },
+    {
+      "screen": "activity-waiting",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-waiting-1440-pt-BR.png",
+      "url": "/#console/activity/run_b55d77dbe69a"
+    },
+    {
+      "screen": "activity-waiting-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-waiting-support-1440-pt-BR.png",
+      "url": "/#console/activity/run_3e154f547694"
+    },
+    {
+      "screen": "activity-paid",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-paid-1440-pt-BR.png",
+      "url": "/#console/activity/run_ddf8fbc9333e"
+    },
+    {
+      "screen": "activity-blocked",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-activity-blocked-1440-pt-BR.png",
+      "url": "/#console/activity/run_6bb890e3b164"
+    },
+    {
+      "screen": "audit",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-audit-1440-pt-BR.png",
+      "url": "/#console/audit"
+    },
+    {
+      "screen": "rules-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-rules-support-1440-pt-BR.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "setup",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-setup-1440-pt-BR.png",
+      "url": "/#console/setup"
+    },
+    {
+      "screen": "guide",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-guide-1440-pt-BR.png",
+      "url": "/#console/learn"
+    },
+    {
+      "screen": "guide-topic",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "antes-guide-topic-1440-pt-BR.png",
+      "url": "/#console/learn/rules"
+    }
+  ]
+}
