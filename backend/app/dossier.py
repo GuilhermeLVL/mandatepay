@@ -87,6 +87,8 @@ def _past_calls(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any]]
                 "at": event.ts.isoformat(),
                 "action": body["tool"],
                 "amount": facts.get("amount"),
+                "currency": facts.get("currency"),
+                "risk": body.get("risk"),
                 "subject": _toolkit_subject(facts),
                 "note": "",
                 "outcome": {"ALLOW": "allowed", "DENY": "blocked"}.get(verdict, "unanswered"),
@@ -98,6 +100,11 @@ def _past_calls(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any]]
             elif who != "timeout":
                 calls[body["id"]]["outcome"] = "approved" if body.get("approved") else "rejected"
                 calls[body["id"]]["note"] = body.get("note") or ""
+        elif event.type == "tool_call_blocked" and body["id"] in calls:
+            # The base rules allowed it and something after them stopped it: a conditional
+            # rule that refuses, or the hourly limit. It never ran, so it was not allowed.
+            if calls[body["id"]]["outcome"] == "allowed":
+                calls[body["id"]]["outcome"] = "blocked"
     return [c for c in calls.values() if c["outcome"] != "unanswered"]
 
 

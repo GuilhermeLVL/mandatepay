@@ -224,6 +224,9 @@ Limits, each refused with `422` and a message that names the rule:
 | `customer.months` | number | Months since the customer's `since` date, 30 days each. The same count `tenure_months_min` reads. |
 | `customer.lifetime_value` | money | The customer's `lifetime_value`. |
 | `refunds_30d` | number | Dispute claims the same subject had accepted in other runs in the last 30 days. Always `0` for a payment. |
+| `recipient.first_time` | bool | No request of another run that went through ever had this recipient. See [history](#history). |
+| `recipient.count_24h`, `recipient.count_7d`, `recipient.count_30d` | number | Money-moving requests of other runs that went through to this recipient in the last 24 hours, 7 days and 30 days. |
+| `recipient.sum_7d`, `recipient.sum_30d` | money | The amounts of those same requests, added up. |
 | `signals` | bool | The text shows at least one manipulation signal. The same check `has_signals` makes. |
 | `time.hour` | number, 0 to 23 | Hour of the day in UTC, when the request is assessed. |
 | `time.weekday` | choice: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` | Day of the week in UTC, when the request is assessed. |
@@ -238,6 +241,7 @@ Limits, each refused with `422` and a message that names the rule:
 | text | `in`, `not_in` | A list of texts. |
 | text | `exists` | `true` or `false`. |
 | text | `gt`, `gte`, `lt`, `lte` | A number, or a number written as text. The text of the request is read as a number; text that is not a number is neither above nor below anything, so the test is false. |
+| text, custom fields only | `seen_before` | `true` or `false`. Whether another run already carried the same value for this field. See [history](#history). |
 | choice | `is`, `is_not` | One of the field's choices. |
 | choice | `in`, `not_in` | A list of the field's choices. |
 | bool | `is` | `true` or `false`. |
@@ -247,20 +251,23 @@ A custom field is text, so `fields.discount_pct` sent as `"25"` can be tested wi
 
 Text is compared without regard to case. A rule that names a field that does not exist, uses
 an operator the field's type does not have, or gives a value of the wrong shape is refused
-with `422`. The message names the rule and the field.
+with `422`. The message names the rule and the field. `seen_before` on a built-in field,
+`recipient` included, is refused the same way.
 
 #### A test on something the request does not have
 
 **A test on something the request does not have is false, whatever the operator.** That
 includes `is_not` and `not_in`: `{"field": "fields.region", "op": "is_not", "value": "eu"}` is
 false for a request sent with no `region` field. The one exception is `exists` with the value
-`false`, which is true exactly when the request does not have the field.
+`false`, which is true exactly when the request does not have the field. `seen_before` is no
+exception: on a field the request did not send it is false with the value `true` and with
+the value `false`.
 
 What a request can lack:
 
 - a custom field that was not sent with it;
 - `amount`, for a call that carries none or whose amount could not be worked out;
-- `recipient`, for a call that reaches nobody;
+- `recipient`, for a call that reaches nobody, and with it every `recipient.*` field;
 - `customer.tier`, `customer.months` and `customer.lifetime_value`, when the subject is not in
   the directory, and `customer.months` when the customer has no `since` date;
 - every `customer.*` field for a payment: there is no customer behind a purchase, so
@@ -272,6 +279,66 @@ in the directory.
 The fixed conditions of `when` keep the meaning they had before trees existed. They differ from
 a test in one place: `known_customer: false` matches a payment, and a test
 `customer.known is false` does not.
+
+#### History
+
+Some fields are counted from earlier requests instead of read from the request itself. They
+make rules such as "first payment to a new supplier", "split to stay under the limit" and
+"this invoice was already paid" possible:
+
+```json
+{"all": [
+  {"field": "action", "op": "is", "value": "payment"},
+  {"any": [
+    {"field": "recipient.first_time", "op": "is", "value": true},
+    {"field": "recipient.sum_7d", "op": "gte", "value": "900"},
+    {"field": "fields.invoice_number", "op": "seen_before", "value": true}
+  ]}
+]}
+```
+
+**The recipient's history** (`recipient.first_time`, `recipient.count_*`,
+`recipient.sum_*`) is counted from the audit log, over the requests of both agents together:
+
+- What counts is a request of *another run* that *went through*. For the support agent that
+  is a call the rules allowed or a person approved, the reading `refunds_30d` has; a call
+  that was refused, rejected, never answered, or allowed by the base rules and then stopped
+  by a conditional rule does not count. For the buying agent it is a payment that was
+  executed (`payment_executed` in the log).
+- The request being assessed is never counted, and neither is anything else of its own run.
+- The recipient is compared without regard to case or surrounding spaces. It is the same
+  value the `recipient` field reads: the subject of a support call, the registered payee of
+  a payment.
+- `recipient.first_time` looks at the whole log and at every kind of call that reaches
+  someone: a recipient who was once sent an invoice is not new. Calls that only read are not
+  in the log as requests, so they never count.
+- The counts and sums look only at requests that move money out: support calls of risk class
+  `money_out`, and executed payments. With none, a count is `0` and a sum is `0`.
+- A window ends when the request is assessed and reaches back 24 hours, 7 days or 30 days.
+  A request made exactly that long ago is inside it.
+- A sum converts nothing. An earlier request in another currency than the current one is
+  left out of the sum, and still counted; one that does not say its currency, or a current
+  request that does not, is added as it is.
+- A request with no recipient has none of these fields, so every test on one is
+  [false](#a-test-on-something-the-request-does-not-have).
+
+**`seen_before`** is an operator for custom fields only. With the value `true` it holds when
+another run created in the last 365 days carried the same value under the same key, compared
+without regard to case or surrounding spaces. With `false` it holds when the request sent the
+field and no such run exists.
+
+- Runs of both agents count (paid, completed, still running or waiting for a person),
+  except a run that ended `denied` (the rules refused it or a person rejected it) and one
+  that `failed`: trying again after a failure is not a repeat. A request still waiting
+  counts, so that two copies of it cannot both get through.
+- The run being assessed is not counted. A preview is not stored, so it never counts either.
+- A blank value was never seen before, even when another run sent a blank one.
+- An `allow` rule cannot use it, like any other test on a
+  [custom field](#what-an-exception-may-not-depend-on).
+
+History is read only when an enabled rule tests one of these fields or uses `seen_before`.
+The trace of a preview shows the values that were counted. For a rule that is switched off
+and is the only one that tests them, the trace shows `null`.
 
 #### Custom fields
 
@@ -344,7 +411,8 @@ For the buying agent the rule receives the answer of the [mandate limits](#manda
 - In a condition tree, every test on a `customer.*` field is
   [false for a payment](#a-test-on-something-the-request-does-not-have). `agent` is `buyer`,
   `action` is `payment`, `recipient` is the merchant's registered payee, `refunds_30d` is `0`
-  and `signals` looks at the agent's justification.
+  and `signals` looks at the agent's justification. The `recipient.*` fields and
+  `seen_before` read the same [history](#history) as for a support call.
 
 `POST /agent/preview` applies the same rules, so a preview and a real run get the same answer.
 

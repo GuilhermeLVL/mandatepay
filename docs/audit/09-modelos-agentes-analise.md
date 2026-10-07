@@ -22,7 +22,7 @@ a nota), o modelo traz um valor de exemplo que você troca.
 
 ### O que mudou no app
 
-- 46 modelos em seis áreas, com filtro por área e busca (`frontend/src/templates.ts`).
+- 52 modelos em seis áreas, com filtro por área e busca (`frontend/src/templates.ts`).
 - O título de cada modelo é a dor, nas palavras de quem a sente. O texto diz o que a regra faz.
 - Cada cartão mostra o resultado (precisa de aprovação, nunca permitido), se pede duas pessoas
   e **quais campos o agente precisa enviar** para a regra funcionar.
@@ -30,6 +30,9 @@ a nota), o modelo traz um valor de exemplo que você troca.
   decide nada até você mudar o estado para "Ativa".
 - Um modelo pode ser um conjunto ("escada de alçadas"): entra de uma vez, todas observando.
 - O motor passou a comparar um campo seu como número (`fields.discount_pct` acima de 20).
+- O motor passou a ler histórico: se é a primeira vez que o dinheiro vai para um destinatário,
+  quantos pagamentos e quanto dinheiro ele recebeu em 24 horas, 7 e 30 dias, e se o valor de
+  um campo seu (número da fatura, do recibo, do pedido) já veio em outro pedido no último ano.
 
 ### Três cuidados de desenho
 
@@ -81,9 +84,11 @@ Cada linha: a dor, a regra do modelo, os campos que o agente envia e a fonte da 
 | Compras grandes precisam de duas pessoas | compra a partir de um valor → duas pessoas | nenhum | ACFE 2024: 32% das fraudes por falta de controles [P] |
 | Uma pessoa sozinha paga qualquer valor | escada: de 1.000 uma pessoa, de 5.000 duas | nenhum | COSO, atividades de controle [S] |
 
-Esperam os contadores de histórico (etapa seguinte): **fatura duplicada** (APQC, via
-terceiros: 1,5% dos desembolsos na mediana [S]), **compra fatiada** e **primeiro pagamento a
-fornecedor novo** (ACFE: esquemas de faturamento, perda mediana de US$ 100 mil [P]).
+Com o histórico nas regras entraram também: **fatura duplicada** (`invoice_number` já enviado
+→ bloqueia; APQC, via terceiros: 1,5% dos desembolsos na mediana [S]), **compra fatiada**
+(terceiro pagamento ao mesmo destinatário na semana, somando o limite → pessoa) e **primeiro
+pagamento a fornecedor novo** (ACFE: esquemas de faturamento, perda mediana de US$ 100 mil [P]).
+Em atendimento entrou **o mesmo pedido reembolsado duas vezes** (`order_id` já enviado).
 
 #### Faturamento e cobrança
 
@@ -97,7 +102,8 @@ fornecedor novo** (ACFE: esquemas de faturamento, perda mediana de US$ 100 mil [
 | Fatura já enviada cancelada em silêncio | cancelar fatura enviada → pessoa | `kind`, `invoice_status` | [U] |
 | Cobramos um cliente que já tinha cancelado | cobrança após pedido de cancelamento → bloqueia | `kind`, `cancellation_requested` | categoria própria de chargeback no PayPal [P] |
 
-Espera histórico: **lembretes demais ao mesmo cliente**.
+Ainda sem modelo: **lembretes demais ao mesmo cliente**. Os contadores por destinatário só
+contam pedidos que movem dinheiro, e um lembrete não move.
 
 #### Vendas
 
@@ -118,8 +124,8 @@ Espera histórico: **lembretes demais ao mesmo cliente**.
 | Dinheiro gasto no fim de semana | sábado e domingo → pessoa | nenhum | [U] |
 | Refeições e presentes passam direto | categoria sensível → gestor | `kind`, `category` | Ramp, Spendesk [S] |
 
-Esperam histórico: **recibo duplicado** (regra de auditoria do Concur [S]) e **limite por
-pessoa no mês**. ACFE 2024 sobre reembolso de despesas: 13% dos casos [P].
+Com o histórico entraram **recibo duplicado** (`receipt_number` já enviado; regra de auditoria
+do Concur [S]) e **limite por pessoa no mês** (soma reembolsada à mesma pessoa em 30 dias). ACFE 2024 sobre reembolso de despesas: 13% dos casos [P].
 
 #### Brasil
 
@@ -161,7 +167,7 @@ Ordem por julgamento meu, cruzando frequência nas fontes e custo por ocorrênci
 14. Brasil: reembolso depois do prazo de cancelar a nota.
 15. Baixa de dívida e nota de crédito sem aprovação.
 
-Os itens 4, 7 e 8 dependem de contadores de histórico. O item 6 depende de o agente enviar a
+Os itens 4, 7 e 8 usam os contadores de histórico. O item 6 depende de o agente enviar a
 data limite da disputa; ainda não há modelo para ele.
 
 ## 2. Agentes prontos
@@ -319,10 +325,11 @@ flowchart TD
 
 | Etapa | O que entrega | Estado |
 | :-- | :-- | :-- |
-| Biblioteca de modelos, campo seu como número | 46 modelos, filtro, busca | feito |
-| Histórico nas regras | contadores por destinatário, "já apareceu antes"; modelos de duplicidade, fatiamento e fornecedor novo | a fazer |
+| Biblioteca de modelos, campo seu como número | 52 modelos, filtro, busca | feito |
+| Histórico nas regras | contadores por destinatário, "já foi enviado antes"; modelos de duplicidade, fatiamento e fornecedor novo | feito |
 | Porta "posso fazer isto?" e agentes prontos | as dez receitas | a fazer |
-| Análise | aba em Histórico, mapa em Regras | a fazer |
+| Análise | aba em Histórico | feito |
+| Mapa de decisão em Regras, visão de tentativas de manipulação | | a fazer |
 
 ## 5. Fontes principais
 

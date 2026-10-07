@@ -932,8 +932,11 @@ thresholds: it gets the answer (`verdict`, `reasons`, `route`, `rule`) and nothi
 
 ### `GET /routing/fields`
 
-The catalog of what a rule's [condition tree](rules.md#condition-tree) can test: the built-in
-fields, in a fixed order, then every custom field found on stored runs, by name.
+The catalog of what a rule's [condition tree](rules.md#condition-tree) can test: the 18
+built-in fields, in a fixed order, then every custom field found on stored runs, by name.
+The built-in ones include the [history](rules.md#history) of the recipient
+(`recipient.first_time`, `recipient.count_24h`, `recipient.count_7d`, `recipient.count_30d`,
+`recipient.sum_7d`, `recipient.sum_30d`).
 
 **Response `200`** `{"fields": [...]}`, each with:
 
@@ -941,7 +944,7 @@ fields, in a fixed order, then every custom field found on stored runs, by name.
 | :-- | :-- | :-- |
 | `name` | string | What a test puts in `field`. A custom field is `fields.<key>`. |
 | `type` | `money`, `number`, `text`, `choice` or `bool` | Decides the operators and the shape of the value. |
-| `ops` | list of strings | The operators a test on this field may use. |
+| `ops` | list of strings | The operators a test on this field may use. A custom field has those of a text and `seen_before`. |
 | `choices` | list of strings or null | For a `choice` field, its values. `null` otherwise. |
 | `custom` | boolean | `true` for a field that came with requests, `false` for a built-in one. |
 | `seen` | integer or null | For a custom field, how many stored runs carried it. `null` for a built-in one. |
@@ -962,8 +965,12 @@ curl $BASE/routing/fields
      "choices": ["support", "buyer"], "custom": false, "seen": null, "samples": []},
     {"name": "amount", "type": "money", "ops": ["is", "is_not", "gt", "gte", "lt", "lte"],
      "choices": null, "custom": false, "seen": null, "samples": []},
+    {"name": "recipient.first_time", "type": "bool", "ops": ["is"],
+     "choices": null, "custom": false, "seen": null, "samples": []},
+    {"name": "recipient.sum_7d", "type": "money", "ops": ["is", "is_not", "gt", "gte", "lt", "lte"],
+     "choices": null, "custom": false, "seen": null, "samples": []},
     {"name": "fields.channel", "type": "text",
-     "ops": ["is", "is_not", "in", "not_in", "contains", "starts_with", "ends_with", "exists", "gt", "gte", "lt", "lte"],
+     "ops": ["is", "is_not", "in", "not_in", "contains", "starts_with", "ends_with", "exists", "gt", "gte", "lt", "lte", "seen_before"],
      "choices": null, "custom": true, "seen": 14, "samples": ["partner", "chat", "phone"]}
   ]
 }
@@ -1099,7 +1106,7 @@ deciding. It is counted from the run table and the log; no model is involved.
 | `same_action` | object | Earlier answers on the same action: `asked`, `approved`, `rejected`, `largest_approved`. |
 | `same_subject` | object | Earlier requests about the same subject: `requests`, `approved`, `rejected`, `blocked`. |
 | `signals` | list of strings | See below. |
-| `related[]` | list | Up to five related past requests: `run_id`, `at`, `action`, `amount`, `subject`, `note`, `outcome`. |
+| `related[]` | list | Up to five related past requests: `run_id`, `at`, `action`, `amount`, `subject`, `note`, `outcome`; a support agent call also has `currency` and `risk`. |
 
 Signals: `hidden_markup`, `addresses_agent`, `urgency`, `claims_authority`, `names_a_tool`,
 `claim_contradicts_record`, `off_record_recipient`, `unverified`, `first_time`, `above_usual`,

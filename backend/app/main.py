@@ -581,7 +581,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 # What became of each rule, so the answer can say why and not only what.
                 trace: list[dict[str, Any]] = []
                 outcome = routing.assess(
-                    dump, run, runtime.store.events(), runtime.get_routing(), trace=trace
+                    dump,
+                    run,
+                    runtime.store.events(),
+                    runtime.get_routing(),
+                    trace=trace,
+                    runs=runtime.store.list_runs,
                 )
                 steps.append({"tool": call.tool} | outcome | {"trace": trace})
         finally:
@@ -611,6 +616,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             runtime.get_routing(),
             data.fields,
             trace=trace,
+            events=runtime.store.events,
+            runs=runtime.store.list_runs,
         )
         answer = {key: routed[key] for key in ("verdict", "reasons", "route", "rule")}
         return answer | {"trace": trace} if sees_rules(request) else answer

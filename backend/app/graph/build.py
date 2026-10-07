@@ -45,9 +45,10 @@ class Deps:
     gateway: PaymentGateway
     scripted_planner: Planner
     llm_planner: Planner | None = None
-    # Conditional rules on top of the mandate: (intent, decision, fields) -> routing outcome.
+    # Conditional rules on top of the mandate: (intent, decision, fields, run id) -> routing
+    # outcome. The run id is the run asking, which its own history never counts.
     route_payment: (
-        Callable[[dict[str, Any], dict[str, Any], dict[str, str]], dict[str, Any]] | None
+        Callable[[dict[str, Any], dict[str, Any], dict[str, str], str], dict[str, Any]] | None
     ) = None
     # One payment at a time per mandate, so two runs cannot both spend the same budget.
     mandate_locks: defaultdict[str, asyncio.Lock] = field(
@@ -141,7 +142,9 @@ def build_graph(deps: Deps, checkpointer=None):
         store.emit("risk_decision", payload, state["run_id"])
         routed = {"verdict": payload["verdict"], "rule": None, "route": [], "reasons": []}
         if deps.route_payment:
-            routed = deps.route_payment(state["intent"], payload, state.get("fields") or {})
+            routed = deps.route_payment(
+                state["intent"], payload, state.get("fields") or {}, state["run_id"]
+            )
             # Rules that only observe: what each would have done, and nothing done.
             for watched in routed.get("observing") or []:
                 seen = {"action": "pay", "base": payload["verdict"], "would": watched["verdict"]}

@@ -124,6 +124,13 @@ export const TEMPLATES: Template[] = [
     rules: [{ then: 'deny', approvals: 1, match: all(REFUND, t('fields.over_original', 'is', 'yes')) }],
   },
   {
+    id: 'same-order-twice',
+    area: 'support',
+    title: 'The same order was refunded twice',
+    text: 'A refund for an order number that already came in another request goes to a person.',
+    rules: [{ then: 'review', approvals: 1, match: all(REFUND, t('fields.order_id', 'seen_before', true)) }],
+  },
+  {
     id: 'refund-ladder',
     area: 'support',
     title: 'Nobody knows who approves which refund',
@@ -188,6 +195,27 @@ export const TEMPLATES: Template[] = [
     title: 'Large purchases need two people',
     text: 'From an amount you choose, a purchase needs two approvals, even inside the budget.',
     rules: [{ then: 'review', approvals: 2, match: all(t('action', 'is', 'payment'), t('amount', 'gte', '200')) }],
+  },
+  {
+    id: 'duplicate-invoice',
+    area: 'payables',
+    title: 'We paid the same invoice twice',
+    text: 'A payment for an invoice number already sent in the last year is refused.',
+    rules: [{ then: 'deny', approvals: 1, match: all(OUT, t('fields.invoice_number', 'seen_before', true)) }],
+  },
+  {
+    id: 'split-purchase',
+    area: 'payables',
+    title: 'One purchase is split to stay under the limit',
+    text: 'The third payment to the same recipient in a week, once the week adds up to your limit, asks a person.',
+    rules: [{ then: 'review', approvals: 1, match: all(OUT, t('recipient.count_7d', 'gte', 2), t('recipient.sum_7d', 'gte', '500')) }],
+  },
+  {
+    id: 'new-vendor',
+    area: 'payables',
+    title: 'The first payment to a supplier nobody checked',
+    text: 'The first time money goes to a recipient, a person looks at it.',
+    rules: [{ then: 'review', approvals: 1, match: all(OUT, t('recipient.first_time', 'is', true)) }],
   },
   {
     id: 'payables-ladder',
@@ -313,6 +341,20 @@ export const TEMPLATES: Template[] = [
     title: 'Meals and gifts go through like anything else',
     text: 'An expense in a category you want to see goes to the manager.',
     rules: [{ then: 'review', approvals: 1, match: all(t('fields.kind', 'is', 'reimbursement'), t('fields.category', 'in', ['meals', 'entertainment', 'gifts'])) }],
+  },
+  {
+    id: 'duplicate-receipt',
+    area: 'expenses',
+    title: 'The same receipt is claimed twice',
+    text: 'An expense with a receipt number already sent goes to a person.',
+    rules: [{ then: 'review', approvals: 1, match: all(t('fields.kind', 'is', 'reimbursement'), t('fields.receipt_number', 'seen_before', true)) }],
+  },
+  {
+    id: 'monthly-per-person',
+    area: 'expenses',
+    title: 'One person\'s expenses keep growing',
+    text: 'Once what was paid back to the same person in 30 days reaches an amount you choose, the next one asks a person.',
+    rules: [{ then: 'review', approvals: 1, match: all(t('fields.kind', 'is', 'reimbursement'), t('recipient.sum_30d', 'gte', '1000')) }],
   },
   {
     id: 'nota-window',

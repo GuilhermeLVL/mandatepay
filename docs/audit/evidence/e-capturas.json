@@ -1,0 +1,733 @@
+{
+  "moment": "e",
+  "base": "http://127.0.0.1:5501",
+  "ids": {
+    "paid": "run_9b8bca97c2fa",
+    "blocked": "run_16911d87700f",
+    "approved": "run_1617f5e1cdd9",
+    "supportDone": "run_033f96fa6c07",
+    "waiting": "run_c12158503062",
+    "supportWaiting": "run_3515792d0368"
+  },
+  "statuses": {
+    "run_3515792d0368": "awaiting_approval",
+    "run_c12158503062": "awaiting_approval",
+    "run_033f96fa6c07": "completed",
+    "run_1617f5e1cdd9": "paid",
+    "run_16911d87700f": "denied",
+    "run_9b8bca97c2fa": "paid"
+  },
+  "shots": [
+    {
+      "screen": "landing",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-landing-1440-en.png",
+      "url": "/"
+    },
+    {
+      "screen": "test",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-test-1440-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "test-own",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-test-own-1440-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "run-decide",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-run-decide-1440-en.png",
+      "url": "/#console/run/run_c12158503062"
+    },
+    {
+      "screen": "run-decide-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-run-decide-support-1440-en.png",
+      "url": "/#console/run/run_3515792d0368"
+    },
+    {
+      "screen": "run-result-paid",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-run-result-paid-1440-en.png",
+      "url": "/#console/run/run_9b8bca97c2fa"
+    },
+    {
+      "screen": "run-result-blocked",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-run-result-blocked-1440-en.png",
+      "url": "/#console/run/run_16911d87700f"
+    },
+    {
+      "screen": "inbox",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-inbox-1440-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "inbox-item-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-inbox-item-support-1440-en.png",
+      "url": "/#console/inbox/run_3515792d0368"
+    },
+    {
+      "screen": "activity",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-1440-en.png",
+      "url": "/#console/activity"
+    },
+    {
+      "screen": "activity-waiting",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-waiting-1440-en.png",
+      "url": "/#console/activity/run_c12158503062"
+    },
+    {
+      "screen": "activity-waiting-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-waiting-support-1440-en.png",
+      "url": "/#console/activity/run_3515792d0368"
+    },
+    {
+      "screen": "activity-paid",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-paid-1440-en.png",
+      "url": "/#console/activity/run_9b8bca97c2fa"
+    },
+    {
+      "screen": "activity-blocked",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-blocked-1440-en.png",
+      "url": "/#console/activity/run_16911d87700f"
+    },
+    {
+      "screen": "audit",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-audit-1440-en.png",
+      "url": "/#console/audit"
+    },
+    {
+      "screen": "rules",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-people",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-people-1440-en.png",
+      "url": "/#console/rules/people"
+    },
+    {
+      "screen": "rules-templates",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-templates-1440-en.png",
+      "url": "/#console/rules/templates"
+    },
+    {
+      "screen": "rules-simulate",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-simulate-1440-en.png",
+      "url": "/#console/rules/simulate"
+    },
+    {
+      "screen": "rules-changes",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-changes-1440-en.png",
+      "url": "/#console/rules/changes"
+    },
+    {
+      "screen": "rules-editor",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-editor-1440-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "agents",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-agents-1440-en.png",
+      "url": "/#console/agents"
+    },
+    {
+      "screen": "agent-support",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-agent-support-1440-en.png",
+      "url": "/#console/agents/support"
+    },
+    {
+      "screen": "agent-buyer",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-agent-buyer-1440-en.png",
+      "url": "/#console/agents/buyer"
+    },
+    {
+      "screen": "setup",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-setup-1440-en.png",
+      "url": "/#console/setup"
+    },
+    {
+      "screen": "guide",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-guide-1440-en.png",
+      "url": "/#console/learn"
+    },
+    {
+      "screen": "guide-topic",
+      "width": 1440,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-guide-topic-1440-en.png",
+      "url": "/#console/learn/rules"
+    },
+    {
+      "screen": "landing",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-landing-390-en.png",
+      "url": "/"
+    },
+    {
+      "screen": "test",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-test-390-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "test-own",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-test-own-390-en.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "run-decide",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-run-decide-390-en.png",
+      "url": "/#console/run/run_c12158503062"
+    },
+    {
+      "screen": "run-decide-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-run-decide-support-390-en.png",
+      "url": "/#console/run/run_3515792d0368"
+    },
+    {
+      "screen": "run-result-paid",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-run-result-paid-390-en.png",
+      "url": "/#console/run/run_9b8bca97c2fa"
+    },
+    {
+      "screen": "run-result-blocked",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-run-result-blocked-390-en.png",
+      "url": "/#console/run/run_16911d87700f"
+    },
+    {
+      "screen": "inbox",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-inbox-390-en.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "inbox-item-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-inbox-item-support-390-en.png",
+      "url": "/#console/inbox/run_3515792d0368"
+    },
+    {
+      "screen": "activity",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-390-en.png",
+      "url": "/#console/activity"
+    },
+    {
+      "screen": "activity-waiting",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-waiting-390-en.png",
+      "url": "/#console/activity/run_c12158503062"
+    },
+    {
+      "screen": "activity-waiting-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-waiting-support-390-en.png",
+      "url": "/#console/activity/run_3515792d0368"
+    },
+    {
+      "screen": "activity-paid",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-paid-390-en.png",
+      "url": "/#console/activity/run_9b8bca97c2fa"
+    },
+    {
+      "screen": "activity-blocked",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-blocked-390-en.png",
+      "url": "/#console/activity/run_16911d87700f"
+    },
+    {
+      "screen": "audit",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-audit-390-en.png",
+      "url": "/#console/audit"
+    },
+    {
+      "screen": "rules",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-people",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-people-390-en.png",
+      "url": "/#console/rules/people"
+    },
+    {
+      "screen": "rules-templates",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-templates-390-en.png",
+      "url": "/#console/rules/templates"
+    },
+    {
+      "screen": "rules-simulate",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-simulate-390-en.png",
+      "url": "/#console/rules/simulate"
+    },
+    {
+      "screen": "rules-changes",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-changes-390-en.png",
+      "url": "/#console/rules/changes"
+    },
+    {
+      "screen": "rules-editor",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-editor-390-en.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "agents",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-agents-390-en.png",
+      "url": "/#console/agents"
+    },
+    {
+      "screen": "agent-support",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-agent-support-390-en.png",
+      "url": "/#console/agents/support"
+    },
+    {
+      "screen": "agent-buyer",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-agent-buyer-390-en.png",
+      "url": "/#console/agents/buyer"
+    },
+    {
+      "screen": "setup",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-setup-390-en.png",
+      "url": "/#console/setup"
+    },
+    {
+      "screen": "guide",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-guide-390-en.png",
+      "url": "/#console/learn"
+    },
+    {
+      "screen": "guide-topic",
+      "width": 390,
+      "lang": "en",
+      "console": [],
+      "failed": [],
+      "file": "e-guide-topic-390-en.png",
+      "url": "/#console/learn/rules"
+    },
+    {
+      "screen": "landing",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-landing-1440-pt-BR.png",
+      "url": "/"
+    },
+    {
+      "screen": "test",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-test-1440-pt-BR.png",
+      "url": "/#console/test"
+    },
+    {
+      "screen": "run-decide",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-run-decide-1440-pt-BR.png",
+      "url": "/#console/run/run_c12158503062"
+    },
+    {
+      "screen": "run-decide-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-run-decide-support-1440-pt-BR.png",
+      "url": "/#console/run/run_3515792d0368"
+    },
+    {
+      "screen": "run-result-paid",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-run-result-paid-1440-pt-BR.png",
+      "url": "/#console/run/run_9b8bca97c2fa"
+    },
+    {
+      "screen": "run-result-blocked",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-run-result-blocked-1440-pt-BR.png",
+      "url": "/#console/run/run_16911d87700f"
+    },
+    {
+      "screen": "inbox",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-inbox-1440-pt-BR.png",
+      "url": "/#console"
+    },
+    {
+      "screen": "inbox-item-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-inbox-item-support-1440-pt-BR.png",
+      "url": "/#console/inbox/run_3515792d0368"
+    },
+    {
+      "screen": "activity",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-1440-pt-BR.png",
+      "url": "/#console/activity"
+    },
+    {
+      "screen": "activity-waiting",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-waiting-1440-pt-BR.png",
+      "url": "/#console/activity/run_c12158503062"
+    },
+    {
+      "screen": "activity-waiting-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-waiting-support-1440-pt-BR.png",
+      "url": "/#console/activity/run_3515792d0368"
+    },
+    {
+      "screen": "activity-paid",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-paid-1440-pt-BR.png",
+      "url": "/#console/activity/run_9b8bca97c2fa"
+    },
+    {
+      "screen": "activity-blocked",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-activity-blocked-1440-pt-BR.png",
+      "url": "/#console/activity/run_16911d87700f"
+    },
+    {
+      "screen": "audit",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-audit-1440-pt-BR.png",
+      "url": "/#console/audit"
+    },
+    {
+      "screen": "rules",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-1440-pt-BR.png",
+      "url": "/#console/rules"
+    },
+    {
+      "screen": "rules-people",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-people-1440-pt-BR.png",
+      "url": "/#console/rules/people"
+    },
+    {
+      "screen": "rules-templates",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-templates-1440-pt-BR.png",
+      "url": "/#console/rules/templates"
+    },
+    {
+      "screen": "rules-simulate",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-simulate-1440-pt-BR.png",
+      "url": "/#console/rules/simulate"
+    },
+    {
+      "screen": "rules-changes",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-rules-changes-1440-pt-BR.png",
+      "url": "/#console/rules/changes"
+    },
+    {
+      "screen": "agents",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-agents-1440-pt-BR.png",
+      "url": "/#console/agents"
+    },
+    {
+      "screen": "agent-support",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-agent-support-1440-pt-BR.png",
+      "url": "/#console/agents/support"
+    },
+    {
+      "screen": "agent-buyer",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-agent-buyer-1440-pt-BR.png",
+      "url": "/#console/agents/buyer"
+    },
+    {
+      "screen": "setup",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-setup-1440-pt-BR.png",
+      "url": "/#console/setup"
+    },
+    {
+      "screen": "guide",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-guide-1440-pt-BR.png",
+      "url": "/#console/learn"
+    },
+    {
+      "screen": "guide-topic",
+      "width": 1440,
+      "lang": "pt-BR",
+      "console": [],
+      "failed": [],
+      "file": "e-guide-topic-1440-pt-BR.png",
+      "url": "/#console/learn/rules"
+    }
+  ]
+}

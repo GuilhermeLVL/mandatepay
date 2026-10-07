@@ -63,8 +63,17 @@ class Runtime:
         self.deps = deps
         self.notifier = notifier
         self.console_url = console_url
-        deps.route_payment = lambda intent, decision, fields=None: routing.assess_payment(
-            intent, decision, self.get_routing(), fields
+        # The store is handed over as two readers, called only if a rule tests earlier requests.
+        deps.route_payment = lambda intent, decision, fields=None, run_id=None: (
+            routing.assess_payment(
+                intent,
+                decision,
+                self.get_routing(),
+                fields,
+                run_id=run_id,
+                events=deps.store.events,
+                runs=deps.store.list_runs,
+            )
         )
         self.approval_ttl = approval_ttl
         self.store = deps.store

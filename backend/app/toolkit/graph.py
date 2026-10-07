@@ -132,7 +132,7 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
         current = call.model_dump(mode="json")
         # The conditional rules look at the guard's verdict and may route, refuse or except.
         current["routing"] = routing.assess(
-            current, dict(state), store.events(), deps.get_routing()
+            current, dict(state), store.events(), deps.get_routing(), runs=store.list_runs
         )
         # Rules that only observe: what each would have done, and nothing done.
         for watched in current["routing"].get("observing") or []:

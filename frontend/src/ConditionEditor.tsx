@@ -81,14 +81,14 @@ function shown(test: Test, info: FieldInfo): ReactNode {
 /** One test as a small tag: what is looked at, how, and against what. */
 function TestTag({ test, catalog }: { test: Test; catalog: FieldInfo[] }) {
   const info = infoOf(test.field, catalog)
-  const flag = info.type === 'bool' || test.op === 'exists'
+  const flag = info.type === 'bool' || test.op === 'exists' || test.op === 'seen_before'
   return (
     <span className="rounded-lg bg-paper px-2 py-0.5 font-semibold text-ink">
       {flag ? (
         <>
           {test.value === false && <>Not: </>}
           <FieldName name={test.field} />
-          {test.op === 'exists' && <> {OP_LABEL.exists}</>}
+          {(test.op === 'exists' || test.op === 'seen_before') && <> {OP_LABEL[test.op]}</>}
         </>
       ) : (
         <>
@@ -204,7 +204,7 @@ function TestLine({
           ))}
         </Select>
       )}
-      {info.type === 'bool' || test.op === 'exists' ? (
+      {info.type === 'bool' || test.op === 'exists' || test.op === 'seen_before' ? (
         yesNo
       ) : info.type === 'choice' && many ? (
         <span className="flex flex-wrap gap-1.5">

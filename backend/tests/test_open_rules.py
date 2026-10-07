@@ -843,6 +843,12 @@ def test_the_catalog_lists_the_fields_a_rule_can_read(client):
         ("customer.months", "number"),
         ("customer.lifetime_value", "money"),
         ("refunds_30d", "number"),
+        ("recipient.first_time", "bool"),
+        ("recipient.count_24h", "number"),
+        ("recipient.count_7d", "number"),
+        ("recipient.count_30d", "number"),
+        ("recipient.sum_7d", "money"),
+        ("recipient.sum_30d", "money"),
         ("signals", "bool"),
         ("time.hour", "number"),
         ("time.weekday", "choice"),
@@ -880,13 +886,16 @@ def test_the_catalog_adds_the_custom_fields_seen_on_requests(client):
 
     fields = client.get("/routing/fields").json()["fields"]
     custom = [f for f in fields if f["custom"]]
-    assert [f["name"] for f in fields[:12]] == [f.name for f in routing.FIELDS]
+    assert len(routing.FIELDS) == 18
+    assert [f["name"] for f in fields[:18]] == [f.name for f in routing.FIELDS]
     assert [(f["name"], f["seen"]) for f in custom] == [
         ("fields.cost_centre", 1),
         ("fields.team", 6),
     ]
     team = custom[1]
-    assert team["type"] == "text" and team["ops"] == TEXT and team["choices"] is None
+    # A custom field has the operators of a text and the one only a custom field has.
+    assert team["type"] == "text" and team["ops"] == [*TEXT, "seen_before"]
+    assert team["choices"] is None
     assert len(team["samples"]) == 3 and set(team["samples"]) <= {
         "sales",
         "legal",

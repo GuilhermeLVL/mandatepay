@@ -17,6 +17,7 @@ export type Op =
   | 'starts_with'
   | 'ends_with'
   | 'exists'
+  | 'seen_before'
 export type Value = string | number | boolean | string[] | null
 
 export interface Test {
@@ -93,6 +94,12 @@ export const BUILT_IN: FieldInfo[] = [
   field('customer.months', 'number'),
   field('customer.lifetime_value', 'money'),
   field('refunds_30d', 'number'),
+  field('recipient.first_time', 'bool'),
+  field('recipient.count_24h', 'number'),
+  field('recipient.count_7d', 'number'),
+  field('recipient.count_30d', 'number'),
+  field('recipient.sum_7d', 'money'),
+  field('recipient.sum_30d', 'money'),
   field('signals', 'bool'),
   field('time.hour', 'number'),
   field('time.weekday', 'choice', ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']),
@@ -108,6 +115,12 @@ export const FIELD_LABEL: Record<string, string> = {
   'customer.months': 'Months as a customer',
   'customer.lifetime_value': 'Paid so far',
   refunds_30d: 'Refunds in the last 30 days',
+  'recipient.first_time': 'First time we pay this recipient',
+  'recipient.count_24h': 'Payments to this recipient in 24 hours',
+  'recipient.count_7d': 'Payments to this recipient in 7 days',
+  'recipient.count_30d': 'Payments to this recipient in 30 days',
+  'recipient.sum_7d': 'Paid to this recipient in 7 days',
+  'recipient.sum_30d': 'Paid to this recipient in 30 days',
   signals: 'Message looks manipulated',
   'time.hour': 'Hour of the day (UTC)',
   'time.weekday': 'Day of the week (UTC)',
@@ -126,6 +139,7 @@ export const OP_LABEL: Record<Op, string> = {
   starts_with: 'starts with',
   ends_with: 'ends with',
   exists: 'is present',
+  seen_before: 'was sent before',
 }
 
 export const CUSTOM_PREFIX = 'fields.'
@@ -141,6 +155,7 @@ export function infoOf(name: string, catalog: FieldInfo[]): FieldInfo {
   return (
     catalog.find((f) => f.name === name) ?? {
       ...field(name, 'text'),
+      ...(name.startsWith(CUSTOM_PREFIX) ? { ops: [...TEXT, 'seen_before' as const] } : {}),
       custom: name.startsWith(CUSTOM_PREFIX),
     }
   )
@@ -160,7 +175,7 @@ export function blank(name: string, catalog: FieldInfo[]): Test {
 /** The same test under another operator, with its value reshaped where the operator needs it. */
 export function withOp(test: Test, op: Op): Test {
   const many = op === 'in' || op === 'not_in'
-  if (op === 'exists') return { ...test, op, value: true }
+  if (op === 'exists' || op === 'seen_before') return { ...test, op, value: true }
   if (many) return { ...test, op, value: Array.isArray(test.value) ? test.value : list(test.value) }
   return { ...test, op, value: Array.isArray(test.value) ? (test.value[0] ?? '') : test.value }
 }
@@ -222,7 +237,7 @@ export function toRows(rule: Pick<RoutingRule, 'when' | 'match'>): { rows: Row[]
 
 /** A test with nothing to compare against says nothing: it is left out when the rule is sent. */
 function filled(test: Test): boolean {
-  if (test.op === 'exists') return true
+  if (test.op === 'exists' || test.op === 'seen_before') return true
   if (Array.isArray(test.value)) return test.value.length > 0
   return test.value !== '' && test.value != null
 }
@@ -244,7 +259,7 @@ export function toMatch(rows: Row[]): Node | null {
 
 /** Numbers typed into a box arrive as text; a number field sends a number. */
 function clean(test: Test): Test {
-  if (typeof test.value === 'string' && /^(customer\.months|refunds_30d|time\.hour)$/.test(test.field))
+  if (typeof test.value === 'string' && /^(customer\.months|refunds_30d|time\.hour|recipient\.count_\w+)$/.test(test.field))
     return { ...test, value: Number(test.value) }
   return test
 }

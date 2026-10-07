@@ -8,11 +8,16 @@ confirmed with PayPal or whose message shows signs of manipulation. No model is 
 A rule says when it applies in two ways that both have to hold: `when`, nine fixed conditions,
 and `match`, a tree of tests over the fields listed in `FIELDS` and over the custom fields a
 caller sends with a request.
+
+Some fields come from earlier requests: how often and how much the same recipient was sent
+before, and whether a custom field carried the same value in another run. They are counted
+from the audit log and the run table, and only when an enabled rule tests them.
 """
 
 import json
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -54,6 +59,9 @@ OPS: dict[str, tuple[str, ...]] = {
     "choice": ("is", "is_not", "in", "not_in"),
     "bool": ("is",),
 }
+# Only for a custom field: whether another run already carried the same value for it.
+SEEN_BEFORE = "seen_before"
+SEEN_DAYS = 365
 AGENTS = ("support", "buyer")
 TIERS = ("standard", "premium", "enterprise")
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -83,11 +91,19 @@ FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("customer.months", "number"),
     FieldSpec("customer.lifetime_value", "money"),
     FieldSpec("refunds_30d", "number"),
+    FieldSpec("recipient.first_time", "bool"),
+    FieldSpec("recipient.count_24h", "number"),
+    FieldSpec("recipient.count_7d", "number"),
+    FieldSpec("recipient.count_30d", "number"),
+    FieldSpec("recipient.sum_7d", "money"),
+    FieldSpec("recipient.sum_30d", "money"),
     FieldSpec("signals", "bool"),
     FieldSpec("time.hour", "number", span=(0, 23)),
     FieldSpec("time.weekday", "choice", WEEKDAYS),
 )
 _BUILT_IN = {spec.name: spec for spec in FIELDS}
+# Counted from earlier requests, so worked out only for rules that test one of them.
+_RECIPIENT_HISTORY = frozenset(name for name in _BUILT_IN if name.startswith("recipient."))
 
 
 def field_spec(name: Any) -> FieldSpec | None:
@@ -99,6 +115,11 @@ def field_spec(name: Any) -> FieldSpec | None:
     if name.startswith(CUSTOM) and re.fullmatch(FIELD_KEY, name[len(CUSTOM) :]):
         return FieldSpec(name, "text")
     return None
+
+
+def _ops(spec: FieldSpec) -> tuple[str, ...]:
+    """The operators a field can be tested with: those of its type, and one more if custom."""
+    return OPS[spec.type] + ((SEEN_BEFORE,) if spec.name.startswith(CUSTOM) else ())
 
 
 def _amount(value: Any) -> Decimal | None:
@@ -127,7 +148,7 @@ def _texts(value: Any) -> bool:
 def _value_needed(spec: FieldSpec, op: str, value: Any) -> str | None:
     """What the value of a test has to be when the one given does not fit, else None."""
     many = op in ("in", "not_in")
-    if op == "exists" or spec.type == "bool":
+    if op in ("exists", SEEN_BEFORE) or spec.type == "bool":
         return None if isinstance(value, bool) else "true or false"
     if spec.type in ("money", "number") or op in _ORDER:
         number = _number(value)
@@ -178,10 +199,10 @@ def _check_node(rule: str, node: Any, depth: int) -> None:
                 "A custom field is written fields.<key>, where the key is 1 to 40 lowercase "
                 "letters, digits or underscores."
             )
-        if op not in OPS[spec.type]:
+        if op not in _ops(spec):
             raise ValueError(
                 f"Rule '{rule}': field '{name}' cannot be tested with '{op[:40]}'. "
-                f"Use one of: {', '.join(OPS[spec.type])}."
+                f"Use one of: {', '.join(_ops(spec))}."
             )
         needed = _value_needed(spec, op, node["value"])
         if needed:
@@ -496,7 +517,7 @@ def catalog(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return {
             "name": spec.name,
             "type": spec.type,
-            "ops": list(OPS[spec.type]),
+            "ops": list(_ops(spec)),
             "choices": list(spec.choices) if spec.choices else None,
             "custom": False,
             "seen": None,
@@ -531,6 +552,145 @@ def _facts(now: datetime, fields: Any, **known: Any) -> dict[str, Any]:
     }
 
 
+def _same(value: Any) -> str:
+    """A recipient or a custom field's value as it is compared with an earlier one."""
+    return str(value).strip().casefold()
+
+
+def _when(moment: datetime) -> datetime:
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def _needs(routing: "Routing") -> tuple[bool, set[str]]:
+    """What the enabled rules read from earlier requests: whether any tests the recipient's
+    history, and the keys of the custom fields tested with `seen_before`."""
+    recipient, keys = False, set()
+    for rule in routing.rules:
+        for leaf in _leaves(rule.match) if rule.enabled else []:
+            if leaf["field"] in _RECIPIENT_HISTORY:
+                recipient = True
+            elif leaf["op"] == SEEN_BEFORE:
+                keys.add(leaf["field"][len(CUSTOM) :])
+    return recipient, keys
+
+
+def _went_through(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any]]:
+    """Every request of another run that went through, of both agents.
+
+    For the support agent that is a call the rules allowed or a person approved, the same
+    reading `refunds_30d` has; a call that only reads is never in the log as one. For the
+    buying agent it is a payment that was executed.
+    """
+    rows = [
+        {
+            "at": _when(datetime.fromisoformat(call["at"])),
+            "recipient": call["subject"],
+            "amount": _amount(call["amount"]),
+            "currency": call["currency"],
+            "money": call["risk"] == Risk.MONEY_OUT,
+        }
+        for call in dossier._past_calls(events, skip_run)
+        if call["outcome"] in ("approved", "allowed")
+    ]
+    for event in events:
+        if event.type == "payment_executed" and event.run_id != skip_run:
+            paid = event.payload
+            rows.append(
+                {
+                    "at": _when(event.ts),
+                    "recipient": paid.get("payee"),
+                    "amount": _amount(paid.get("amount")),
+                    "currency": paid.get("currency"),
+                    "money": True,
+                }
+            )
+    return rows
+
+
+def _recipient_history(
+    rows: list[dict[str, Any]], recipient: str, currency: Any, now: datetime
+) -> dict[str, Any]:
+    """What earlier requests say about one recipient. A window includes its first instant."""
+    same = [r for r in rows if r["recipient"] and _same(r["recipient"]) == _same(recipient)]
+    now = _when(now)
+    mine = str(currency).upper() if currency else None
+
+    def within(days: int) -> list[dict[str, Any]]:
+        return [r for r in same if r["money"] and r["at"] >= now - timedelta(days=days)]
+
+    def total(days: int) -> Decimal:
+        # Nothing is converted. Where both this request and an earlier one say their currency
+        # and the two differ, the earlier one is left out of the sum; it is still counted.
+        return sum(
+            (
+                r["amount"]
+                for r in within(days)
+                if r["amount"] is not None
+                and (not mine or not r["currency"] or str(r["currency"]).upper() == mine)
+            ),
+            Decimal(0),
+        )
+
+    return {
+        "recipient.first_time": not same,
+        "recipient.count_24h": len(within(1)),
+        "recipient.count_7d": len(within(7)),
+        "recipient.count_30d": len(within(30)),
+        "recipient.sum_7d": total(7),
+        "recipient.sum_30d": total(30),
+    }
+
+
+def _seen(
+    runs: list[dict[str, Any]], skip_run: str, keys: set[str], now: datetime
+) -> dict[str, set[str]]:
+    """The values other runs of the last year carried for each of `keys`.
+
+    A run that was refused or that failed does not count: what was never done is not a
+    repeat, and trying again after a failure is not one either. One that is still waiting
+    does, so that two copies of a request cannot both get through.
+    """
+    since = _when(now) - timedelta(days=SEEN_DAYS)
+    seen: dict[str, set[str]] = {key: set() for key in keys}
+    for run in runs:
+        fields = run.get("fields")
+        if (
+            run["id"] == skip_run
+            or run["status"] in ("denied", "failed")
+            or not isinstance(fields, dict)
+        ):
+            continue
+        if _when(datetime.fromisoformat(run["created_at"])) < since:
+            continue
+        for key in keys & fields.keys():
+            seen[key].add(_same(fields[key]))
+    return seen
+
+
+def _history(
+    routing: "Routing",
+    now: datetime,
+    recipient: str | None,
+    currency: Any,
+    skip_run: str,
+    events: Callable[[], list[AuditEvent]] | None,
+    runs: Callable[[], list[dict[str, Any]]] | None,
+) -> dict[str, Any]:
+    """The facts that come from earlier requests, for the rules that test them.
+
+    Every request is assessed, so neither reader is called unless an enabled rule needs it.
+    A request with no recipient has no recipient history, and its fields stay missing.
+    """
+    by_recipient, keys = _needs(routing)
+    facts: dict[str, Any] = {}
+    if by_recipient and recipient:
+        rows = _went_through(events() if events else [], skip_run)
+        facts |= _recipient_history(rows, recipient, currency, now)
+    if keys:
+        facts["seen"] = _seen(runs() if runs else [], skip_run, keys, now)
+    return facts
+
+
 def _read(field: str, facts: dict[str, Any]) -> Any:
     if field.startswith(CUSTOM):
         return facts["fields"].get(field[len(CUSTOM) :])
@@ -546,6 +706,11 @@ def _holds(test: dict[str, Any], facts: dict[str, Any]) -> bool:
         return (actual is not None) is want
     if actual is None:
         return False
+    if op == SEEN_BEFORE:
+        # A blank value is not one a later request can repeat.
+        mine = _same(actual)
+        known = facts.get("seen", {}).get(test["field"][len(CUSTOM) :], ())
+        return (bool(mine) and mine in known) is want
     kind = field_spec(test["field"]).type
     if kind == "bool":
         return actual is want
@@ -716,12 +881,16 @@ def assess(
     routing: Routing,
     now: datetime | None = None,
     trace: list[dict[str, Any]] | None = None,
+    *,
+    runs: Callable[[], list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """What the conditional rules make of a call the guard has already judged.
 
-    Given a list as `trace`, it is filled with what became of each rule.
+    Given a list as `trace`, it is filled with what became of each rule. `runs` reads the run
+    table for `seen_before`, and is called only when a rule uses it; without it no custom
+    field was seen before.
     """
-    return _held(_assess(call, run, events, routing, now, trace), routing)
+    return _held(_assess(call, run, events, routing, now, trace, runs), routing)
 
 
 def _assess(
@@ -731,8 +900,10 @@ def _assess(
     routing: Routing,
     now: datetime | None,
     trace: list[dict[str, Any]] | None,
+    runs: Callable[[], list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     now = now or utcnow()
+    run_id = run.get("run_id") or run.get("id") or ""
     facts = call["facts"]
     base = call["decision"]["verdict"]
     subject = dossier._toolkit_subject(facts)
@@ -743,7 +914,7 @@ def _assess(
     month_ago = (now - timedelta(days=30)).isoformat()
     refunds = [
         c
-        for c in dossier._past_calls(events, run.get("run_id") or run.get("id") or "")
+        for c in dossier._past_calls(events, run_id)
         if c["action"] == "accept_dispute_claim"
         and subject
         and c["subject"] == subject
@@ -765,7 +936,8 @@ def _assess(
             "customer.lifetime_value": customer.lifetime_value if customer else None,
             "refunds_30d": len(refunds),
             "signals": bool(signals),
-        },
+        }
+        | _history(routing, now, subject, facts.get("currency"), run_id, lambda: events, runs),
     )
     outcome: dict[str, Any] = {
         "verdict": base,
@@ -856,14 +1028,23 @@ def assess_payment(
     fields: dict[str, str] | None = None,
     now: datetime | None = None,
     trace: list[dict[str, Any]] | None = None,
+    *,
+    run_id: str | None = None,
+    events: Callable[[], list[AuditEvent]] | None = None,
+    runs: Callable[[], list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """What the conditional rules make of a purchase the signed budget has already judged.
 
     A rule can refuse a payment or send it to people, even one the budget allows. It cannot let
     one through: the budget someone signed stays the limit, so "allow" rules are skipped.
     `fields` is what the caller sent with the request.
+
+    `events` and `runs` read the audit log and the run table for the fields that come from
+    earlier requests, each called only when a rule tests one; without them there is no
+    history. `run_id` is the run asking, which is never counted.
     """
-    return _held(_assess_payment(intent, decision, routing, fields, now, trace), routing)
+    past = (run_id or "", events, runs)
+    return _held(_assess_payment(intent, decision, routing, fields, now, trace, past), routing)
 
 
 def _assess_payment(
@@ -873,7 +1054,9 @@ def _assess_payment(
     fields: dict[str, str] | None,
     now: datetime | None,
     trace: list[dict[str, Any]] | None,
+    past: tuple[str, Callable | None, Callable | None] = ("", None, None),
 ) -> dict[str, Any]:
+    now = now or utcnow()
     base = decision["verdict"]
     failed = [r["message"] for r in decision.get("rules", []) if r["outcome"] != "ALLOW"]
     outcome: dict[str, Any] = {
@@ -886,14 +1069,15 @@ def _assess_payment(
     }
     # The payee is the registered one. What the agent names is never read here.
     merchant = MERCHANTS.get(intent.get("merchant_id") or "")
+    payee = merchant.payee if merchant else None
     read = _facts(
-        now or utcnow(),
+        now,
         fields,
         **{
             "agent": "buyer",
             "action": "payment",
             "amount": _amount(intent.get("amount")),
-            "recipient": merchant.payee if merchant else None,
+            "recipient": payee,
             # There is no customer behind a purchase.
             "customer.known": None,
             "customer.tier": None,
@@ -901,7 +1085,8 @@ def _assess_payment(
             "customer.lifetime_value": None,
             "refunds_30d": 0,
             "signals": bool(dossier.text_signals(intent.get("justification") or "")),
-        },
+        }
+        | _history(routing, now, payee, intent.get("currency"), *past),
     )
     if base == "DENY":
         _walk(routing, read, trace, consulted=False)

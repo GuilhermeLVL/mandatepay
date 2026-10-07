@@ -147,6 +147,11 @@ described in [Rules: condition](rules.md#condition).
 
 `match` is for what those conditions cannot say: the hour, the recipient, the customer's
 lifetime value, a custom field sent with the request, or any of them joined by "any".
+It also reads [history](rules.md#history): `recipient.first_time`, `recipient.count_24h`,
+`recipient.count_7d`, `recipient.count_30d`, `recipient.sum_7d` and `recipient.sum_30d` say
+what the same recipient was sent before, and the operator `seen_before` (custom fields
+only, value `true` or `false`) says whether another run of the last 365 days carried the
+same value, as in `{"field": "fields.invoice_number", "op": "seen_before", "value": true}`.
 `list_fields` returns the fields and operators that exist. A test on something the request
 does not have is false. Example:
 
