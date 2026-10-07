@@ -2,20 +2,20 @@
   "moment": "depois",
   "base": "http://127.0.0.1:5501",
   "ids": {
-    "paid": "run_3a0e41c44aa3",
-    "blocked": "run_168436347fb4",
-    "approved": "run_49cd54746eb8",
-    "supportDone": "run_963b689fe540",
-    "waiting": "run_83e9cdcfb811",
-    "supportWaiting": "run_6a90ba1c3e66"
+    "paid": "run_ddc219ec4035",
+    "blocked": "run_4a793400237e",
+    "approved": "run_ba08a9a50933",
+    "supportDone": "run_84d80c62238b",
+    "waiting": "run_cea3f42ab677",
+    "supportWaiting": "run_8a42b51c68de"
   },
   "statuses": {
-    "run_6a90ba1c3e66": "awaiting_approval",
-    "run_83e9cdcfb811": "awaiting_approval",
-    "run_963b689fe540": "completed",
-    "run_49cd54746eb8": "paid",
-    "run_168436347fb4": "denied",
-    "run_3a0e41c44aa3": "paid"
+    "run_8a42b51c68de": "awaiting_approval",
+    "run_cea3f42ab677": "awaiting_approval",
+    "run_84d80c62238b": "completed",
+    "run_ba08a9a50933": "paid",
+    "run_4a793400237e": "denied",
+    "run_ddc219ec4035": "paid"
   },
   "shots": [
     {
@@ -52,7 +52,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-decide-1440-en.png",
-      "url": "/#console/run/run_83e9cdcfb811"
+      "url": "/#console/run/run_cea3f42ab677"
     },
     {
       "screen": "run-decide-support",
@@ -61,7 +61,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-decide-support-1440-en.png",
-      "url": "/#console/run/run_6a90ba1c3e66"
+      "url": "/#console/run/run_8a42b51c68de"
     },
     {
       "screen": "run-result-paid",
@@ -70,7 +70,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-result-paid-1440-en.png",
-      "url": "/#console/run/run_3a0e41c44aa3"
+      "url": "/#console/run/run_ddc219ec4035"
     },
     {
       "screen": "run-result-blocked",
@@ -79,7 +79,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-result-blocked-1440-en.png",
-      "url": "/#console/run/run_168436347fb4"
+      "url": "/#console/run/run_4a793400237e"
     },
     {
       "screen": "inbox",
@@ -97,7 +97,7 @@
       "console": [],
       "failed": [],
       "file": "depois-inbox-item-support-1440-en.png",
-      "url": "/#console/inbox/run_6a90ba1c3e66"
+      "url": "/#console/inbox/run_8a42b51c68de"
     },
     {
       "screen": "inbox-decided",
@@ -124,7 +124,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-waiting-1440-en.png",
-      "url": "/#console/activity/run_83e9cdcfb811"
+      "url": "/#console/activity/run_cea3f42ab677"
     },
     {
       "screen": "activity-waiting-support",
@@ -133,7 +133,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-waiting-support-1440-en.png",
-      "url": "/#console/activity/run_6a90ba1c3e66"
+      "url": "/#console/activity/run_8a42b51c68de"
     },
     {
       "screen": "activity-paid",
@@ -142,7 +142,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-paid-1440-en.png",
-      "url": "/#console/activity/run_3a0e41c44aa3"
+      "url": "/#console/activity/run_ddc219ec4035"
     },
     {
       "screen": "activity-blocked",
@@ -151,7 +151,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-blocked-1440-en.png",
-      "url": "/#console/activity/run_168436347fb4"
+      "url": "/#console/activity/run_4a793400237e"
     },
     {
       "screen": "audit",
@@ -268,7 +268,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-decide-390-en.png",
-      "url": "/#console/run/run_83e9cdcfb811"
+      "url": "/#console/run/run_cea3f42ab677"
     },
     {
       "screen": "run-decide-support",
@@ -277,7 +277,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-decide-support-390-en.png",
-      "url": "/#console/run/run_6a90ba1c3e66"
+      "url": "/#console/run/run_8a42b51c68de"
     },
     {
       "screen": "run-result-paid",
@@ -286,7 +286,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-result-paid-390-en.png",
-      "url": "/#console/run/run_3a0e41c44aa3"
+      "url": "/#console/run/run_ddc219ec4035"
     },
     {
       "screen": "run-result-blocked",
@@ -295,7 +295,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-result-blocked-390-en.png",
-      "url": "/#console/run/run_168436347fb4"
+      "url": "/#console/run/run_4a793400237e"
     },
     {
       "screen": "inbox",
@@ -313,7 +313,7 @@
       "console": [],
       "failed": [],
       "file": "depois-inbox-item-support-390-en.png",
-      "url": "/#console/inbox/run_6a90ba1c3e66"
+      "url": "/#console/inbox/run_8a42b51c68de"
     },
     {
       "screen": "inbox-decided",
@@ -340,7 +340,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-waiting-390-en.png",
-      "url": "/#console/activity/run_83e9cdcfb811"
+      "url": "/#console/activity/run_cea3f42ab677"
     },
     {
       "screen": "activity-waiting-support",
@@ -349,7 +349,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-waiting-support-390-en.png",
-      "url": "/#console/activity/run_6a90ba1c3e66"
+      "url": "/#console/activity/run_8a42b51c68de"
     },
     {
       "screen": "activity-paid",
@@ -358,7 +358,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-paid-390-en.png",
-      "url": "/#console/activity/run_3a0e41c44aa3"
+      "url": "/#console/activity/run_ddc219ec4035"
     },
     {
       "screen": "activity-blocked",
@@ -367,7 +367,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-blocked-390-en.png",
-      "url": "/#console/activity/run_168436347fb4"
+      "url": "/#console/activity/run_4a793400237e"
     },
     {
       "screen": "audit",
@@ -475,7 +475,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-decide-1440-pt-BR.png",
-      "url": "/#console/run/run_83e9cdcfb811"
+      "url": "/#console/run/run_cea3f42ab677"
     },
     {
       "screen": "run-decide-support",
@@ -484,7 +484,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-decide-support-1440-pt-BR.png",
-      "url": "/#console/run/run_6a90ba1c3e66"
+      "url": "/#console/run/run_8a42b51c68de"
     },
     {
       "screen": "run-result-paid",
@@ -493,7 +493,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-result-paid-1440-pt-BR.png",
-      "url": "/#console/run/run_3a0e41c44aa3"
+      "url": "/#console/run/run_ddc219ec4035"
     },
     {
       "screen": "run-result-blocked",
@@ -502,7 +502,7 @@
       "console": [],
       "failed": [],
       "file": "depois-run-result-blocked-1440-pt-BR.png",
-      "url": "/#console/run/run_168436347fb4"
+      "url": "/#console/run/run_4a793400237e"
     },
     {
       "screen": "inbox",
@@ -520,7 +520,7 @@
       "console": [],
       "failed": [],
       "file": "depois-inbox-item-support-1440-pt-BR.png",
-      "url": "/#console/inbox/run_6a90ba1c3e66"
+      "url": "/#console/inbox/run_8a42b51c68de"
     },
     {
       "screen": "activity",
@@ -538,7 +538,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-waiting-1440-pt-BR.png",
-      "url": "/#console/activity/run_83e9cdcfb811"
+      "url": "/#console/activity/run_cea3f42ab677"
     },
     {
       "screen": "activity-waiting-support",
@@ -547,7 +547,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-waiting-support-1440-pt-BR.png",
-      "url": "/#console/activity/run_6a90ba1c3e66"
+      "url": "/#console/activity/run_8a42b51c68de"
     },
     {
       "screen": "activity-paid",
@@ -556,7 +556,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-paid-1440-pt-BR.png",
-      "url": "/#console/activity/run_3a0e41c44aa3"
+      "url": "/#console/activity/run_ddc219ec4035"
     },
     {
       "screen": "activity-blocked",
@@ -565,7 +565,7 @@
       "console": [],
       "failed": [],
       "file": "depois-activity-blocked-1440-pt-BR.png",
-      "url": "/#console/activity/run_168436347fb4"
+      "url": "/#console/activity/run_4a793400237e"
     },
     {
       "screen": "audit",

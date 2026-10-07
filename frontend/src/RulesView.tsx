@@ -45,7 +45,7 @@ export function RulesView({
   // One subject on screen at a time.
   const [tab, setTab] = useState<Tab>('support')
   return (
-    <div className="mx-auto max-w-5xl space-y-6 py-7">
+    <div className="mx-auto w-full max-w-7xl space-y-6 py-7">
       <PageHeader
         eyebrow={
           <>

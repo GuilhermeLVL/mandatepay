@@ -186,7 +186,7 @@ export function InboxView({
   })
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-7xl flex-col px-4 pt-7 sm:px-8">
+    <div className="mx-auto flex h-full w-full max-w-7xl flex-col px-4 pt-7 sm:px-6">
       <PageHeader
         eyebrow={
           <>

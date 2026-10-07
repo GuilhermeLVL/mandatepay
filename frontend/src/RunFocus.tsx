@@ -9,7 +9,7 @@ import {
   Inbox,
   X,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { DecisionPanel, TaskSheet } from './DecisionPanel'
 import {
   money,
@@ -26,7 +26,7 @@ import type { Navigate } from './route'
 import { Pipeline } from './RunDetail'
 import type { AgentKind } from './TaskLauncher'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
-import { Button, Hint, TextLink } from './ui'
+import { Button, Hint, PageHeader, Sheet, TextLink } from './ui'
 
 interface Props {
   run: Run | undefined
@@ -117,6 +117,33 @@ export function Origin({ origin }: { origin: Provenance }) {
   )
 }
 
+/** The frame of a request being followed: where you are, what was asked, and the step on a card. */
+function Stage({
+  agent,
+  title,
+  children,
+}: {
+  agent: string
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <div className="mx-auto w-full max-w-7xl py-7">
+      <PageHeader
+        eyebrow={
+          <>
+            <FlaskConical className="size-3.5" aria-hidden /> Test · {agent}
+          </>
+        }
+        title={title}
+      />
+      <Sheet className="view mt-5 flex flex-col items-center px-5 py-12 text-center sm:px-10">
+        {children}
+      </Sheet>
+    </div>
+  )
+}
+
 /** One task, one full screen at a time: watch it travel, decide if it stops, see how it ended. */
 export function RunFocus({
   run,
@@ -190,13 +217,8 @@ export function RunFocus({
   if (step === 1) {
     const live = stations.find((s) => s.state === 'active' || s.state === 'hold')
     return (
-      <section
-        key="watch"
-        className="screen mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-5 py-12 text-center"
-      >
-        <p className="eyebrow">{support ? 'Support agent' : 'Buying agent'}</p>
-        <h1 className="title mt-3 max-w-[22ch] text-title">{title}</h1>
-        <div className="mt-12 w-full max-w-2xl">
+      <Stage key="watch" agent={support ? 'Support agent' : 'Buying agent'} title={title}>
+        <div className="w-full max-w-2xl">
           <Pipeline stations={stations} />
         </div>
         <p className="mt-10 min-h-8 text-lg font-semibold" role="status">
@@ -207,16 +229,14 @@ export function RunFocus({
             A real model is reading the request, so this can take a few seconds.
           </p>
         )}
-      </section>
+      </Stage>
     )
   }
 
   if (step === 2) {
     return (
-      <section
-        key="decide"
-        className="screen mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center px-5 py-12"
-      >
+      <Stage key="decide" agent={support ? 'Support agent' : 'Buying agent'} title={title}>
+        <div className="w-full max-w-3xl">
         <DecisionPanel
           run={run}
           events={events}
@@ -225,13 +245,11 @@ export function RunFocus({
           toolkit={toolkit}
           onError={onError}
         />
-        <button
-          onClick={() => onGo('home')}
-          className="mt-4 flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
-        >
+        </div>
+        <TextLink onClick={() => onGo('home')} className="mt-6 text-sm">
           <Inbox className="size-4" aria-hidden /> Decide later, from the inbox
-        </button>
-      </section>
+        </TextLink>
+      </Stage>
     )
   }
 
@@ -248,10 +266,7 @@ export function RunFocus({
         ? 'refused'
         : 'blocked'
   return (
-    <section
-      key="result"
-      className="screen mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-5 py-12 text-center"
-    >
+    <Stage key="result" agent={support ? 'Support agent' : 'Buying agent'} title={title}>
       <span
         className={`medal mb-7 grid size-24 place-items-center rounded-full text-figure ${good ? 'bg-mint-soft text-mint' : 'bg-stop-soft text-stop'}`}
       >
@@ -311,6 +326,6 @@ export function RunFocus({
           onError={onError}
         />
       )}
-    </section>
+    </Stage>
   )
 }

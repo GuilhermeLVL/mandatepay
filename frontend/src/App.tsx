@@ -288,7 +288,7 @@ export default function App() {
               <div
                 data-scroll
                 className={`scroll-thin h-full overflow-y-auto ${
-                  view === 'run' ? 'bg-sheet' : 'px-4 sm:px-6'
+                  'px-4 sm:px-6'
                 }`}
               >
                 {view === 'test' && (
@@ -337,7 +337,7 @@ export default function App() {
                 {view === 'setup' && <SetupView onGo={navigate} onError={setError} />}
                 {view === 'learn' && <LearnView topic={route.id} setup={setup} onGo={navigate} />}
                 {view === 'audit' && (
-                  <div className="mx-auto max-w-5xl py-7">
+                  <div className="mx-auto w-full max-w-7xl py-7">
                     <TextLink onClick={() => navigate('activity')} className="mb-4 text-sm">
                       <ArrowLeft className="size-4" aria-hidden /> Back to activity
                     </TextLink>

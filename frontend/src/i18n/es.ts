@@ -1356,6 +1356,10 @@ export const exact: Record<string, string> = {
     "Todo lo que tus agentes",
   "asked for.":
     "pidieron.",
+
+  // Deciding in two steps, the first visit, one place to decide
+  "Test ·":
+    "Probar ·",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

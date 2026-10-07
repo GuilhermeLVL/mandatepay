@@ -53,7 +53,7 @@ export function TestView({
   }
 
   return (
-    <section className="mx-auto max-w-5xl py-7">
+    <section className="mx-auto w-full max-w-7xl py-7">
       <PageHeader
         eyebrow={
           <>
