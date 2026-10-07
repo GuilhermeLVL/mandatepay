@@ -1,0 +1,381 @@
+import {
+  CircleCheck,
+  Clock,
+  FlaskConical,
+  Headset,
+  Inbox,
+  Lightbulb,
+  ShoppingCart,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { api, type Me } from './api'
+import { DecisionPanel } from './DecisionPanel'
+import { numberLocale } from './i18n'
+import { STATUS, clock, money, runTitle, toolLabel } from './lib'
+import type { Navigate } from './route'
+import { RunDetail } from './RunDetail'
+import { ToolkitRunDetail } from './ToolkitRunDetail'
+import type {
+  AuditEvent,
+  Catalog,
+  Insights,
+  Mandate,
+  RoutingDoc,
+  Run,
+  SetupStatus,
+  ToolkitInfo,
+} from './types'
+import { Button, Pill, Sheet } from './ui'
+
+type Tab = 'mine' | 'others' | 'decided'
+
+interface Props {
+  runs: Run[]
+  events: AuditEvent[]
+  mandates: Mandate[]
+  catalog: Catalog | null
+  toolkit: ToolkitInfo | null
+  setup: SetupStatus | null
+  me: Me | null
+  selectedId: string | null
+  onSelect: (id: string) => void
+  onGo: Navigate
+  onToolkitChange: (info: ToolkitInfo) => void
+  onError: (message: string) => void
+}
+
+const waitingNow = (r: Run) => r.status === 'awaiting_approval'
+// A person answered it, whichever way it went.
+const byPerson = (r: Run) =>
+  !waitingNow(r) &&
+  (Boolean(r.approval) ||
+    (r.approvals?.length ?? 0) > 0 ||
+    Boolean(r.decided_by && r.decided_by !== 'rules') ||
+    Boolean(r.reason?.startsWith('Rejected by')))
+
+const sameDay = (iso: string, now: Date) => new Date(iso).toDateString() === now.toDateString()
+
+/** The group whose answer a waiting request needs next, if its route names one. */
+function turnOf(run: Run): string | undefined {
+  const route = (run.kind === 'toolkit' ? run.current?.routing?.route : run.routing?.route) ?? []
+  const said = (run.approvals ?? []).filter((a) => a.approved).length
+  return route.flatMap((s) => Array<string>(s.approvals).fill(s.group))[said]
+}
+
+/** What a request is, in the words of the action rather than the text handed to the agent. */
+function subject(run: Run): string {
+  if (run.kind === 'toolkit') return run.current ? toolLabel(run.current.tool) : runTitle(run)
+  return run.intent?.description ?? runTitle(run)
+}
+
+function who(run: Run): string | null | undefined {
+  return run.kind === 'toolkit'
+    ? (run.current?.routing?.subject ?? run.counterparty)
+    : (run.intent?.payee ?? run.intent?.merchant_id)
+}
+
+function amountOf(run: Run): string | null {
+  const value = run.kind === 'toolkit' ? (run.current?.facts.amount ?? run.amount) : run.intent?.amount
+  const currency = run.intent?.currency ?? run.current?.facts.currency ?? 'USD'
+  return value == null ? null : money(value, currency)
+}
+
+/** Where the work is: requests waiting for a person, with the decision beside the list. */
+export function InboxView({
+  runs,
+  events,
+  mandates,
+  catalog,
+  toolkit,
+  setup,
+  me,
+  selectedId,
+  onSelect,
+  onGo,
+  onToolkitChange,
+  onError,
+}: Props) {
+  const [tab, setTab] = useState<Tab>('mine')
+  const [insights, setInsights] = useState<Insights | null>(null)
+  const [doc, setDoc] = useState<RoutingDoc | null>(null)
+  const panel = useRef<HTMLDivElement>(null)
+
+  const pending = runs.filter(waitingNow)
+  // Changes whenever a run starts waiting or gets an answer, which is when insights move.
+  const waitingKey = pending.map((r) => r.id).join()
+  const rulesKey = JSON.stringify(toolkit?.policy)
+  useEffect(() => {
+    let current = true
+    api.insights().then(
+      (next) => current && setInsights(next),
+      () => {},
+    )
+    return () => {
+      current = false
+    }
+  }, [waitingKey, rulesKey])
+  useEffect(() => {
+    api.routing().then(setDoc, () => {})
+  }, [])
+
+  // With sign-in off, anyone here may answer anything. With it on, a step that belongs to a
+  // group you are not in is somebody else's to answer.
+  const mine = (run: Run) => {
+    if (!me?.sign_in_required) return true
+    const group = turnOf(run)
+    if (!group) return true
+    return Boolean(me.approver && doc?.groups.find((g) => g.name === group)?.members.includes(me.approver))
+  }
+  const due = (r: Run) => insights?.pending[r.id]?.answer_due ?? '9999'
+  const score = (r: Run) => insights?.pending[r.id]?.score ?? 0
+  // PayPal's deadline first, then what stands out most, then the longest wait.
+  const order = (a: Run, b: Run) =>
+    due(a).localeCompare(due(b)) || score(b) - score(a) || a.created_at.localeCompare(b.created_at)
+
+  const lists: Record<Tab, Run[]> = {
+    mine: pending.filter(mine).sort(order),
+    others: pending.filter((r) => !mine(r)).sort(order),
+    decided: runs.filter(byPerson).slice(0, 50),
+  }
+  const visible = lists[tab]
+  // Falls back to the first one, so answering a request moves straight on to the next.
+  const selected = visible.find((r) => r.id === selectedId) ?? visible[0]
+  const suggestion = tab === 'mine' ? insights?.suggestions[0] : undefined
+
+  // J and K walk the list; A and R answer the open request (rejecting still asks why).
+  const ids = visible.map((r) => r.id).join()
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable) return
+      if (document.querySelector('[role=dialog]')) return
+      const key = e.key.toLowerCase()
+      const list = ids ? ids.split(',') : []
+      if (key === 'j' || key === 'k') {
+        const at = list.indexOf(selected?.id ?? '')
+        const next = list[Math.min(Math.max(at + (key === 'j' ? 1 : -1), 0), list.length - 1)]
+        if (next) onSelect(next)
+      } else if (key === 'a' || key === 'r') {
+        panel.current
+          ?.querySelector<HTMLButtonElement>(`[data-answer=${key === 'a' ? 'approve' : 'reject'}]`)
+          ?.click()
+      } else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [ids, selected?.id, onSelect])
+
+  async function applySuggestion() {
+    if (!toolkit || !suggestion) return
+    try {
+      const policy = await api.setToolkitPolicy({
+        ...toolkit.policy,
+        [suggestion.field]: suggestion.value,
+      })
+      onToolkitChange({ ...toolkit, policy })
+    } catch (e) {
+      onError((e as Error).message)
+    }
+  }
+
+  const [now] = useState(() => new Date())
+  const today = runs.filter((r) => sameDay(r.created_at, now))
+  const stats = [
+    {
+      label: 'Went through alone today',
+      value: today.filter((r) => (r.status === 'paid' || r.status === 'completed') && !byPerson(r))
+        .length,
+    },
+    { label: 'Blocked by the rules today', value: today.filter((r) => r.status === 'denied' && !byPerson(r)).length },
+    { label: 'Answered by a person today', value: today.filter(byPerson).length },
+  ]
+  const ttl = setup?.people.approval_ttl_hours ?? 0
+  const detail = (run: Run) => ({
+    run,
+    events: events.filter((e) => e.run_id === run.id),
+    onError,
+  })
+
+  return (
+    <div className="mx-auto flex h-full w-full max-w-7xl flex-col px-4 pt-6 sm:px-6">
+      <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div>
+          <p className="eyebrow">
+            <Inbox className="size-3.5" aria-hidden /> Inbox
+          </p>
+          <h1 className="display mt-1 text-[clamp(1.9rem,3.4vw,2.5rem)]">
+            {lists.mine.length === 0 ? (
+              <>
+                Nothing is <em>waiting for you.</em>
+              </>
+            ) : lists.mine.length === 1 ? (
+              <>
+                One request is <em>waiting for you.</em>
+              </>
+            ) : (
+              <>
+                <span translate="no">{lists.mine.length}</span> requests are{' '}
+                <em>waiting for you.</em>
+              </>
+            )}
+          </h1>
+        </div>
+        <dl className="flex gap-6 text-sm">
+          {stats.map((s) => (
+            <div key={s.label}>
+              <dd className="figure text-2xl text-ink">{s.value}</dd>
+              <dt className="mt-0.5 max-w-[14ch] text-xs text-muted">{s.label}</dt>
+            </div>
+          ))}
+        </dl>
+      </header>
+
+      <div role="tablist" aria-label="Inbox" className="mt-5 flex shrink-0 gap-1 border-b border-line">
+        {(
+          [
+            ['mine', 'Needs you'],
+            ['others', 'Waiting on others'],
+            ['decided', 'Decided'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className="-mb-px flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-muted hover:text-ink aria-selected:border-brand aria-selected:text-brand-deep"
+          >
+            {label}
+            <span
+              translate="no"
+              className={`rounded-full px-1.5 text-xs ${id === 'mine' && lists.mine.length > 0 ? 'bg-gold text-ink' : 'bg-line/70 text-muted'}`}
+            >
+              {lists[id].length}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="mx-auto max-w-xl py-14 text-center">
+          <CircleCheck className="mx-auto size-10 text-mint" aria-hidden />
+          <p className="mt-4 text-lg font-bold text-ink">
+            {tab === 'mine'
+              ? "You're all caught up"
+              : tab === 'others'
+                ? 'Nothing is waiting on someone else'
+                : 'No request has needed a person yet'}
+          </p>
+          <p className="mt-2 text-muted">
+            {tab === 'mine'
+              ? 'When an agent asks for something outside your rules, it stops and shows up here.'
+              : tab === 'others'
+                ? me?.sign_in_required
+                  ? 'Requests whose next step belongs to a group you are not in show up here.'
+                  : 'Sign-in is off on this server, so anyone here can answer every request. With personal codes on, steps that belong to other groups show up here.'
+                : 'Requests a person approved or rejected are kept here, with who answered and why.'}
+          </p>
+          {tab === 'mine' && (
+            <Button variant="primary" className="mt-6" onClick={() => onGo('test')}>
+              <FlaskConical className="size-4" aria-hidden /> Run a test
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="grid min-h-0 flex-1 gap-5 py-5 lg:grid-cols-[24rem_1fr]">
+          <aside className="flex min-h-0 flex-col">
+            {suggestion && (
+              <div className="enter mb-3 shrink-0 rounded-2xl bg-brand-soft p-3 text-sm">
+                <p className="flex gap-2 text-brand-deep">
+                  <Lightbulb className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  {suggestion.text}
+                </p>
+                <Button variant="primary" className="mt-2 py-1.5" onClick={applySuggestion}>
+                  Make it a rule
+                </Button>
+              </div>
+            )}
+            <ul className="scroll-thin max-h-80 min-h-0 flex-1 divide-y divide-line overflow-y-auto rounded-2xl border border-line bg-sheet lg:max-h-none">
+              {visible.map((r) => {
+                const Icon = r.kind === 'toolkit' ? Headset : ShoppingCart
+                const paypalDue = insights?.pending[r.id]?.answer_due
+                return (
+                  <li key={r.id}>
+                    <button
+                      onClick={() => onSelect(r.id)}
+                      aria-current={r.id === selected?.id ? 'true' : undefined}
+                      className="grid w-full grid-cols-[1.25rem_1fr_auto] items-start gap-x-3 px-4 py-3 text-left hover:bg-paper aria-[current=true]:bg-brand-soft"
+                    >
+                      <Icon className="mt-0.5 size-4 text-muted" aria-hidden />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-ink">
+                          {subject(r)}
+                        </span>
+                        <span translate="no" className="block truncate text-xs text-muted">
+                          {[who(r), clock(r.created_at)].filter(Boolean).join(' · ')}
+                        </span>
+                      </span>
+                      <span className="text-right">
+                        <span className="figure block text-sm text-ink">{amountOf(r) ?? ''}</span>
+                        {tab === 'decided' ? (
+                          <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill>
+                        ) : (
+                          paypalDue && (
+                            <span
+                              className="mt-0.5 flex items-center justify-end gap-1 text-xs font-semibold text-hold"
+                              title="PayPal's deadline to answer this dispute"
+                            >
+                              <Clock className="size-3" aria-hidden />
+                              <span translate="no">
+                                {new Date(paypalDue).toLocaleDateString(numberLocale(), {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                })}
+                              </span>
+                            </span>
+                          )
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="mt-2 hidden shrink-0 text-xs text-muted lg:block">
+              Keys: J and K move through the list, A approves, R rejects.
+              {ttl > 0 && tab !== 'decided' && ` A request nobody answers in ${ttl} hours is refused.`}
+            </p>
+          </aside>
+
+          <section ref={panel} className="scroll-thin min-h-0 lg:overflow-y-auto lg:pr-1">
+            {selected && waitingNow(selected) ? (
+              <Sheet className="px-5 py-8 sm:px-10">
+                <DecisionPanel
+                  key={selected.id}
+                  run={selected}
+                  events={events.filter((e) => e.run_id === selected.id)}
+                  mandates={mandates}
+                  catalog={catalog}
+                  toolkit={toolkit}
+                  compact
+                  onError={onError}
+                />
+              </Sheet>
+            ) : selected?.kind === 'toolkit' ? (
+              <ToolkitRunDetail key={selected.id} {...detail(selected)} risk={toolkit?.risk ?? {}} />
+            ) : selected ? (
+              <RunDetail
+                key={selected.id}
+                {...detail(selected)}
+                mandate={mandates.find((m) => m.id === selected.mandate_id)}
+                merchants={catalog?.merchants ?? []}
+              />
+            ) : null}
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,30 +1,22 @@
-import {
-  ArrowLeft,
-  BookOpen,
-  Check,
-  Hand,
-  History,
-  Settings,
-  ShieldCheck,
-  SlidersHorizontal,
-  type LucideIcon,
-} from 'lucide-react'
+import { ArrowLeft, Check, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Me } from './api'
 import { AuditView } from './AuditView'
-import { HomeView } from './HomeView'
 import { useLang } from './i18n'
+import { InboxView } from './InboxView'
 import { firstVisit, Intro } from './Intro'
 import { Landing } from './Landing'
 import { LangSwitch } from './LangSwitch'
 import { LearnView } from './LearnView'
-import { useRoute, type View } from './route'
+import { useRoute } from './route'
 import { RulesView } from './RulesView'
 import { RunFocus } from './RunFocus'
 import { RunsView } from './RunsView'
 import { SetupView } from './SetupView'
+import { Sidebar } from './Sidebar'
 import { SignIn } from './SignIn'
 import type { AgentKind } from './TaskLauncher'
+import { TestView } from './TestView'
 import type {
   AuditEvent,
   Catalog,
@@ -36,32 +28,15 @@ import type {
   ToolkitInfo,
 } from './types'
 
-// The guide is the main path: intro, choose, then one task through watch, decide and result.
-// History, rules, setup and the tutorials are side rooms, each with a way back.
-const GUIDE: View[] = ['intro', 'home', 'run']
+// The console is where requests get answered: it opens on the inbox. Testing is one of its
+// sections, and a test is followed through four steps.
 const STEPS = ['Choose', 'Watch', 'Decide', 'Result'] as const
-
-const ROOMS: [View, string, LucideIcon][] = [
-  ['history', 'History', History],
-  ['rules', 'Rules', SlidersHorizontal],
-  ['setup', 'Setup', Settings],
-  ['learn', 'Guide', BookOpen],
-]
-const ROOM_NAME: Partial<Record<View, string>> = {
-  approvals: 'Waiting for you',
-  history: 'History',
-  audit: 'Audit log',
-  rules: 'Rules',
-  setup: 'Setup',
-  learn: 'Guide',
-}
 
 export default function App() {
   const [route, navigate] = useRoute()
   const { view } = route
-  // The task being followed through the guide, and the one open in a list.
+  // The task being followed step by step.
   const focusId = view === 'run' ? route.id : null
-  const selectedId = view === 'history' || view === 'approvals' ? route.id : null
   // The task started on this visit: its path is played out; any other opens as it stands.
   const [startedId, setStartedId] = useState<string | null>(null)
   // The step of the guide the followed task is showing.
@@ -181,237 +156,214 @@ export default function App() {
     return <Landing onEnter={() => navigate(firstVisit() ? 'intro' : 'home')} />
   }
 
-  const browser = { runs, events, mandates, catalog, toolkit, selectedId } as const
-  const guided = GUIDE.includes(view)
-  // Which of the four steps the guide is on: choosing, or wherever the followed task is.
-  const step = view === 'run' ? runShown : view === 'home' ? 0 : -1
-  const list = view === 'approvals' || view === 'history'
+  // The four steps belong to testing: choosing a test, then wherever the followed task is.
+  const stepped = view === 'test' || view === 'run'
+  const step = view === 'run' ? runShown : 0
+  const events_of = (id: string | null) => events.filter((e) => e.run_id === id)
 
   return (
-    <div className="flex h-screen flex-col bg-sheet">
-      <header className="z-10 shrink-0 border-b border-line bg-sheet/90 backdrop-blur">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-7">
-          <div className="flex shrink-0 items-center gap-3">
-            <button
-              onClick={() => navigate.out()}
-              aria-label="MandatePay, back to the start page"
-              title="Back to the start page"
-              className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-brand-deep"
-            >
-              <span className="grid size-7 place-items-center rounded-lg bg-linear-to-br from-brand to-brand-deep text-white">
-                <ShieldCheck className="size-4" aria-hidden />
-              </span>
-              <span translate="no" className="hidden sm:inline">
-                Mandate
-                <span translate="no" className="text-brand">
-                  Pay
-                </span>
-              </span>
-            </button>
-            {setup && (
-              <button
-                onClick={() => navigate('setup')}
-                title="What this server is connected to. Click to see or change it."
-                className={`pressable hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap md:flex ${
-                  sandbox ? 'bg-mint-soft text-mint' : 'bg-paper text-muted'
-                }`}
-              >
-                <span
-                  className={`size-1.5 rounded-full ${sandbox ? 'bg-mint' : 'bg-muted'}`}
-                  aria-hidden
-                />
-                {sandbox ? 'PayPal Sandbox' : 'Simulated'}
-              </button>
-            )}
-          </div>
+    <div className="flex h-screen flex-col bg-paper lg:flex-row">
+      <Sidebar view={view} waiting={waiting.length} onGo={navigate}>
+        <LangSwitch />
+        {me?.sign_in_required && <SignIn me={me} onChange={setMe} onError={setError} />}
+      </Sidebar>
 
-          {guided ? (
-            <ol
-              className="order-last flex w-full items-center justify-center gap-1 lg:order-none lg:w-auto lg:flex-1"
-              aria-label="Steps"
-            >
-              {STEPS.map((name, i) => {
-                const mark = (
-                  <>
-                    <span
-                      className={`grid size-5.5 place-items-center rounded-full text-xs font-bold transition-colors duration-300 ${
-                        i === step
-                          ? 'bg-brand text-white'
-                          : i < step
-                            ? 'bg-brand-deep text-white'
-                            : 'bg-line text-muted'
-                      }`}
-                    >
-                      {i < step ? <Check className="size-3" aria-hidden /> : i + 1}
-                    </span>
-                    <span className={`hidden whitespace-nowrap ${i === step ? 'sm:inline' : 'xl:inline'}`}>
-                      {name}
-                    </span>
-                  </>
-                )
-                const look = `flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-300 ${
-                  i === step ? 'bg-brand-soft text-brand-deep' : i < step ? 'text-ink' : 'text-muted'
-                }`
-                return (
-                  <li key={name} className="flex items-center gap-1">
-                    {i > 0 && <span className="h-0.5 w-4 rounded-full bg-line" aria-hidden />}
-                    {/* Choosing is always one click away, whatever the task on screen is doing. */}
-                    {i === 0 && step !== 0 ? (
-                      <button
-                        onClick={() => navigate('home')}
-                        title="Back to the tasks"
-                        className={`${look} hover:bg-brand-soft hover:text-brand-deep`}
-                      >
-                        {mark}
-                      </button>
-                    ) : (
-                      <span aria-current={i === step ? 'step' : undefined} className={look}>
-                        {mark}
-                      </span>
-                    )}
-                  </li>
-                )
-              })}
-            </ol>
-          ) : (
-            <div className="order-last flex w-full items-center justify-center gap-3 lg:order-none lg:w-auto lg:flex-1">
-              <button
-                onClick={() => navigate(view === 'audit' ? 'history' : 'home')}
-                className="pressable flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1.5 text-sm font-semibold text-brand-deep hover:bg-brand hover:text-white"
-              >
-                <ArrowLeft className="size-4" aria-hidden />
-                {view === 'audit' ? 'Back to history' : 'Back to the tasks'}
-              </button>
-              <span className="text-sm font-semibold text-muted">{ROOM_NAME[view]}</span>
-            </div>
-          )}
-
-          <nav className="ml-auto flex shrink-0 items-center justify-end gap-1" aria-label="Sections">
-            {waiting.length > 0 && (
-              <button
-                onClick={() => navigate('run', waiting[0].id)}
-                title="Open the request that has waited longest"
-                className="pressable enter mr-1 flex items-center gap-2 rounded-full bg-gold px-3.5 py-1.5 text-sm font-bold whitespace-nowrap text-ink hover:bg-gold-deep"
-              >
-                <span className="hold-dot" aria-hidden />
-                <Hand className="size-4" aria-hidden />
-                <span className="hidden 2xl:inline">
-                  {waiting.length === 1 ? '1 waiting for you' : `${waiting.length} waiting for you`}
-                </span>
-                <span className="2xl:hidden" translate="no">
-                  {waiting.length}
-                </span>
-              </button>
-            )}
-            {ROOMS.map(([room, label, Icon]) => (
-              <button
-                key={room}
-                onClick={() => navigate(room)}
-                aria-label={label}
-                title={label}
-                aria-current={view === room ? 'page' : undefined}
-                className="pressable flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-muted hover:bg-paper hover:text-ink aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-deep"
-              >
-                <Icon className="size-[18px]" aria-hidden />
-                <span className="hidden 2xl:inline">{label}</span>
-              </button>
-            ))}
-            <span className="ml-1">
-              <LangSwitch />
-            </span>
-            {me?.sign_in_required && <SignIn me={me} onChange={setMe} onError={setError} />}
-          </nav>
-        </div>
-      </header>
-
-      <main className="flex min-h-0 flex-1 flex-col">
-        {error && (
-          <p
-            role="alert"
-            className="enter mx-auto mt-4 w-full max-w-3xl shrink-0 rounded-xl bg-stop-soft px-4 py-2.5 text-sm text-stop"
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {/* Which world this is, always in sight: test money, or nothing leaving this server. */}
+        <div
+          className={`flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1.5 text-xs font-semibold sm:px-6 ${
+            sandbox ? 'bg-mint-soft text-mint' : 'bg-line/60 text-muted'
+          }`}
+        >
+          <button
+            onClick={() => navigate.out()}
+            aria-label="MandatePay, back to the start page"
+            className="grid size-6 place-items-center rounded-md bg-linear-to-br from-brand to-brand-deep text-white lg:hidden"
           >
-            {error}
-          </p>
+            <ShieldCheck className="size-3.5" aria-hidden />
+          </button>
+          <span className="flex items-center gap-1.5">
+            <span className={`size-1.5 rounded-full ${sandbox ? 'bg-mint' : 'bg-muted'}`} aria-hidden />
+            {setup === null
+              ? 'Checking what this server is connected to.'
+              : sandbox
+                ? 'PayPal Sandbox: real API calls, test money.'
+                : 'Simulated: nothing leaves this server.'}
+          </span>
+          <button onClick={() => navigate('setup')} className="underline-offset-2 hover:underline">
+            {sandbox ? 'See the connection' : 'How to connect it'}
+          </button>
+          <span className="ml-auto lg:hidden">
+            <LangSwitch />
+          </span>
+        </div>
+
+        {stepped && (
+          <ol
+            className="flex shrink-0 items-center justify-center gap-1 border-b border-line bg-sheet px-4 py-2"
+            aria-label="Steps"
+          >
+            {STEPS.map((name, i) => {
+              const mark = (
+                <>
+                  <span
+                    className={`grid size-5.5 place-items-center rounded-full text-xs font-bold transition-colors duration-300 ${
+                      i === step
+                        ? 'bg-brand text-white'
+                        : i < step
+                          ? 'bg-brand-deep text-white'
+                          : 'bg-line text-muted'
+                    }`}
+                  >
+                    {i < step ? <Check className="size-3" aria-hidden /> : i + 1}
+                  </span>
+                  <span className={`whitespace-nowrap ${i === step ? '' : 'hidden sm:inline'}`}>
+                    {name}
+                  </span>
+                </>
+              )
+              const look = `flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-300 ${
+                i === step ? 'bg-brand-soft text-brand-deep' : i < step ? 'text-ink' : 'text-muted'
+              }`
+              return (
+                <li key={name} className="flex items-center gap-1">
+                  {i > 0 && <span className="h-0.5 w-4 rounded-full bg-line" aria-hidden />}
+                  {/* Choosing is always one click away, whatever the task on screen is doing. */}
+                  {i === 0 && step !== 0 ? (
+                    <button
+                      onClick={() => navigate('test')}
+                      title="Back to the tests"
+                      className={`${look} hover:bg-brand-soft hover:text-brand-deep`}
+                    >
+                      {mark}
+                    </button>
+                  ) : (
+                    <span aria-current={i === step ? 'step' : undefined} className={look}>
+                      {mark}
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
         )}
-        <div className="min-h-0 flex-1">
-          {list ? (
-            <div className="mx-auto h-full w-full max-w-7xl bg-paper px-4 sm:px-6">
-              <RunsView
-                {...browser}
-                mode={view === 'approvals' ? 'approvals' : 'activity'}
-                onSelect={(id) => navigate(view, id, { replace: true })}
-                onNewTask={() => navigate('home')}
-                onOpenAudit={() => navigate('audit')}
+
+        <main className="flex min-h-0 flex-1 flex-col">
+          {error && (
+            <p
+              role="alert"
+              className="enter mx-auto mt-4 w-full max-w-3xl shrink-0 rounded-xl bg-stop-soft px-4 py-2.5 text-sm text-stop"
+            >
+              {error}
+            </p>
+          )}
+          <div className="min-h-0 flex-1">
+            {view === 'home' ? (
+              <InboxView
+                runs={runs}
+                events={events}
+                mandates={mandates}
+                catalog={catalog}
+                toolkit={toolkit}
+                setup={setup}
+                me={me}
+                selectedId={route.id}
+                onSelect={(id) => navigate('home', id, { replace: true })}
+                onGo={navigate}
                 onToolkitChange={setToolkit}
                 onError={setError}
               />
-            </div>
-          ) : (
-            <div
-              data-scroll
-              className={`scroll-thin h-full overflow-y-auto ${guided ? '' : 'bg-paper px-4 sm:px-6'}`}
-            >
-              {view === 'intro' && (
-                <Intro
-                  simulated={!sandbox}
-                  onStart={() => navigate('home')}
-                  onSetup={() => navigate('learn', 'paypal')}
-                />
-              )}
-              {view === 'home' && (
-                <HomeView
+            ) : view === 'activity' ? (
+              <div className="mx-auto h-full w-full max-w-7xl px-4 sm:px-6">
+                <RunsView
                   runs={runs}
+                  events={events}
                   mandates={mandates}
                   catalog={catalog}
                   toolkit={toolkit}
-                  setup={setup}
-                  onStart={start}
-                  onGo={navigate}
-                />
-              )}
-              {view === 'run' && (
-                <RunFocus
-                  key={focusId}
-                  run={focus}
-                  fresh={focusId === startedId}
-                  events={events.filter((e) => e.run_id === focusId)}
-                  mandates={mandates}
-                  catalog={catalog}
-                  toolkit={toolkit}
-                  waiting={waiting.map((r) => r.id).filter((id) => id !== focusId)}
-                  onStart={start}
-                  onGo={navigate}
-                  onStep={setRunShown}
-                  onError={setError}
-                />
-              )}
-              {view === 'rules' && (
-                <RulesView
-                  runs={runs}
-                  mandates={mandates}
-                  catalog={catalog}
-                  toolkit={toolkit}
-                  canRestart={me?.can_restart_demo ?? false}
-                  onChange={refresh}
+                  selectedId={route.id}
+                  onSelect={(id) => navigate('activity', id, { replace: true })}
+                  onNewTask={() => navigate('test')}
+                  onOpenAudit={() => navigate('audit')}
+                  mode="activity"
                   onToolkitChange={setToolkit}
-                  onRestart={restartDemo}
-                  onTasks={() => navigate('home')}
                   onError={setError}
                 />
-              )}
-              {view === 'setup' && (
-                <SetupView onGo={navigate} onError={setError} />
-              )}
-              {view === 'learn' && <LearnView topic={route.id} setup={setup} onGo={navigate} />}
-              {view === 'audit' && (
-                <div className="mx-auto max-w-5xl py-8">
-                  <AuditView events={events} chain={chain} />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </main>
+              </div>
+            ) : (
+              <div
+                data-scroll
+                className={`scroll-thin h-full overflow-y-auto ${
+                  view === 'run' || view === 'intro' || view === 'test' ? 'bg-sheet' : 'px-4 sm:px-6'
+                }`}
+              >
+                {view === 'intro' && (
+                  <Intro
+                    simulated={!sandbox}
+                    onStart={() => navigate('test')}
+                    onSetup={() => navigate('learn', 'paypal')}
+                  />
+                )}
+                {view === 'test' && (
+                  <TestView
+                    runs={runs}
+                    mandates={mandates}
+                    catalog={catalog}
+                    toolkit={toolkit}
+                    setup={setup}
+                    onStart={start}
+                    onGo={navigate}
+                  />
+                )}
+                {view === 'run' && (
+                  <RunFocus
+                    key={focusId}
+                    run={focus}
+                    fresh={focusId === startedId}
+                    events={events_of(focusId)}
+                    mandates={mandates}
+                    catalog={catalog}
+                    toolkit={toolkit}
+                    waiting={waiting.map((r) => r.id).filter((id) => id !== focusId)}
+                    onStart={start}
+                    onGo={navigate}
+                    onStep={setRunShown}
+                    onError={setError}
+                  />
+                )}
+                {view === 'rules' && (
+                  <RulesView
+                    runs={runs}
+                    events={events}
+                    mandates={mandates}
+                    catalog={catalog}
+                    toolkit={toolkit}
+                    canRestart={me?.can_restart_demo ?? false}
+                    onChange={refresh}
+                    onToolkitChange={setToolkit}
+                    onRestart={restartDemo}
+                    onTasks={() => navigate('test')}
+                    onError={setError}
+                  />
+                )}
+                {view === 'setup' && <SetupView onGo={navigate} onError={setError} />}
+                {view === 'learn' && <LearnView topic={route.id} setup={setup} onGo={navigate} />}
+                {view === 'audit' && (
+                  <div className="mx-auto max-w-5xl py-8">
+                    <button
+                      onClick={() => navigate('activity')}
+                      className="mb-4 flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-deep"
+                    >
+                      <ArrowLeft className="size-4" aria-hidden /> Back to activity
+                    </button>
+                    <AuditView events={events} chain={chain} />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
     </div>
   )
 }

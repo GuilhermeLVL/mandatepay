@@ -169,28 +169,29 @@ npm run dev -- --host 127.0.0.1
 Open <http://127.0.0.1:5500>. With no configuration the app uses simulated payments and needs
 no API key: every scenario has a scripted agent.
 
-The console is a guide with four steps, shown at the top: **Choose, Watch, Decide, Result**.
-A first visit opens on a welcome screen. Choose offers two ways to test:
+The console opens on the **Inbox**: the requests an agent could not do alone, most urgent
+first, with the decision beside the list (amount, action, the reasons that matter most,
+approve or reject). `J`/`K` move through the list, `A` approves, `R` rejects, and the list
+moves on by itself. Two more tabs hold what waits on other groups and what people already
+answered. A bar at the top always says which world this is: PayPal Sandbox, or simulated.
 
-- **Ready-made examples**: tiles labelled with what should happen (goes through alone, stops
-  and asks you, gets blocked). The agent follows a script, so each ends the same way every time.
-- **My own test**: write the request yourself and a real model reads it, or build the case field
-  by field. Three cards say what is connected: the model, PayPal, your rules.
+The side bar has the other sections:
 
-A task then takes the whole screen: its path from agent to rules to you to PayPal, the decision
-with the reasons that matter most, and how it ended. The result says who wrote the request
-(script, model or you) and what reached PayPal (a sandbox call with its PayPal ID, simulated
-data, or nothing). Everything else about a task opens in a sheet.
+- **Test**: send a request through the rules. Ready-made examples follow a script and end the
+  same way every time; "My own test" hands your text to a real model, or builds the case field
+  by field. A test is followed through four steps (Choose, Watch, Decide, Result), and its
+  result says who wrote the request and what reached PayPal, with the PayPal ID when there is
+  one. A test that stops also lands in the inbox.
+- **Activity**: every task, searchable, with the proof file and the tamper-evident log.
+- **Rules**: limits for the support agent, who decides (conditional rules with their state and
+  how often each was used, groups, customers), the buying agent's signed budget, and starting
+  the demonstration over.
+- **Setup**: what this server is connected to, with a connection test.
+- **Guide**: nine step-by-step tutorials with screenshots, from a first tour to getting a
+  model key, checking a proof file and using the console from an assistant over MCP.
 
-Every screen has its own address (`#console`, `#console/run/<id>`, `#console/rules`...), so the
-browser's back and forward buttons work and a screen can be linked to. Opening the console
-always lands on Choose; step 1 at the top is always one click away.
-
-History, Rules, Setup and **Guide** are in the corner. The Guide has eight step-by-step
-tutorials with screenshots: a first tour, making your own test, changing rules, what is real and
-what is simulated, connecting a PayPal Sandbox, getting a model key (Groq, OpenRouter, Gemini,
-Ollama, any OpenAI-compatible server), checking a proof file, and using it from an assistant
-over MCP.
+Every screen has its own address (`#console`, `#console/test`, `#console/run/<id>`...), so the
+browser's back and forward buttons work and a screen can be linked to.
 
 ### Languages
 

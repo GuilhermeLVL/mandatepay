@@ -28,8 +28,8 @@ interface Props {
   onGo: Navigate
 }
 
-/** Step one of the guide: one question, and two ways to answer it. */
-export function HomeView({
+/** The lab: send a request through the rules, a ready-made one or your own. */
+export function TestView({
   runs,
   mandates,
   catalog,
@@ -53,9 +53,12 @@ export function HomeView({
   }
 
   return (
-    <section className="screen mx-auto flex max-w-6xl flex-col items-center px-5 pt-10 pb-20 text-center">
-      <h1 className="display max-w-[16ch] text-[clamp(2.6rem,6vw,4.75rem)]">
-        What do you want to <em>see happen?</em>
+    <section className="screen mx-auto flex max-w-6xl flex-col items-center px-5 pt-8 pb-16 text-center">
+      <p className="eyebrow">
+        <FlaskConical className="size-3.5" aria-hidden /> Test
+      </p>
+      <h1 className="display mt-2 max-w-[22ch] text-[clamp(2rem,4.2vw,3.25rem)]">
+        Send a request and <em>see what the rules do.</em>
       </h1>
 
       <div className="mt-7">

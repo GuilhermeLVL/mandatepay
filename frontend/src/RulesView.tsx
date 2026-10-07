@@ -5,11 +5,12 @@ import { budgetUsage } from './lib'
 import { MandatesView } from './MandatesView'
 import { RoutingEditor } from './RoutingEditor'
 import { SelfTest } from './SelfTest'
-import type { Catalog, Mandate, Run, ToolkitInfo } from './types'
+import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
 import { Button, Meter, Segmented, Sheet } from './ui'
 
 interface Props {
   runs: Run[]
+  events: AuditEvent[]
   mandates: Mandate[]
   catalog: Catalog | null
   toolkit: ToolkitInfo | null
@@ -27,6 +28,7 @@ type Tab = 'support' | 'people' | 'buying' | 'restart'
 /** Everything an agent is allowed to do without asking, for both agents. */
 export function RulesView({
   runs,
+  events,
   mandates,
   catalog,
   toolkit,
@@ -88,7 +90,7 @@ export function RulesView({
           Send requests to the right people, ask for more than one approval, and make exceptions
           for the customers you trust. These apply to the support agent.
         </p>
-        <RoutingEditor onError={onError} />
+        <RoutingEditor events={events} onError={onError} />
       </section>
       )}
 

@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
 import { money, type Tone } from './lib'
-import type { RoutingDoc, RoutingRule } from './types'
+import type { AuditEvent, RoutingDoc, RoutingRule } from './types'
 import { Button, Pill, Segmented, Sheet } from './ui'
 
 const input = 'mt-1 w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-sm text-ink'
@@ -25,7 +25,27 @@ const THEN: Record<RoutingRule['then'], { label: string; tone: Tone }> = {
 const EMPTY: RoutingRule = { name: '', enabled: true, then: 'review', route: [], when: {} }
 
 /** Customers, groups of people who decide, and the conditional rules that connect them. */
-export function RoutingEditor({ onError }: { onError: (message: string) => void }) {
+/** How many tasks each rule has decided or, while only observing, would have decided. */
+function timesUsed(events: AuditEvent[]): Record<string, number> {
+  const seen = new Set<string>()
+  const count: Record<string, number> = {}
+  for (const e of events) {
+    const payload = e.payload as { rule?: { id?: string }; routing?: { rule?: { id?: string } } }
+    const id = payload.routing?.rule?.id ?? (e.type === 'rule_observed' ? payload.rule?.id : undefined)
+    if (!id || seen.has(`${e.run_id}:${id}`)) continue
+    seen.add(`${e.run_id}:${id}`)
+    count[id] = (count[id] ?? 0) + 1
+  }
+  return count
+}
+
+export function RoutingEditor({
+  events,
+  onError,
+}: {
+  events: AuditEvent[]
+  onError: (message: string) => void
+}) {
   const [doc, setDoc] = useState<RoutingDoc | null>(null)
   const [dirty, setDirty] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -87,6 +107,7 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
   const setStep = (index: number, patch: Partial<typeof stage>) =>
     setDraft({ ...draft, route: steps.map((s, i) => (i === index ? { ...s, ...patch } : s)) })
   const number = (value: string) => (value === '' ? null : Number(value))
+  const used = timesUsed(events)
   const flag = (value: string) => (value === '' ? null : value === 'yes')
 
   return (
@@ -145,9 +166,19 @@ export function RoutingEditor({ onError }: { onError: (message: string) => void 
                 <span className="grid size-6 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand-deep">
                   {i + 1}
                 </span>
-                <p className="mr-auto min-w-0 font-semibold" translate="no">
-                  {rule.name}
-                </p>
+                <p className="min-w-0 font-semibold">{rule.name}</p>
+                <span className="mr-auto flex flex-wrap items-center gap-2">
+                  <Pill tone={!rule.enabled ? 'neutral' : doc.observe_only ? 'hold' : 'ok'}>
+                    {!rule.enabled ? 'Off' : doc.observe_only ? 'Only observing' : 'Active'}
+                  </Pill>
+                  <span className="text-xs text-muted">
+                    {used[rule.id ?? ''] === undefined
+                      ? 'Not used yet'
+                      : used[rule.id ?? ''] === 1
+                        ? 'Used once'
+                        : `Used ${used[rule.id ?? '']} times`}
+                  </span>
+                </span>
                 <label className="flex items-center gap-1.5 text-xs text-muted">
                   <input
                     type="checkbox"

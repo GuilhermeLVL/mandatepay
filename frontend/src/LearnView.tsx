@@ -10,6 +10,7 @@ import {
   FileCheck2,
   FlaskConical,
   Footprints,
+  Inbox,
   Info,
   Plug,
   Scale,
@@ -28,6 +29,7 @@ import { Button } from './ui'
 
 const ICON: Record<string, LucideIcon> = {
   tour: Footprints,
+  inbox: Inbox,
   own: FlaskConical,
   rules: SlidersHorizontal,
   real: Scale,

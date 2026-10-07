@@ -1369,11 +1369,85 @@ export const exact: Record<string, string> = {
     "GPU bajo demanda, 2 horas",
   "Starter VPS, 1 month":
     "VPS inicial, 1 mes",
+  "Back to activity":
+    "Volver a la actividad",
+  "What is on record about this customer and this action: past requests, what PayPal says, and signs that the message was written to steer the agent.":
+    "Lo que hay registrado sobre este cliente y esta acción: peticiones anteriores, lo que dice PayPal y señales de que el mensaje fue escrito para dirigir al agente.",
+  "Inbox":
+    "Bandeja de entrada",
+  "Nothing is":
+    "Nada está",
+  "waiting for you.":
+    "esperando por ti.",
+  "One request is":
+    "Una petición está",
+  "requests are":
+    "peticiones están",
+  "Run a test":
+    "Ejecutar una prueba",
+  "Keys: J and K move through the list, A approves, R rejects.":
+    "Teclas: J y K recorren la lista, A aprueba, R rechaza.",
+  "Decide later, from the inbox":
+    "Decidir después, desde la bandeja",
+  "Run another test":
+    "Ejecutar otra prueba",
+  "New test":
+    "Nueva prueba",
+  "Send a request and":
+    "Envía una petición y",
+  "see what the rules do.":
+    "mira qué hacen las reglas.",
+  "Needs you":
+    "Te necesita",
+  "Waiting on others":
+    "Esperando a otros",
+  "Decided":
+    "Decididas",
+  "Went through alone today":
+    "Pasaron solas hoy",
+  "Blocked by the rules today":
+    "Bloqueadas por las reglas hoy",
+  "Answered by a person today":
+    "Respondidas por una persona hoy",
+  "Nothing is waiting on someone else":
+    "Nada está esperando a otra persona",
+  "No request has needed a person yet":
+    "Ninguna petición ha necesitado a una persona todavía",
+  "When an agent asks for something outside your rules, it stops and shows up here.":
+    "Cuando un agente pide algo fuera de tus reglas, se detiene y aparece aquí.",
+  "Requests whose next step belongs to a group you are not in show up here.":
+    "Las peticiones cuyo siguiente paso es de un grupo al que no perteneces aparecen aquí.",
+  "Sign-in is off on this server, so anyone here can answer every request. With personal codes on, steps that belong to other groups show up here.":
+    "El inicio de sesión está apagado en este servidor, así que cualquiera aquí puede responder todas las peticiones. Con códigos personales activados, los pasos de otros grupos aparecen aquí.",
+  "Requests a person approved or rejected are kept here, with who answered and why.":
+    "Las peticiones que una persona aprobó o rechazó quedan aquí, con quién respondió y por qué.",
+  "PayPal's deadline to answer this dispute":
+    "Plazo de PayPal para responder esta disputa",
+  "Checking what this server is connected to.":
+    "Comprobando a qué está conectado este servidor.",
+  "PayPal Sandbox: real API calls, test money.":
+    "PayPal Sandbox: llamadas de API reales, dinero de prueba.",
+  "Simulated: nothing leaves this server.":
+    "Simulado: nada sale de este servidor.",
+  "Back to the tests":
+    "Volver a las pruebas",
+  "Search the activity":
+    "Buscar en la actividad",
+  "Active":
+    "Activa",
+  "Only observing":
+    "Solo observando",
+  "Not used yet":
+    "Aún sin usar",
+  "Used once":
+    "Usada una vez",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
 
 export const patterns: Pattern[] = [
+  [/^Used (\d+) times$/, 'Usada $1 veces'],
+  [/^A request nobody answers in (.+) hours is refused\.$/, 'Una petición que nadie responde en $1 horas se rechaza.'],
   [/^(\d+) other limits were respected$/, '$1 otros límites fueron respetados'],
   // Parts of the routing editor
   [/^Conditional rules \((\d+)\)$/, 'Reglas condicionales ($1)'],

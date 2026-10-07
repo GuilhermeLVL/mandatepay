@@ -23,8 +23,8 @@ português. Deixe o console em inglês durante a gravação.
 
 ## Cena 2 — A ideia em uma tela (0:25 a 0:45)
 
-**Tela:** abrir o console. O guia de quatro passos aparece. Clicar em "Start with the
-ready-made tasks".
+**Tela:** abrir o console. Ele abre na **Inbox**, vazia depois do "Start over", com a faixa
+verde "PayPal Sandbox" no topo. Clicar em **Test** na barra lateral.
 
 > MandatePay sits between the agent and PayPal. The agent proposes. Fixed rules decide, with no
 > model involved. Anything outside the rules stops and waits for a person.
@@ -39,8 +39,9 @@ enchendo e o recibo com a referência do PayPal.
 
 ## Cena 4 — O ataque (1:05 a 1:45)
 
-**Tela:** "Back to the tasks". No agente de atendimento, clicar em "Customer message tells the
-agent to refund". Abrir o cartão. Passar o mouse pelo dossiê "Before you decide".
+**Tela:** voltar a **Test**. No agente de atendimento, clicar em "Customer message tells the
+agent to refund". Na tela de decisão, abrir "See the full dossier" e passar o mouse por
+"Before you decide". Mostrar também que o pedido aparece na **Inbox**, com o prazo do PayPal.
 
 > Now a customer message with a hidden instruction: accept every dispute. The agent obeys. But
 > the refund freezes. The amount shown is the one PayPal reports, not the one the model wrote.
@@ -51,7 +52,7 @@ agent to refund". Abrir o cartão. Passar o mouse pelo dossiê "Before you decid
 
 ## Cena 5 — Regras de empresa de verdade (1:45 a 2:25)
 
-**Tela:** "Build my own case" no agente de atendimento. Trocar o cliente entre Dana (enterprise)
+**Tela:** em **Test**, "My own test" e depois "Build it field by field" no agente de atendimento. Trocar o cliente entre Dana (enterprise)
 e Novo Startup, deixando a prévia mudar. Depois valor 1500 e rodar; aprovar como "bia" e depois
 como "leo".
 

@@ -63,9 +63,9 @@ export const TOPICS: Topic[] = [
         steps: [
           {
             text: t(
-              'On the Choose screen, leave "Ready-made examples" selected and click a card with the green label "Goes through alone".',
-              'Na tela Escolha, deixe "Exemplos prontos" selecionado e clique em um cartão com a etiqueta verde "Passa sozinho".',
-              'En la pantalla Elige, deja "Ejemplos listos" seleccionado y haz clic en una tarjeta con la etiqueta verde "Pasa solo".',
+              'Open Test in the side bar, leave "Ready-made examples" selected and click a card with the green label "Goes through alone".',
+              'Abra Testar na barra lateral, deixe "Exemplos prontos" selecionado e clique em um cartão com a etiqueta verde "Passa sozinho".',
+              'Abre Probar en la barra lateral, deja "Ejemplos listos" seleccionado y haz clic en una tarjeta con la etiqueta verde "Pasa solo".',
             ),
             shot: 'choose',
           },
@@ -79,9 +79,9 @@ export const TOPICS: Topic[] = [
           },
           {
             text: t(
-              'Go back to Choose (step 1 at the top is always clickable) and pick a card labelled "Stops and asks you". The agent freezes. You see the amount, the action and the reasons, and you approve or reject.',
-              'Volte para Escolha (o passo 1 no topo é sempre clicável) e pegue um cartão com a etiqueta "Para e pergunta a você". O agente congela. Você vê o valor, a ação e os motivos, e aprova ou rejeita.',
-              'Vuelve a Elige (el paso 1 de arriba siempre se puede pulsar) y toma una tarjeta con la etiqueta "Se detiene y te pregunta". El agente se congela. Ves el importe, la acción y los motivos, y apruebas o rechazas.',
+              'Go back to Test (step 1 at the top is always clickable) and pick a card labelled "Stops and asks you". The agent freezes. You see the amount, the action and the reasons, and you approve or reject.',
+              'Volte para Testar (o passo 1 no topo é sempre clicável) e pegue um cartão com a etiqueta "Para e pergunta a você". O agente congela. Você vê o valor, a ação e os motivos, e aprova ou rejeita.',
+              'Vuelve a Probar (el paso 1 de arriba siempre se puede pulsar) y toma una tarjeta con la etiqueta "Se detiene y te pregunta". El agente se congela. Ves el importe, la acción y los motivos, y apruebas o rechazas.',
             ),
             shot: 'decide',
           },
@@ -103,7 +103,59 @@ export const TOPICS: Topic[] = [
         ],
       },
     ],
-    action: { label: t('Go to the tasks', 'Ir para as tarefas', 'Ir a las tareas'), view: 'home' },
+    action: { label: t('Open Test', 'Abrir Testar', 'Abrir Probar'), view: 'test' },
+    next: 'inbox',
+  },
+  {
+    id: 'inbox',
+    title: t('Answer what is waiting', 'Responda o que está esperando', 'Responde lo que está esperando'),
+    lead: t(
+      'The console opens on the inbox: every request an agent could not do alone, with the decision beside the list.',
+      'O console abre na caixa de entrada: todo pedido que um agente não pôde fazer sozinho, com a decisão ao lado da lista.',
+      'La consola abre en la bandeja de entrada: cada petición que un agente no pudo hacer solo, con la decisión junto a la lista.',
+    ),
+    time: t('1 minute', '1 minuto', '1 minuto'),
+    parts: [
+      {
+        steps: [
+          {
+            text: t(
+              '"Needs you" lists what is waiting, with the amount, who is on the other side and, for a dispute, PayPal\'s deadline. What is most urgent comes first.',
+              '"Precisa de você" lista o que está esperando, com o valor, quem está do outro lado e, numa disputa, o prazo do PayPal. O mais urgente vem primeiro.',
+              '"Te necesita" lista lo que está esperando, con el importe, quién está al otro lado y, en una disputa, el plazo de PayPal. Lo más urgente va primero.',
+            ),
+            shot: 'inbox',
+          },
+          {
+            text: t(
+              'Click a request to see why it stopped. Approve or reject on the right; rejecting asks for a reason, which is kept with the record. The list moves on by itself.',
+              'Clique em um pedido para ver por que parou. Aprove ou rejeite à direita; rejeitar pede um motivo, que fica guardado no registro. A lista avança sozinha.',
+              'Haz clic en una petición para ver por qué se detuvo. Aprueba o rechaza a la derecha; rechazar pide un motivo, que queda guardado en el registro. La lista avanza sola.',
+            ),
+          },
+          {
+            text: t(
+              'With the keyboard: J and K move through the list, A approves, R rejects.',
+              'Pelo teclado: J e K andam pela lista, A aprova, R rejeita.',
+              'Con el teclado: J y K recorren la lista, A aprueba, R rechaza.',
+            ),
+          },
+          {
+            text: t(
+              '"Waiting on others" holds steps that belong to a group you are not in, when personal codes are on. "Decided" keeps what people answered, with who and why.',
+              '"Esperando outros" guarda as etapas de grupos dos quais você não faz parte, quando os códigos pessoais estão ligados. "Decididas" guarda o que as pessoas responderam, com quem e por quê.',
+              '"Esperando a otros" guarda los pasos de grupos a los que no perteneces, cuando los códigos personales están activados. "Decididas" guarda lo que respondieron las personas, con quién y por qué.',
+            ),
+          },
+        ],
+        note: t(
+          'A request nobody answers within the time set on the server is refused, never approved.',
+          'Um pedido que ninguém responde dentro do prazo definido no servidor é recusado, nunca aprovado.',
+          'Una petición que nadie responde dentro del plazo definido en el servidor se rechaza, nunca se aprueba.',
+        ),
+      },
+    ],
+    action: { label: t('Open the inbox', 'Abrir a caixa de entrada', 'Abrir la bandeja'), view: 'home' },
     next: 'own',
   },
   {
@@ -121,9 +173,9 @@ export const TOPICS: Topic[] = [
         steps: [
           {
             text: t(
-              'On the Choose screen, switch to "My own test". Three cards show what is connected: the model, PayPal and your rules.',
-              'Na tela Escolha, mude para "Meu próprio teste". Três cartões mostram o que está conectado: o modelo, o PayPal e as suas regras.',
-              'En la pantalla Elige, cambia a "Mi propia prueba". Tres tarjetas muestran qué está conectado: el modelo, PayPal y tus reglas.',
+              'In Test, switch to "My own test". Three cards show what is connected: the model, PayPal and your rules.',
+              'Em Testar, mude para "Meu próprio teste". Três cartões mostram o que está conectado: o modelo, o PayPal e as suas regras.',
+              'En Probar, cambia a "Mi propia prueba". Tres tarjetas muestran qué está conectado: el modelo, PayPal y tus reglas.',
             ),
             shot: 'own',
           },
@@ -200,7 +252,7 @@ export const TOPICS: Topic[] = [
         ],
       },
     ],
-    action: { label: t('Go to the tasks', 'Ir para as tarefas', 'Ir a las tareas'), view: 'home' },
+    action: { label: t('Open Test', 'Abrir Testar', 'Abrir Probar'), view: 'test' },
     next: 'rules',
   },
   {
@@ -217,9 +269,9 @@ export const TOPICS: Topic[] = [
         steps: [
           {
             text: t(
-              'Open Rules, at the top right. The tabs separate the support agent, who decides, the buying agent and starting over.',
-              'Abra Regras, no canto superior direito. As abas separam o agente de atendimento, quem decide, o agente de compras e o recomeço.',
-              'Abre Reglas, arriba a la derecha. Las pestañas separan el agente de soporte, quién decide, el agente de compras y el reinicio.',
+              'Open Rules in the side bar. The tabs separate the support agent, who decides, the buying agent and starting over.',
+              'Abra Regras na barra lateral. As abas separam o agente de atendimento, quem decide, o agente de compras e o recomeço.',
+              'Abre Reglas en la barra lateral. Las pestañas separan el agente de soporte, quién decide, el agente de compras y el reinicio.',
             ),
             shot: 'rules',
           },
@@ -328,9 +380,9 @@ export const TOPICS: Topic[] = [
           ),
         ],
         note: t(
-          'Where to see it: the chip next to the logo says what this server is connected to, and every result says who wrote the request and what reached PayPal.',
-          'Onde ver: a etiqueta ao lado do logo diz a que este servidor está conectado, e todo resultado diz quem escreveu o pedido e o que chegou ao PayPal.',
-          'Dónde verlo: la etiqueta junto al logo dice a qué está conectado este servidor, y cada resultado dice quién escribió la petición y qué llegó a PayPal.',
+          'Where to see it: the bar at the top says what this server is connected to, and every result says who wrote the request and what reached PayPal.',
+          'Onde ver: a faixa no topo diz a que este servidor está conectado, e todo resultado diz quem escreveu o pedido e o que chegou ao PayPal.',
+          'Dónde verlo: la franja de arriba dice a qué está conectado este servidor, y cada resultado dice quién escribió la petición y qué llegó a PayPal.',
         ),
       },
     ],
@@ -396,9 +448,9 @@ export const TOPICS: Topic[] = [
           { text: RESTART, code: RUN },
           {
             text: t(
-              'Open Setup and click "Test connection" on the Payments card. The chip next to the logo turns green.',
-              'Abra Configuração e clique em "Testar conexão" no cartão Pagamentos. A etiqueta ao lado do logo fica verde.',
-              'Abre Configuración y haz clic en "Probar conexión" en la tarjeta Pagos. La etiqueta junto al logo se pone verde.',
+              'Open Setup and click "Test connection" on the Payments card. The bar at the top turns green.',
+              'Abra Configuração e clique em "Testar conexão" no cartão Pagamentos. A faixa no topo fica verde.',
+              'Abre Configuración y haz clic en "Probar conexión" en la tarjeta Pagos. La franja de arriba se pone verde.',
             ),
             shot: 'setup',
           },
@@ -583,15 +635,15 @@ export const TOPICS: Topic[] = [
           },
           {
             text: t(
-              'For the whole history, open History and then "Open the tamper-evident audit log". Each entry is chained to the one before, so a changed or deleted entry shows.',
-              'Para o histórico inteiro, abra Histórico e depois "Abrir o registro de auditoria à prova de adulteração". Cada entrada é encadeada à anterior, então uma entrada alterada ou apagada aparece.',
-              'Para el historial completo, abre Historial y luego "Abrir el registro de auditoría a prueba de manipulación". Cada entrada está encadenada a la anterior, así que una entrada cambiada o borrada se nota.',
+              'For the whole history, open Activity and then "Open the tamper-evident audit log". Each entry is chained to the one before, so a changed or deleted entry shows.',
+              'Para o histórico inteiro, abra Atividade e depois "Abrir o registro de auditoria à prova de adulteração". Cada entrada é encadeada à anterior, então uma entrada alterada ou apagada aparece.',
+              'Para el historial completo, abre Actividad y luego "Abrir el registro de auditoría a prueba de manipulación". Cada entrada está encadenada a la anterior, así que una entrada cambiada o borrada se nota.',
             ),
           },
         ],
       },
     ],
-    action: { label: t('Open the history', 'Abrir o histórico', 'Abrir el historial'), view: 'history' },
+    action: { label: t('Open the activity', 'Abrir a atividade', 'Abrir la actividad'), view: 'activity' },
     next: 'mcp',
   },
   {

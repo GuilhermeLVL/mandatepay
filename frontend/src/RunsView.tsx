@@ -183,11 +183,11 @@ export function RunsView({
         <Sheet className="flex max-h-96 min-h-0 flex-col overflow-hidden lg:max-h-none lg:flex-1">
           <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-3">
             <h1 className="text-lg font-bold text-ink">
-              {approvals ? `Waiting for you (${visible.length})` : 'History'}
+              {approvals ? `Waiting for you (${visible.length})` : 'Activity'}
             </h1>
             {!approvals && (
               <Button variant="primary" className="py-1.5" onClick={onNewTask}>
-                <Plus className="size-4" aria-hidden /> New task
+                <Plus className="size-4" aria-hidden /> New test
               </Button>
             )}
           </div>
@@ -210,7 +210,7 @@ export function RunsView({
             <div className="mx-4 mb-3 shrink-0 space-y-2">
               <input
                 type="search"
-                aria-label="Search the history"
+                aria-label="Search the activity"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search by task, customer, merchant or person"

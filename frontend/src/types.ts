@@ -88,6 +88,8 @@ export interface Run {
   // For a payment: what the conditional rules made of the budget's decision.
   routing?: { verdict: Verdict; rule: { id: string; name: string } | null; route: RoutingStage[] }
   decided_by?: string
+  // Set on a hand-built case.
+  custom?: unknown
   counterparty?: string | null
   // For a support run: the amount of its last action.
   amount?: string | null

@@ -92,11 +92,17 @@ export function Decide({
         </div>
       ) : (
         <div className="flex gap-2">
-          <Button variant="danger" disabled={busy !== null} onClick={() => setRejecting(true)}>
+          <Button
+            variant="danger"
+            data-answer="reject"
+            disabled={busy !== null}
+            onClick={() => setRejecting(true)}
+          >
             <X className="size-4" aria-hidden /> {rejectLabel}
           </Button>
           <Button
             variant="approve"
+            data-answer="approve"
             className="px-6 py-2.5"
             disabled={busy !== null}
             onClick={() => send(true)}
