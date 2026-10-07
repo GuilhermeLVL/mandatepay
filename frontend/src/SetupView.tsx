@@ -1,6 +1,7 @@
 import { Banknote, BellRing, BookOpen, Bot, PlugZap, UsersRound } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
+import { Integrate } from './Integrate'
 import type { Navigate } from './route'
 import type { Tone } from './lib'
 import type { SetupStatus } from './types'
@@ -158,6 +159,8 @@ export function SetupView({
         <p>Add these lines to backend/.env and restart the backend.</p>
         <pre className="mt-3 overflow-x-auto rounded-lg bg-ink p-3 text-xs text-white">{NOTIFY_ENV}</pre>
       </Card>
+
+      <Integrate signIn={setup.people.sign_in} />
 
       <p className="flex items-start gap-2 text-sm text-muted">
         <PlugZap className="mt-0.5 size-4 shrink-0" aria-hidden />

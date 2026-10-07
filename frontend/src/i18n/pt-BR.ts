@@ -1062,10 +1062,6 @@ export const exact: Record<string, string> = {
     "Escolher um arquivo",
   "Checking.":
     "Conferindo.",
-  "Copy":
-    "Copiar",
-  "Copied":
-    "Copiado",
   "Intact: nothing in this file was changed.":
     "Íntegro: nada neste arquivo foi alterado.",
   "This file was changed or is not a proof.":
@@ -1386,6 +1382,19 @@ export const exact: Record<string, string> = {
   'In the first months, every refund goes to a group.': 'Nos primeiros meses, todo reembolso vai para um grupo.',
   'Large purchases need two people': 'Compras grandes precisam de duas pessoas',
   'From an amount you choose, a purchase needs two approvals, even inside the budget.': 'A partir de um valor que você escolhe, a compra precisa de duas aprovações, mesmo dentro do orçamento.',
+  'Without the console': 'Sem o console',
+  'Everything this console does goes through the same HTTP API, and an assistant can use it over MCP.': 'Tudo o que este console faz passa pela mesma API HTTP, e um assistente pode usá-la por MCP.',
+  'Ways to connect': 'Jeitos de conectar',
+  'Send a request': 'Enviar um pedido',
+  'What an agent does: hand a task to the rules and read the answer.': 'O que um agente faz: entrega uma tarefa às regras e lê a resposta.',
+  'Read and change rules': 'Ler e mudar regras',
+  'The same rules this console edits, as one document.': 'As mesmas regras que este console edita, num documento só.',
+  'Connect an assistant': 'Ligar um assistente',
+  'An MCP server that lets an assistant read what is waiting, write rules and run tests. It has no tool that approves or rejects.': 'Um servidor MCP que deixa um assistente ler o que está esperando, escrever regras e rodar testes. Ele não tem ferramenta que aprove ou rejeite.',
+  'Copy': 'Copiar',
+  'Copied': 'Copiado',
+  'Sign-in is on: send your personal code as Authorization: Bearer.': 'O login está ligado: envie o seu código pessoal como Authorization: Bearer.',
+  'This server has no keys and no sign-in: anyone who reaches it can call it.': 'Este servidor não tem chaves nem login: quem o alcança pode chamá-lo.',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

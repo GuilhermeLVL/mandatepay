@@ -1062,10 +1062,6 @@ export const exact: Record<string, string> = {
     "Elegir un archivo",
   "Checking.":
     "Comprobando.",
-  "Copy":
-    "Copiar",
-  "Copied":
-    "Copiado",
   "Intact: nothing in this file was changed.":
     "Íntegro: nada en este archivo fue cambiado.",
   "This file was changed or is not a proof.":
@@ -1386,6 +1382,19 @@ export const exact: Record<string, string> = {
   'In the first months, every refund goes to a group.': 'En los primeros meses, todo reembolso va a un grupo.',
   'Large purchases need two people': 'Las compras grandes necesitan dos personas',
   'From an amount you choose, a purchase needs two approvals, even inside the budget.': 'A partir de un importe que eliges, la compra necesita dos aprobaciones, incluso dentro del presupuesto.',
+  'Without the console': 'Sin la consola',
+  'Everything this console does goes through the same HTTP API, and an assistant can use it over MCP.': 'Todo lo que hace esta consola pasa por la misma API HTTP, y un asistente puede usarla por MCP.',
+  'Ways to connect': 'Formas de conectar',
+  'Send a request': 'Enviar una petición',
+  'What an agent does: hand a task to the rules and read the answer.': 'Lo que hace un agente: entrega una tarea a las reglas y lee la respuesta.',
+  'Read and change rules': 'Leer y cambiar reglas',
+  'The same rules this console edits, as one document.': 'Las mismas reglas que edita esta consola, en un solo documento.',
+  'Connect an assistant': 'Conectar un asistente',
+  'An MCP server that lets an assistant read what is waiting, write rules and run tests. It has no tool that approves or rejects.': 'Un servidor MCP que permite a un asistente leer lo que espera, escribir reglas y ejecutar pruebas. No tiene ninguna herramienta que apruebe o rechace.',
+  'Copy': 'Copiar',
+  'Copied': 'Copiado',
+  'Sign-in is on: send your personal code as Authorization: Bearer.': 'El inicio de sesión está activo: envía tu código personal como Authorization: Bearer.',
+  'This server has no keys and no sign-in: anyone who reaches it can call it.': 'Este servidor no tiene claves ni inicio de sesión: quien lo alcanza puede llamarlo.',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
