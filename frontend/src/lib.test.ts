@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { setLang } from './i18n'
-import { describeEvent, isFresh, money, spendDiff } from './lib'
-import type { Decision, Mandate, SpendIntent } from './types'
+import { describeEvent, isFresh, money, sameAmountBefore, spendDiff, statusOf, when } from './lib'
+import type { Decision, Mandate, Run, SpendIntent } from './types'
 
 // Formats depend on the interface language; these tests are about the English ones.
 setLang('en')
@@ -71,5 +71,35 @@ describe('describeEvent', () => {
       title: 'The rules blocked it: 2 rules failed',
       tone: 'stop',
     })
+  })
+})
+
+describe('how a request is named and labelled', () => {
+  const base = { id: 'r', created_at: '', task: 't', mandate_id: 'm' } as Run
+
+  it('keeps Blocked for the rules and says Rejected when a person said no', () => {
+    expect(statusOf({ ...base, status: 'denied' }).label).toBe('Blocked')
+    expect(statusOf({ ...base, status: 'denied', reason: 'Rejected by ana. Too high' }).label).toBe(
+      'Rejected',
+    )
+    expect(statusOf({ ...base, status: 'paid' }).label).toBe('Paid')
+  })
+
+  it('shows the day for anything that is not from today', () => {
+    const now = new Date('2026-10-07T12:00:00')
+    expect(when('2026-10-07T09:05:00', now)).toMatch(/^0?9:05/)
+    expect(when('2026-10-06T09:05:00', now)).toMatch(/6/)
+    expect(when('2026-10-06T09:05:00', now)).not.toBe(when('2026-10-07T09:05:00', now))
+  })
+
+  it('notices the same amount already approved for the same party', () => {
+    const related = [
+      { run_id: 'a', at: '2026-10-07T09:00:00Z', amount: '240.00', outcome: 'Approved' },
+      { run_id: 'b', at: '2026-10-07T08:00:00Z', amount: '499.00', outcome: 'Blocked' },
+    ]
+    expect(sameAmountBefore(related, 'r', '240')).toEqual({ at: '2026-10-07T09:00:00Z' })
+    expect(sameAmountBefore(related, 'r', '499')).toBeNull()
+    expect(sameAmountBefore(related, 'a', '240')).toBeNull()
+    expect(sameAmountBefore(related, 'r', null)).toBeNull()
   })
 })

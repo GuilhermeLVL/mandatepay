@@ -6,17 +6,14 @@ import {
   ShieldQuestion,
   X,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { api } from './api'
-import { Decide } from './Decide'
+import { useState } from 'react'
 import { Dossier } from './Dossier'
 import {
   clock,
   describeEvent,
   isFresh,
-  money,
   RISK_LABEL,
-  STATUS,
+  statusOf,
   toolkitPipeline,
   toolLabel,
   type Tone,
@@ -26,14 +23,14 @@ import { RoutePanel } from './RoutePanel'
 import { Pipeline } from './RunDetail'
 import type { AuditEvent, Run, ToolCall, ToolResult } from './types'
 import { Message, Stopped } from './TaskParts'
-import { Pill, Sheet, short } from './ui'
+import { Button, Pill, Sheet, short } from './ui'
 
 interface Props {
   run: Run
   events: AuditEvent[]
   risk: Record<string, string>
-  // False where the decision is taken on the screen behind, so it is not offered twice.
-  decide?: boolean
+  // Where a waiting request gets its answer. The detail itself never decides.
+  onDecide?: () => void
   onError: (message: string) => void
 }
 
@@ -54,7 +51,7 @@ const ORIGIN: Record<string, { label: string; tone: Tone }> = {
 }
 
 /** A merchant-side agent run: the PayPal tool calls it asked for and what happened to each. */
-export function ToolkitRunDetail({ run, events, risk, decide = true, onError }: Props) {
+export function ToolkitRunDetail({ run, events, risk, onDecide, onError }: Props) {
   const calls = run.calls ?? []
   const results = run.results ?? []
   const waiting = run.status === 'awaiting_approval' ? run.current : null
@@ -66,11 +63,21 @@ export function ToolkitRunDetail({ run, events, risk, decide = true, onError }: 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="eyebrow">Message handed to the support agent</p>
           <div className="flex items-center gap-2">
-            <Pill tone={STATUS[run.status].tone}>{STATUS[run.status].label}</Pill>
+            <Pill tone={statusOf(run).tone}>{statusOf(run).label}</Pill>
             {run.status !== 'running' && <ProofButton runId={run.id} onError={onError} />}
           </div>
         </div>
         <Message text={run.task} />
+        {run.status === 'awaiting_approval' && onDecide && (
+          <p className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-hold-soft px-4 py-3 text-sm text-hold">
+            <span className="flex items-center gap-2 font-semibold">
+              <span className="hold-dot" aria-hidden /> This request is waiting for an answer.
+            </span>
+            <Button variant="primary" onClick={onDecide}>
+              Decide it in the inbox
+            </Button>
+          </p>
+        )}
         <Pipeline stations={toolkitPipeline(run, approved)} />
         {run.reason && run.status !== 'completed' && <Stopped reason={run.reason} />}
       </Sheet>
@@ -80,8 +87,6 @@ export function ToolkitRunDetail({ run, events, risk, decide = true, onError }: 
           run={run}
           call={waiting}
           why={calls[run.index ?? 0]?.why}
-          decide={decide}
-          onError={onError}
         />
       )}
 
@@ -166,74 +171,17 @@ function StepIcon({ tone, done }: { tone: Tone; done: boolean }) {
 }
 
 /** The frozen tool call, shown with what PayPal itself says about it. */
-function ActionApproval({
-  run,
-  call,
-  why,
-  decide,
-  onError,
-}: {
-  run: Run
-  call: ToolCall
-  why?: string
-  decide: boolean
-  onError: (message: string) => void
-}) {
+function ActionApproval({ run, call, why }: { run: Run; call: ToolCall; why?: string }) {
   const [fresh] = useState(() => isFresh(run.created_at, 8000))
   const { facts, routing } = call
   const detail = Object.entries(facts.detail)
   const approved = (run.approvals ?? []).filter((a) => a.approved).map((a) => a.approver)
-  // Whose turn it is: the group of the first step of the route nobody has filled yet.
-  const turn = (routing?.route ?? []).flatMap((s) => Array(s.approvals).fill(s.group))[approved.length]
-  const [members, setMembers] = useState<string[] | undefined>()
-  const [demo, setDemo] = useState(false)
-
-  useEffect(() => {
-    if (!turn) return
-    let current = true
-    Promise.all([api.routing(), api.me()]).then(
-      ([doc, me]) => {
-        if (!current) return
-        setMembers(doc.groups.find((g) => g.name === turn)?.members ?? [])
-        setDemo(!me.sign_in_required)
-      },
-      () => {},
-    )
-    return () => {
-      current = false
-    }
-  }, [turn])
-  // With sign-in off nobody is identified, so you say in whose name you answer.
-  const approvers = turn && demo ? members?.filter((m) => !approved.includes(m)) : undefined
 
   return (
     <section
       aria-label="PayPal action waiting for approval"
-      className={`overflow-hidden rounded-2xl border bg-sheet ${decide ? 'border-gold-deep shadow-[0_16px_40px_-20px_rgb(0_48_135/0.35)]' : 'border-line'} ${fresh ? 'enter-slip' : ''}`}
+      className={`overflow-hidden rounded-2xl border border-line bg-sheet ${fresh ? 'enter-slip' : ''}`}
     >
-      {decide && (
-      <div className="flex flex-wrap items-end justify-between gap-4 bg-hold-soft px-5 py-4">
-        <div>
-          <p className="flex items-center gap-2 text-sm font-semibold text-hold">
-            <span className="hold-dot" aria-hidden />
-            The agent is frozen on this action
-          </p>
-          <p className="mt-1 text-2xl font-extrabold tracking-tight text-balance">
-            {toolLabel(call.tool)}
-          </p>
-          {facts.amount !== null && (
-            <p className="mt-1 text-4xl font-extrabold tracking-tight">
-              {money(facts.amount, facts.currency ?? 'USD')}
-            </p>
-          )}
-        </div>
-        {/* A new step of the route is a new decision: start the control afresh. */}
-        {decide && (
-          <Decide key={approved.length} runId={run.id} approvers={approvers} onError={onError} />
-        )}
-      </div>
-      )}
-
       <div className="space-y-4 px-5 py-4 text-sm">
         {routing && (
           <RoutePanel routing={routing} approved={approved} currency={facts.currency ?? 'USD'} />

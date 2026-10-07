@@ -1,10 +1,9 @@
-import { ArrowLeft, Check, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Check } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Me } from './api'
 import { AuditView } from './AuditView'
 import { useLang } from './i18n'
 import { InboxView } from './InboxView'
-import { firstVisit, Intro } from './Intro'
 import { Landing } from './Landing'
 import { LangSwitch } from './LangSwitch'
 import { LearnView } from './LearnView'
@@ -16,6 +15,8 @@ import { SetupView } from './SetupView'
 import { Sidebar } from './Sidebar'
 import { SignIn } from './SignIn'
 import type { AgentKind } from './TaskLauncher'
+import { Brand, TextLink } from './ui'
+import { WorldContext } from './world'
 import { TestView } from './TestView'
 import type {
   AuditEvent,
@@ -28,8 +29,8 @@ import type {
   ToolkitInfo,
 } from './types'
 
-// The console is where requests get answered: it opens on the inbox. Testing is one of its
-// sections, and a test is followed through four steps.
+// The console is where requests get answered: it always opens on the inbox. Testing is one
+// of its sections, and a test is followed through four steps.
 const STEPS = ['Choose', 'Watch', 'Decide', 'Result'] as const
 
 export default function App() {
@@ -53,13 +54,6 @@ export default function App() {
   const [me, setMe] = useState<Me | null>(null)
   // Read here so the whole console re-renders when the language changes.
   useLang()
-
-  // A first visit that lands straight on the console still gets the welcome. Only on arrival:
-  // after that the welcome is one click away, under Guide.
-  const [arrival] = useState(() => route.console && view === 'home' && firstVisit())
-  useEffect(() => {
-    if (arrival) navigate('intro', null, { replace: true })
-  }, [arrival, navigate])
 
   const refresh = useCallback(async () => {
     try {
@@ -155,7 +149,7 @@ export default function App() {
   }
 
   if (!route.console) {
-    return <Landing onEnter={() => navigate(firstVisit() ? 'intro' : 'home')} />
+    return <Landing onEnter={() => navigate('home')} />
   }
 
   // The four steps belong to testing: choosing a test, then wherever the followed task is.
@@ -164,6 +158,7 @@ export default function App() {
   const events_of = (id: string | null) => events.filter((e) => e.run_id === id)
 
   return (
+    <WorldContext value={sandbox ? 'sandbox' : 'simulated'}>
     <div className="flex h-screen flex-col bg-paper lg:flex-row">
       <Sidebar view={view} waiting={waiting.length} onGo={navigate} />
 
@@ -177,9 +172,9 @@ export default function App() {
           <button
             onClick={() => navigate.out()}
             aria-label="MandatePay, back to the start page"
-            className="grid size-6 place-items-center rounded-md bg-linear-to-br from-brand to-brand-deep text-white lg:hidden"
+            className="lg:hidden"
           >
-            <ShieldCheck className="size-3.5" aria-hidden />
+            <Brand size="sm" />
           </button>
           <span className="flex items-center gap-1.5">
             <span className={`size-1.5 rounded-full ${sandbox ? 'bg-mint' : 'bg-muted'}`} aria-hidden />
@@ -189,9 +184,9 @@ export default function App() {
                 ? 'PayPal Sandbox: real API calls, test money.'
                 : 'Simulated: nothing leaves this server.'}
           </span>
-          <button onClick={() => navigate('setup')} className="underline-offset-2 hover:underline">
+          <TextLink onClick={() => navigate('setup')} className="text-xs">
             {sandbox ? 'See the connection' : 'How to connect it'}
-          </button>
+          </TextLink>
           <span className="ml-auto flex items-center gap-3">
             <LangSwitch />
             {me?.sign_in_required && <SignIn me={me} onChange={setMe} onError={setError} />}
@@ -207,7 +202,7 @@ export default function App() {
               const mark = (
                 <>
                   <span
-                    className={`grid size-5.5 place-items-center rounded-full text-xs font-bold transition-colors duration-300 ${
+                    className={`grid size-5.5 place-items-center rounded-full text-xs font-semibold transition-colors duration-150 ${
                       i === step
                         ? 'bg-brand text-white'
                         : i < step
@@ -222,7 +217,7 @@ export default function App() {
                   </span>
                 </>
               )
-              const look = `flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-300 ${
+              const look = `flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-150 ${
                 i === step ? 'bg-brand-soft text-brand-deep' : i < step ? 'text-ink' : 'text-muted'
               }`
               return (
@@ -283,6 +278,7 @@ export default function App() {
                   toolkit={toolkit}
                   selectedId={route.id}
                   onSelect={(id) => navigate('activity', id, { replace: true })}
+                  onDecide={(id) => navigate('home', id)}
                   onNewTask={() => navigate('test')}
                   onOpenAudit={() => navigate('audit')}
                   onError={setError}
@@ -292,16 +288,9 @@ export default function App() {
               <div
                 data-scroll
                 className={`scroll-thin h-full overflow-y-auto ${
-                  view === 'run' || view === 'intro' || view === 'test' ? 'bg-sheet' : 'px-4 sm:px-6'
+                  view === 'run' || view === 'test' ? 'bg-sheet' : 'px-4 sm:px-6'
                 }`}
               >
-                {view === 'intro' && (
-                  <Intro
-                    simulated={!sandbox}
-                    onStart={() => navigate('test')}
-                    onSetup={() => navigate('learn', 'paypal')}
-                  />
-                )}
                 {view === 'test' && (
                   <TestView
                     runs={runs}
@@ -349,12 +338,9 @@ export default function App() {
                 {view === 'learn' && <LearnView topic={route.id} setup={setup} onGo={navigate} />}
                 {view === 'audit' && (
                   <div className="mx-auto max-w-5xl py-8">
-                    <button
-                      onClick={() => navigate('activity')}
-                      className="mb-4 flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-deep"
-                    >
+                    <TextLink onClick={() => navigate('activity')} className="mb-4 text-sm">
                       <ArrowLeft className="size-4" aria-hidden /> Back to activity
-                    </button>
+                    </TextLink>
                     <AuditView events={events} chain={chain} />
                   </div>
                 )}
@@ -364,5 +350,6 @@ export default function App() {
         </main>
       </div>
     </div>
+    </WorldContext>
   )
 }

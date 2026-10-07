@@ -1,10 +1,10 @@
 import { Download, Headset, Plus, ScrollText, ShoppingCart } from 'lucide-react'
 import { useState } from 'react'
-import { clock, money, runTitle, STATUS } from './lib'
+import { requestAmount, requestTitle, statusOf, when } from './lib'
 import { RunDetail } from './RunDetail'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
-import { Button, Pill, Sheet } from './ui'
+import { Button, Input, Pill, Sheet, Tabs, TextLink } from './ui'
 
 interface Props {
   runs: Run[]
@@ -14,6 +14,8 @@ interface Props {
   toolkit: ToolkitInfo | null
   selectedId: string | null
   onSelect: (id: string) => void
+  // Open a waiting request where it gets its answer.
+  onDecide: (id: string) => void
   onNewTask: () => void
   onOpenAudit: () => void
   onError: (message: string) => void
@@ -28,7 +30,7 @@ const FILTERS = {
 } satisfies Record<string, (r: Run) => boolean>
 type Filter = keyof typeof FILTERS
 
-/** One line of a run list: which agent, what it was asked, how it stands. */
+/** One line of the list: which agent, what it asked for, when, and how it stands. */
 export function RunRow({
   run,
   title,
@@ -36,17 +38,13 @@ export function RunRow({
   onClick,
 }: {
   run: Run
-  // The name of the ready-made task, when it is one.
+  // The name of the example it came from, when it is one.
   title?: string
   current?: boolean
   onClick: () => void
 }) {
   const Icon = run.kind === 'toolkit' ? Headset : ShoppingCart
-  const amount = run.intent
-    ? money(run.intent.amount, run.intent.currency)
-    : run.current?.facts.amount
-      ? money(run.current.facts.amount, run.current.facts.currency ?? 'USD')
-      : null
+  const amount = requestAmount(run)
   return (
     <button
       onClick={onClick}
@@ -55,13 +53,15 @@ export function RunRow({
     >
       <Icon className="size-4 shrink-0 text-muted" aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-ink">{title ?? runTitle(run)}</span>
+        <span className="block truncate text-sm font-semibold text-ink">{requestTitle(run)}</span>
+        {title && <span className="block truncate text-xs text-muted">{title}</span>}
         <span className="text-xs text-muted">
-          {run.kind === 'toolkit' ? 'Support agent' : 'Buying agent'}, {clock(run.created_at)}
+          {run.kind === 'toolkit' ? 'Support agent' : 'Buying agent'},{' '}
+          <span translate="no">{when(run.created_at)}</span>
           {amount && `, ${amount}`}
         </span>
       </span>
-      <Pill tone={STATUS[run.status].tone}>{STATUS[run.status].label}</Pill>
+      <Pill tone={statusOf(run).tone}>{statusOf(run).label}</Pill>
     </button>
   )
 }
@@ -75,6 +75,7 @@ export function RunsView({
   toolkit,
   selectedId,
   onSelect,
+  onDecide,
   onNewTask,
   onOpenAudit,
   onError,
@@ -100,46 +101,34 @@ export function RunsView({
         <Sheet className="flex max-h-96 min-h-0 flex-col overflow-hidden lg:max-h-none lg:flex-1">
           <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-3">
             <h1 className="title text-xl text-ink">Activity</h1>
-            <Button variant="primary" className="py-1.5" onClick={onNewTask}>
+            <Button variant="primary" onClick={onNewTask}>
               <Plus className="size-4" aria-hidden /> New test
             </Button>
           </div>
-          <div className="flex shrink-0 gap-1 px-4 pb-3" role="tablist" aria-label="Filter">
-            {(Object.keys(FILTERS) as Filter[]).map((f) => (
-              <button
-                key={f}
-                role="tab"
-                aria-selected={filter === f}
-                onClick={() => setFilter(f)}
-                className="rounded-full px-3 py-1 text-xs font-semibold text-muted hover:text-brand-deep aria-selected:bg-brand-soft aria-selected:text-brand-deep"
-              >
-                {f}
-              </button>
-            ))}
+          <div className="px-4 pb-3">
+            <Tabs
+              look="pill"
+              label="Filter"
+              value={filter}
+              onChange={setFilter}
+              options={(Object.keys(FILTERS) as Filter[]).map((id) => ({ id, label: id }))}
+            />
           </div>
           <div className="mx-4 mb-3 shrink-0 space-y-2">
-            <input
+            <Input
               type="search"
               aria-label="Search the activity"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by task, customer, merchant or person"
-              className="w-full rounded-full border border-line bg-sheet px-3 py-1.5 text-sm"
+              placeholder="Search by request, customer, merchant or person"
             />
             <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs font-semibold">
-              <button
-                onClick={onOpenAudit}
-                className="flex items-center gap-1.5 text-brand hover:text-brand-deep"
-              >
+              <TextLink onClick={onOpenAudit}>
                 <ScrollText className="size-3.5" aria-hidden /> Open the tamper-evident audit log
-              </button>
-              <a
-                href="/api/export/runs.csv"
-                download
-                className="flex items-center gap-1.5 text-brand hover:text-brand-deep"
-              >
+              </TextLink>
+              <TextLink href="/api/export/runs.csv" download>
                 <Download className="size-3.5" aria-hidden /> Export as CSV
-              </a>
+              </TextLink>
             </div>
           </div>
           {visible.length === 0 ? (
@@ -170,6 +159,7 @@ export function RunsView({
             run={selected}
             events={events.filter((e) => e.run_id === selected.id)}
             risk={toolkit?.risk ?? {}}
+            onDecide={() => onDecide(selected.id)}
             onError={onError}
           />
         ) : selected ? (
@@ -179,6 +169,7 @@ export function RunsView({
             events={events.filter((e) => e.run_id === selected.id)}
             mandate={mandates.find((m) => m.id === selected.mandate_id)}
             merchants={catalog?.merchants ?? []}
+            onDecide={() => onDecide(selected.id)}
             onError={onError}
           />
         ) : (

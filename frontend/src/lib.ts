@@ -424,3 +424,71 @@ export function provenance(run: Run & { custom?: unknown }, toolkitSource: strin
   const live = toolkitSource.startsWith('sandbox') && done.some((r) => ORDER_TOOLS.has(r.tool))
   return { agent, paypal: live ? 'sandbox' : 'simulated', reference: null }
 }
+
+const waitingNow = (run: Run) => run.status === 'awaiting_approval'
+
+/** A person answered it, whichever way it went. */
+export function byPerson(run: Run): boolean {
+  return (
+    !waitingNow(run) &&
+    (Boolean(run.approval) ||
+      (run.approvals?.length ?? 0) > 0 ||
+      Boolean(run.decided_by && run.decided_by !== 'rules') ||
+      Boolean(run.reason?.startsWith('Rejected by')))
+  )
+}
+
+/** How a request stands, in one word. "Blocked" is the rules; a person's no is "Rejected". */
+export function statusOf(run: Run): { label: string; tone: Tone } {
+  if (run.status === 'denied' && byPerson(run)) return { label: 'Rejected', tone: 'stop' }
+  return STATUS[run.status]
+}
+
+/** What a request is, in the words of the action rather than the text handed to the agent. */
+export function requestTitle(run: Run): string {
+  if (run.kind === 'toolkit') {
+    // Once answered, the request is the last action the agent asked for.
+    const tool = run.current?.tool ?? run.calls?.at(-1)?.tool
+    return tool ? toolLabel(tool) : runTitle(run)
+  }
+  return run.intent?.description ?? runTitle(run)
+}
+
+/** Who the money or the action is for. */
+export function requestParty(run: Run): string | null | undefined {
+  return run.kind === 'toolkit'
+    ? (run.current?.routing?.subject ?? run.counterparty)
+    : (run.intent?.payee ?? run.intent?.merchant_id)
+}
+
+export function requestAmount(run: Run): string | null {
+  const value =
+    run.kind === 'toolkit' ? (run.current?.facts.amount ?? run.amount) : run.intent?.amount
+  const currency = run.intent?.currency ?? run.current?.facts.currency ?? 'USD'
+  return value == null ? null : money(value, currency)
+}
+
+/** The time for something from today; the day as well for anything older. */
+export function when(iso: string, now = new Date()): string {
+  const at = new Date(iso)
+  if (at.toDateString() === now.toDateString()) return clock(iso)
+  const day = at.toLocaleDateString(numberLocale(), { day: 'numeric', month: 'short' })
+  return `${day}, ${at.toLocaleTimeString(numberLocale(), { hour12: false, hour: '2-digit', minute: '2-digit' })}`
+}
+
+/** An earlier request for the same amount that already went through: the look of a duplicate. */
+export function sameAmountBefore(
+  related: { run_id: string; at: string; amount: string | null; outcome: string }[],
+  runId: string,
+  amount: string | number | null | undefined,
+): { at: string } | null {
+  if (amount == null) return null
+  const twin = related.find(
+    (r) =>
+      r.run_id !== runId &&
+      r.amount != null &&
+      Number(r.amount) === Number(amount) &&
+      /approved|paid|went through|executed/i.test(r.outcome),
+  )
+  return twin ? { at: twin.at } : null
+}

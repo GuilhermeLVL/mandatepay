@@ -15,7 +15,6 @@ import {
   Plug,
   Scale,
   SlidersHorizontal,
-  Sparkles,
   Upload,
   type LucideIcon,
 } from 'lucide-react'
@@ -90,12 +89,6 @@ export function LearnView({
             )
           })}
         </ul>
-        <button
-          onClick={() => onGo('intro')}
-          className="mt-4 flex items-center gap-2 px-3 text-sm font-semibold text-brand-deep hover:text-brand"
-        >
-          <Sparkles className="size-4" aria-hidden /> Replay the welcome
-        </button>
       </nav>
 
       <article key={current.id} className="screen min-w-0 rounded-3xl bg-sheet p-6 sm:p-9">

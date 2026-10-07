@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { money, pipeline, type Tone } from './lib'
 import { Pipeline } from './RunDetail'
 import type { Decision, Run, Verdict } from './types'
-import { Button, Pill } from './ui'
+import { Brand, Button, Pill, TextLink } from './ui'
 import { LangSwitch } from './LangSwitch'
 
 interface Story {
@@ -107,9 +107,7 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
           translate="no"
           className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-brand-deep"
         >
-          <span className="grid size-7 place-items-center rounded-lg bg-linear-to-br from-brand to-brand-deep text-white">
-            <ShieldCheck className="size-4" aria-hidden />
-          </span>
+          <Brand />
           <span translate="no">
             Mandate
             <span translate="no" className="text-brand">
@@ -128,26 +126,21 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
           <div>
             <h1
               {...rise(0)}
-              className="rise display text-[clamp(3rem,6.2vw,4.75rem)]"
+              className="rise display text-display"
             >
               <span className="block">Let your AI agent pay.</span>
               <span className="block text-brand italic">Keep the final say.</span>
             </h1>
-            <p {...rise(1)} className="rise mt-6 max-w-[52ch] text-lg text-muted">
-              MandatePay stands between an AI agent and your money. Purchases inside the budget you
-              signed go through on their own. Anything unusual waits for you. Anything tampered with
-              never leaves.
+            <p {...rise(1)} className="rise mt-6 max-w-prose text-lg text-muted">
+              For whoever answers for the money of a business that lets AI agents use its PayPal
+              account. MandatePay stands between the agent and PayPal: what fits your rules goes
+              through on its own, anything unusual waits for you, and what is forbidden never leaves.
             </p>
             <div {...rise(2)} className="rise mt-8 flex flex-wrap items-center gap-3">
-              <Button variant="approve" className="px-6 py-3 text-base" onClick={onEnter}>
+              <Button variant="primary" size="lg" onClick={onEnter}>
                 Open the console <ArrowRight className="size-4" aria-hidden />
               </Button>
-              <a
-                href="#how"
-                className="rounded-full px-4 py-3 text-sm font-semibold text-brand-deep hover:bg-brand-soft"
-              >
-                See how it works
-              </a>
+              <TextLink href="#how">See how it works</TextLink>
             </div>
           </div>
           <div {...rise(3)} className="rise">

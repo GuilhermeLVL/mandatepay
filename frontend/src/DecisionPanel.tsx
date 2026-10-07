@@ -1,13 +1,13 @@
-import { ChevronDown, FileSearch, TriangleAlert } from 'lucide-react'
+import { ChevronDown, Copy, FileSearch, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Decide } from './Decide'
 import { SIGNALS } from './Dossier'
-import { money, runTitle, toolLabel } from './lib'
+import { money, requestParty, requestTitle, sameAmountBefore, when } from './lib'
 import { RunDetail } from './RunDetail'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
-import { Drawer, Hint } from './ui'
+import { Drawer, Hint, TextLink } from './ui'
 import { useTurn } from './useTurn'
 
 const SHOWN = 3
@@ -22,10 +22,11 @@ interface Props {
   compact?: boolean
   // Open the dossier in place, under the decision, instead of in a sheet over the screen.
   inline?: boolean
+  onDone?: (approved: boolean) => void
   onError: (message: string) => void
 }
 
-type Behind = Omit<Props, 'compact' | 'inline'>
+type Behind = Omit<Props, 'compact' | 'inline' | 'onDone'>
 
 /** Everything behind a task: the message, the facts, the dossier, the log and the proof. */
 function TaskDetail({ run, events, mandates, catalog, toolkit, onError }: Behind) {
@@ -34,7 +35,6 @@ function TaskDetail({ run, events, mandates, catalog, toolkit, onError }: Behind
       run={run}
       events={events}
       risk={toolkit?.risk ?? {}}
-      decide={false}
       onError={onError}
     />
   ) : (
@@ -43,7 +43,6 @@ function TaskDetail({ run, events, mandates, catalog, toolkit, onError }: Behind
       events={events}
       mandate={mandates.find((m) => m.id === run.mandate_id)}
       merchants={catalog?.merchants ?? []}
-      decide={false}
       onError={onError}
     />
   )
@@ -67,6 +66,7 @@ export function DecisionPanel({
   toolkit,
   compact,
   inline,
+  onDone,
   onError,
 }: Props) {
   const [open, setOpen] = useState(false)
@@ -82,25 +82,27 @@ export function DecisionPanel({
 
   // Signs in the message itself belong next to the reasons, not a click away.
   const [signals, setSignals] = useState<string[]>([])
+  // The same amount, already let through for the same party: the look of a duplicate.
+  const [twin, setTwin] = useState<{ at: string } | null>(null)
   useEffect(() => {
     let current = true
     api.dossier(run.id).then(
-      (d) => current && setSignals((d.signals ?? []).filter((s) => SIGNALS[s]?.warn)),
+      (d) => {
+        if (!current) return
+        setSignals((d.signals ?? []).filter((s) => SIGNALS[s]?.warn))
+        setTwin(sameAmountBefore(d.related ?? [], run.id, run.intent?.amount ?? run.current?.facts.amount))
+      },
       () => {},
     )
     return () => {
       current = false
     }
-  }, [run.id])
+  }, [run.id, run.intent?.amount, run.current?.facts.amount])
 
-  const what = support
-    ? run.current
-      ? toolLabel(run.current.tool)
-      : runTitle(run)
-    : (run.intent?.description ?? runTitle(run))
+  const what = requestTitle(run)
   const amount = support ? (run.current?.facts.amount ?? run.amount) : run.intent?.amount
   const currency = run.intent?.currency ?? run.current?.facts.currency ?? 'USD'
-  const to = support ? (run.current?.routing?.subject ?? run.counterparty) : run.intent?.payee
+  const to = requestParty(run)
   const reasons = support
     ? (run.current?.routing?.reasons ?? run.current?.decision.reasons ?? [])
     : (run.decision?.rules.filter((r) => r.outcome !== 'ALLOW').map((r) => r.message) ?? [])
@@ -120,12 +122,12 @@ export function DecisionPanel({
       </p>
       {amount != null && (
         <p
-          className={`figure mt-4 ${compact ? 'text-[clamp(2.75rem,5vw,4rem)]' : 'text-[clamp(3.5rem,10vw,6.5rem)]'}`}
+          className="figure mt-4 text-figure"
         >
           {money(amount, currency)}
         </p>
       )}
-      <p className={`mt-3 max-w-[44ch] text-muted ${compact ? '' : 'text-lg'}`}>
+      <p className={`mt-3 max-w-prose text-muted ${compact ? '' : 'text-lg'}`}>
         {what}
         {to && (
           <>
@@ -135,6 +137,15 @@ export function DecisionPanel({
       </p>
 
       <ul className={`w-full max-w-xl space-y-2 text-left ${compact ? 'mt-6' : 'mt-8'}`}>
+        {twin && (
+          <li className="enter flex gap-3 rounded-2xl bg-stop-soft px-4 py-3 text-stop">
+            <Copy className="mt-0.5 size-5 shrink-0" aria-hidden />
+            <span>
+              The same amount was already approved for this party,{' '}
+              <span translate="no">{when(twin.at)}</span>. Check that it is not a duplicate.
+            </span>
+          </li>
+        )}
         {why.slice(0, SHOWN).map((reason) => (
           <li key={reason} className="enter flex gap-3 rounded-2xl bg-hold-soft px-4 py-3">
             <TriangleAlert className="mt-0.5 size-5 shrink-0 text-hold" aria-hidden />
@@ -143,12 +154,9 @@ export function DecisionPanel({
         ))}
       </ul>
       {why.length > SHOWN && (
-        <button
-          onClick={() => setOpen(true)}
-          className="mt-3 text-sm font-semibold text-hold hover:underline"
-        >
+        <TextLink onClick={() => setOpen(true)} className="mt-3 text-sm">
           +{why.length - SHOWN} more in the dossier
-        </button>
+        </TextLink>
       )}
       {turn && (
         <p className="mt-5 text-sm font-semibold text-hold">
@@ -156,31 +164,49 @@ export function DecisionPanel({
         </p>
       )}
 
-      <div className={`[&>div]:items-center ${compact ? 'mt-6' : 'mt-8'}`}>
+      <div className={`w-full ${compact ? 'mt-6' : 'mt-8'}`}>
         <Decide
           key={approved.length}
           runId={run.id}
           approveLabel={support ? 'Approve' : 'Approve payment'}
           rejectLabel={support ? 'Reject' : 'Reject payment'}
+          effect={
+            <>
+              {support ? (
+                <>
+                  The agent goes ahead on PayPal: <span>{what}</span>
+                  {amount != null && <strong translate="no"> ({money(amount, currency)})</strong>}
+                </>
+              ) : (
+                <>
+                  {amount != null && <strong translate="no">{money(amount, currency)} </strong>}
+                  is paid through PayPal: <span>{what}</span>
+                </>
+              )}
+              {to && (
+                <>
+                  , to <strong translate="no">{to}</strong>
+                </>
+              )}
+              .
+            </>
+          }
           approvers={approvers}
+          onDone={onDone}
           onError={onError}
         />
       </div>
       <p className="mt-6 flex items-center gap-1.5">
-        <button
-          onClick={() => setOpen(inline ? !open : true)}
-          aria-expanded={inline ? open : undefined}
-          className="flex items-center gap-2 font-semibold text-brand-deep hover:text-brand"
-        >
+        <TextLink onClick={() => setOpen(inline ? !open : true)} aria-expanded={inline ? open : undefined}>
           <FileSearch className="size-4" aria-hidden />
           {inline && open ? 'Hide the dossier' : 'See the full dossier'}
           {inline && (
             <ChevronDown
-              className={`size-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+              className={`size-4 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
               aria-hidden
             />
           )}
-        </button>
+        </TextLink>
         <Hint>
           What is on record about this customer and this action: past requests, what PayPal says,
           and signs that the message was written to steer the agent.

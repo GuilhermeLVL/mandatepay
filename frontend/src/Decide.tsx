@@ -1,114 +1,157 @@
 import { Check, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from './api'
-import { Button } from './ui'
+import { Button, Input, Select } from './ui'
+import { useWorld } from './world'
 
 const REASONS = [
   'The record contradicts the request',
   'The message looks manipulated',
   'The amount is too high',
+  'It looks like a duplicate',
+  'It goes over the budget',
   'Not enough information',
 ] as const
 
-/** Approve or reject a waiting request. Rejecting asks why, so the next person can see it. */
+type Step = 'choose' | 'approve' | 'reject'
+
+/**
+ * Approve or reject a waiting request. Both answers take two steps: the first says which, the
+ * second says what it will do and asks again. Nothing is sent from the first step, so a stray
+ * key or click cannot move money.
+ */
 export function Decide({
   runId,
   approveLabel = 'Approve',
   rejectLabel = 'Reject',
+  effect,
   approvers,
+  onDone,
   onError,
 }: {
   runId: string
   approveLabel?: string
   rejectLabel?: string
+  // What approving does, in one sentence: how much, to whom, through what.
+  effect: ReactNode
   // In the demo, the people who may answer this step; you say in whose name you answer.
   approvers?: string[]
+  onDone?: (approved: boolean) => void
   onError: (message: string) => void
 }) {
-  const [busy, setBusy] = useState<'approve' | 'reject' | null>(null)
-  const [rejecting, setRejecting] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [step, setStep] = useState<Step>('choose')
   const [note, setNote] = useState('')
   const [chosen, setChosen] = useState('')
   const as = approvers ? chosen || approvers[0] : 'operator'
+  const world = useWorld()
+  const back = useRef<HTMLButtonElement>(null)
+
+  // The second step opens with the way back in focus, never the button that commits.
+  useEffect(() => {
+    if (step !== 'choose') back.current?.focus()
+  }, [step])
+  useEffect(() => {
+    if (step === 'choose') return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setStep('choose')
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [step])
 
   async function send(approved: boolean) {
-    setBusy(approved ? 'approve' : 'reject')
+    setBusy(true)
     try {
       await api.resolve(runId, approved, as ?? 'operator', approved ? '' : note.trim())
+      onDone?.(approved)
     } catch (e) {
       onError((e as Error).message)
-      setBusy(null)
+      setBusy(false)
     }
   }
 
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex w-full flex-col items-center gap-3">
       {approvers && (
         <label className="flex items-center gap-2 text-sm text-hold">
           Answering as
-          <select
+          <Select
             value={as}
             onChange={(e) => setChosen(e.target.value)}
             translate="no"
-            className="rounded-full border border-gold-deep bg-sheet px-3 py-1 font-semibold text-ink"
+            className="w-auto font-semibold"
           >
             {approvers.map((name) => (
               <option key={name}>{name}</option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
-      {rejecting ? (
-        <div className="w-full max-w-md rounded-xl bg-sheet p-3 text-left">
-          <p className="text-sm font-semibold">Why are you rejecting it?</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {REASONS.map((reason) => (
-              <button
-                key={reason}
-                type="button"
-                aria-pressed={note === reason}
-                onClick={() => setNote(reason)}
-                className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted hover:border-stop aria-pressed:border-stop aria-pressed:bg-stop-soft aria-pressed:text-stop"
-              >
-                {reason}
-              </button>
-            ))}
-          </div>
-          <input
-            aria-label="Reason for rejecting"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Or write your own"
-            className="mt-2 w-full rounded-lg border border-line px-3 py-1.5 text-sm"
-          />
-          <div className="mt-2 flex justify-end gap-2">
-            <Button disabled={busy !== null} onClick={() => setRejecting(false)}>
-              Back
-            </Button>
-            <Button variant="danger" disabled={busy !== null} onClick={() => send(false)}>
-              <X className="size-4" aria-hidden /> {busy === 'reject' ? 'Rejecting' : rejectLabel}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex gap-2">
-          <Button
-            variant="danger"
-            data-answer="reject"
-            disabled={busy !== null}
-            onClick={() => setRejecting(true)}
-          >
+      {step === 'choose' ? (
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button variant="danger" size="lg" data-answer="reject" onClick={() => setStep('reject')}>
             <X className="size-4" aria-hidden /> {rejectLabel}
           </Button>
-          <Button
-            variant="approve"
-            data-answer="approve"
-            className="px-6 py-2.5"
-            disabled={busy !== null}
-            onClick={() => send(true)}
-          >
-            <Check className="size-4" aria-hidden /> {busy === 'approve' ? 'Approving' : approveLabel}
+          <Button variant="quiet" size="lg" data-answer="approve" onClick={() => setStep('approve')}>
+            <Check className="size-4" aria-hidden /> {approveLabel}
           </Button>
+        </div>
+      ) : (
+        <div
+          role="group"
+          aria-label={step === 'approve' ? 'Confirm the approval' : 'Confirm the rejection'}
+          className="enter w-full max-w-xl rounded-2xl border border-line bg-paper p-4 text-left"
+        >
+          {step === 'approve' ? (
+            <>
+              <p className="text-sm font-semibold">If you approve</p>
+              <p className="mt-1">{effect}</p>
+              <p className="mt-2 text-sm text-muted">
+                {world === 'sandbox'
+                  ? 'PayPal Sandbox: real API calls, test money.'
+                  : 'Simulated: nothing leaves this server.'}{' '}
+                It cannot be undone from here.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-semibold">Why are you rejecting it?</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {REASONS.map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    aria-pressed={note === reason}
+                    onClick={() => setNote(reason)}
+                    className="rounded-full border border-line bg-sheet px-3 py-1 text-xs font-semibold text-muted hover:border-stop aria-pressed:border-stop aria-pressed:bg-stop-soft aria-pressed:text-stop"
+                  >
+                    {reason}
+                  </button>
+                ))}
+              </div>
+              <Input
+                aria-label="Reason for rejecting"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Or write your own"
+                className="mt-2"
+              />
+              <p className="mt-2 text-sm text-muted">Nothing will be paid or sent. The agent is told no.</p>
+            </>
+          )}
+          <div className="mt-3 flex justify-end gap-2">
+            <Button ref={back} disabled={busy} onClick={() => setStep('choose')}>
+              Back
+            </Button>
+            {step === 'approve' ? (
+              <Button variant="approve" disabled={busy} onClick={() => send(true)}>
+                <Check className="size-4" aria-hidden /> {busy ? 'Approving' : 'Yes, approve'}
+              </Button>
+            ) : (
+              <Button variant="danger" disabled={busy} onClick={() => send(false)}>
+                <X className="size-4" aria-hidden /> {busy ? 'Rejecting' : 'Yes, reject'}
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </div>

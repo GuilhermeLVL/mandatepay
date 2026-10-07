@@ -1,10 +1,8 @@
 import { Banknote, Bot, Check, CircleDot, Hand, Minus, ShieldCheck, UserRound, X } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
-import { Decide } from './Decide'
 import { Dossier } from './Dossier'
 import { ProofButton } from './ProofButton'
 import { Message, Stopped } from './TaskParts'
-import { useTurn } from './useTurn'
 import {
   clock,
   describeEvent,
@@ -12,26 +10,26 @@ import {
   money,
   pipeline,
   spendDiff,
-  STATUS,
+  statusOf,
   type DiffRow,
   type Station,
   type StationState,
   type Tone,
 } from './lib'
 import type { AuditEvent, Mandate, Merchant, Run } from './types'
-import { Pill, Sheet, short } from './ui'
+import { Button, Pill, Sheet, short } from './ui'
 
 interface Props {
   run: Run
   events: AuditEvent[]
   mandate?: Mandate
   merchants: Merchant[]
-  // False where the decision is taken on the screen behind, so it is not offered twice.
-  decide?: boolean
+  // Where a waiting request gets its answer. The detail itself never decides.
+  onDecide?: () => void
   onError: (message: string) => void
 }
 
-export function RunDetail({ run, events, mandate, merchants, decide = true, onError }: Props) {
+export function RunDetail({ run, events, mandate, merchants, onDecide, onError }: Props) {
   const failed = run.decision?.rules.filter((r) => r.outcome !== 'ALLOW') ?? []
   const passed = run.decision?.rules.filter((r) => r.outcome === 'ALLOW') ?? []
   const registeredPayee = merchants.find((m) => m.id === run.intent?.merchant_id)?.payee
@@ -46,17 +44,27 @@ export function RunDetail({ run, events, mandate, merchants, decide = true, onEr
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="eyebrow">Task handed to the buying agent</p>
           <div className="flex items-center gap-2">
-            <Pill tone={STATUS[run.status].tone}>{STATUS[run.status].label}</Pill>
+            <Pill tone={statusOf(run).tone}>{statusOf(run).label}</Pill>
             {run.status !== 'running' && <ProofButton runId={run.id} onError={onError} />}
           </div>
         </div>
         <Message text={run.task} />
+        {run.status === 'awaiting_approval' && onDecide && (
+          <p className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-hold-soft px-4 py-3 text-sm text-hold">
+            <span className="flex items-center gap-2 font-semibold">
+              <span className="hold-dot" aria-hidden /> This request is waiting for an answer.
+            </span>
+            <Button variant="primary" onClick={onDecide}>
+              Decide it in the inbox
+            </Button>
+          </p>
+        )}
         <Pipeline stations={pipeline(run)} />
         {run.status === 'failed' && run.reason && <Stopped reason={run.reason} />}
       </Sheet>
 
       {run.status === 'awaiting_approval' && run.intent && run.decision && (
-        <ApprovalSlip run={run} rows={rows} decide={decide} onError={onError} />
+        <ApprovalSlip run={run} rows={rows} />
       )}
 
       {run.status === 'denied' && run.intent && <BlockedCard run={run} rows={rows} />}
@@ -267,55 +275,19 @@ function AgentWords({ text }: { text: string }) {
   )
 }
 
-function ApprovalSlip({
-  run,
-  rows,
-  decide,
-  onError,
-}: {
-  run: Run
-  rows: DiffRow[]
-  decide: boolean
-  onError: (message: string) => void
-}) {
+/** The facts behind a waiting payment: who answers, what is on record, limit by limit. */
+function ApprovalSlip({ run, rows }: { run: Run; rows: DiffRow[] }) {
   const intent = run.intent!
   // Animate only when the request arrives while you watch, not when browsing back to it.
   const [fresh] = useState(() => isFresh(run.decision!.decided_at, 5000))
   const route = run.routing?.route ?? []
   const approved = (run.approvals ?? []).filter((a) => a.approved).map((a) => a.approver)
-  const { approvers } = useTurn(route, approved)
 
   return (
     <section
       aria-label="Payment waiting for approval"
-      className={`overflow-hidden rounded-2xl border bg-sheet ${decide ? 'border-gold-deep shadow-[0_16px_40px_-20px_rgb(0_48_135/0.35)]' : 'border-line'} ${fresh ? 'enter-slip' : ''}`}
+      className={`overflow-hidden rounded-2xl border border-line bg-sheet ${fresh ? 'enter-slip' : ''}`}
     >
-      {decide && (
-      <div className="flex flex-wrap items-end justify-between gap-4 bg-hold-soft px-5 py-4">
-        <div>
-          <p className="flex items-center gap-2 text-sm font-semibold text-hold">
-            <span className="hold-dot" aria-hidden />
-            The agent is frozen on this payment
-          </p>
-          <p className="mt-1 text-5xl font-extrabold tracking-tight">
-            {money(intent.amount, intent.currency)}
-          </p>
-          <p className="text-sm">
-            {intent.description}, to {intent.payee ?? intent.merchant_id}
-          </p>
-        </div>
-        {decide && (
-          <Decide
-            key={approved.length}
-            runId={run.id}
-            approveLabel="Approve payment"
-            rejectLabel="Reject payment"
-            approvers={approvers}
-            onError={onError}
-          />
-        )}
-      </div>
-      )}
       <div className="space-y-4 px-5 py-4 text-sm">
         {run.routing?.rule && (
           <p className="rounded-xl border border-line p-3">

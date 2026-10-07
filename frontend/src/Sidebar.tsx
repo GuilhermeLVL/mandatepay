@@ -6,12 +6,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  ShieldCheck,
   SlidersHorizontal,
   type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
 import type { Navigate, View } from './route'
+import { Brand } from './ui'
 
 const SECTIONS: [View, string, LucideIcon][] = [
   ['home', 'Inbox', Inbox],
@@ -23,7 +23,7 @@ const SECTIONS: [View, string, LucideIcon][] = [
 ]
 
 // The section a screen belongs to: a task being followed is part of testing, the log of activity.
-const HOME: Partial<Record<View, View>> = { run: 'test', intro: 'test', audit: 'activity' }
+const HOME: Partial<Record<View, View>> = { run: 'test', audit: 'activity' }
 
 const KEY = 'mandatepay.sidebar'
 
@@ -66,7 +66,7 @@ export function Sidebar({
   return (
     <nav
       aria-label="Sections"
-      className={`side z-20 flex shrink-0 border-line bg-sheet max-lg:order-last max-lg:border-t lg:flex-col lg:border-r ${narrow ? 'lg:w-[4.5rem]' : 'lg:w-56'}`}
+      className={`side z-20 flex shrink-0 border-line bg-sheet max-lg:order-last max-lg:border-t lg:flex-col lg:border-r ${narrow ? 'lg:w-18' : 'lg:w-56'}`}
     >
       <button
         onClick={() => onGo.out()}
@@ -74,9 +74,7 @@ export function Sidebar({
         title="Back to the start page"
         className={`hidden items-center gap-2.5 pt-5 pb-6 text-xl font-extrabold tracking-tight text-brand-deep lg:flex ${narrow ? 'justify-center' : 'px-5'}`}
       >
-        <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-linear-to-br from-brand to-brand-deep text-white">
-          <ShieldCheck className="size-[18px]" aria-hidden />
-        </span>
+        <Brand />
         <span translate="no" className={label}>
           Mandate
           <span translate="no" className="text-brand">
@@ -92,15 +90,15 @@ export function Sidebar({
               aria-current={current === section ? 'page' : undefined}
               aria-label={name}
               title={narrow ? name : undefined}
-              className={`pressable relative flex w-full flex-col items-center gap-1 rounded-xl px-2.5 py-1.5 text-[0.7rem] font-semibold text-muted hover:bg-paper hover:text-ink aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-deep lg:flex-row lg:gap-3 lg:py-2.5 lg:text-sm ${narrow ? 'lg:justify-center lg:px-0' : 'lg:px-3'}`}
+              className={`pressable relative flex w-full flex-col items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-paper hover:text-ink aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-deep lg:flex-row lg:gap-3 lg:py-2.5 lg:text-sm ${narrow ? 'lg:justify-center lg:px-0' : 'lg:px-3'}`}
             >
               <span className="relative">
-                <Icon className="size-5 lg:size-[18px]" aria-hidden />
+                <Icon className="size-5" aria-hidden />
                 {section === 'home' && waiting > 0 && (
                   <span
                     translate="no"
                     key={waiting}
-                    className={`pop absolute -top-1.5 -right-2 rounded-full bg-gold px-1 text-[0.65rem] leading-4 font-bold text-ink ${narrow ? '' : 'lg:hidden'}`}
+                    className={`pop absolute -top-1.5 -right-2 rounded-full bg-gold px-1 text-xs leading-4 font-semibold text-ink ${narrow ? '' : 'lg:hidden'}`}
                   >
                     {waiting}
                   </span>
@@ -111,7 +109,7 @@ export function Sidebar({
                 <span
                   translate="no"
                   key={waiting}
-                  className="pop ml-auto hidden rounded-full bg-gold px-2 text-xs leading-5 font-bold text-ink lg:inline"
+                  className="pop ml-auto hidden rounded-full bg-gold px-2 text-xs leading-5 font-semibold text-ink lg:inline"
                 >
                   {waiting}
                 </span>
@@ -126,12 +124,12 @@ export function Sidebar({
           aria-expanded={!narrow}
           aria-label={narrow ? 'Expand the menu' : 'Collapse the menu'}
           title={narrow ? 'Expand the menu' : 'Collapse the menu'}
-          className={`pressable flex items-center gap-3 rounded-xl py-2 text-sm font-semibold text-muted hover:bg-paper hover:text-ink ${narrow ? 'size-10 justify-center' : '-mx-2 px-2'}`}
+          className={`pressable flex items-center gap-3 rounded-lg py-2 text-sm font-semibold text-muted hover:bg-paper hover:text-ink ${narrow ? 'size-10 justify-center' : '-mx-2 px-2'}`}
         >
           {narrow ? (
-            <PanelLeftOpen className="size-[18px]" aria-hidden />
+            <PanelLeftOpen className="size-5" aria-hidden />
           ) : (
-            <PanelLeftClose className="size-[18px]" aria-hidden />
+            <PanelLeftClose className="size-5" aria-hidden />
           )}
           <span className={label}>Collapse the menu</span>
         </button>

@@ -12,7 +12,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 export const VIEWS = [
   'home',
   'test',
-  'intro',
   'run',
   'activity',
   'audit',

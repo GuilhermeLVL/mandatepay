@@ -1,5 +1,14 @@
-import { Info } from 'lucide-react'
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { Info, ShieldCheck } from 'lucide-react'
+import {
+  useEffect,
+  useId,
+  type AnchorHTMLAttributes,
+  type ButtonHTMLAttributes,
+  type ComponentProps,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from 'react'
 import { money, type Tone } from './lib'
 
 const PILL: Record<Tone, string> = {
@@ -26,16 +35,155 @@ const BUTTON = {
   quiet: 'border border-line text-brand-deep hover:bg-brand-soft',
 }
 
+const BUTTON_SIZE = { md: 'px-4 py-2 text-sm', lg: 'px-6 py-3 text-base' }
+
 export function Button({
   variant = 'quiet',
+  size = 'md',
   className = '',
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof BUTTON }) {
+}: ComponentProps<'button'> & {
+  variant?: keyof typeof BUTTON
+  size?: keyof typeof BUTTON_SIZE
+}) {
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold pressable disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full font-semibold pressable disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_SIZE[size]} ${BUTTON[variant]} ${className}`}
     />
+  )
+}
+
+const LINK = 'font-semibold text-brand-deep underline-offset-2 hover:underline'
+
+/** A link in running text or under a card. One colour, underlined on hover. */
+export function TextLink({
+  className = '',
+  ...props
+}: (ButtonHTMLAttributes<HTMLButtonElement> | AnchorHTMLAttributes<HTMLAnchorElement>) & {
+  href?: string
+}) {
+  const look = `inline-flex items-center gap-1.5 ${LINK} ${className}`
+  return 'href' in props && props.href ? (
+    <a {...(props as AnchorHTMLAttributes<HTMLAnchorElement>)} className={look} />
+  ) : (
+    <button type="button" {...(props as ButtonHTMLAttributes<HTMLButtonElement>)} className={look} />
+  )
+}
+
+/** The mark, drawn once. */
+export function Brand({ size = 'md' }: { size?: 'sm' | 'md' }) {
+  return (
+    <span
+      className={`grid shrink-0 place-items-center rounded-lg bg-linear-to-br from-brand to-brand-deep text-white ${size === 'sm' ? 'size-6' : 'size-8'}`}
+    >
+      <ShieldCheck className={size === 'sm' ? 'size-3.5' : 'size-4.5'} aria-hidden />
+    </span>
+  )
+}
+
+/** Where you are, the title of the page, and what can be done from here. */
+export function PageHeader({
+  eyebrow,
+  title,
+  lead,
+  children,
+}: {
+  eyebrow: ReactNode
+  title: ReactNode
+  lead?: ReactNode
+  // Counters or the page's actions, on the right.
+  children?: ReactNode
+}) {
+  return (
+    <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div>
+        <p className="eyebrow">{eyebrow}</p>
+        <h1 className="title mt-1.5 text-title">{title}</h1>
+        {lead && <p className="mt-2 max-w-prose text-muted">{lead}</p>}
+      </div>
+      {children}
+    </header>
+  )
+}
+
+/** The views of a page (line) or a filter over a list (pill). */
+export function Tabs<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  look = 'line',
+}: {
+  label: string
+  value: T
+  options: { id: T; label: string; count?: number; alert?: boolean }[]
+  onChange: (next: T) => void
+  look?: 'line' | 'pill'
+}) {
+  const tab =
+    look === 'line'
+      ? 'tab-line -mb-px border-b-2 border-transparent px-3 py-2.5 text-sm aria-selected:border-brand aria-selected:text-brand-deep'
+      : 'rounded-full px-3 py-1 text-xs aria-selected:bg-brand-soft aria-selected:text-brand-deep'
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className={`flex shrink-0 flex-wrap gap-1 ${look === 'line' ? 'border-b border-line' : ''}`}
+    >
+      {options.map((o) => (
+        <button
+          key={o.id}
+          role="tab"
+          aria-selected={value === o.id}
+          onClick={() => onChange(o.id)}
+          className={`flex items-center gap-2 font-semibold text-muted hover:text-ink ${tab}`}
+        >
+          {o.label}
+          {o.count != null && (
+            <span
+              translate="no"
+              className={`rounded-full px-1.5 text-xs ${o.alert ? 'bg-gold text-ink' : 'bg-line/70 text-muted'}`}
+            >
+              {o.count}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const CONTROL =
+  'w-full rounded-lg border border-line bg-sheet px-3 py-2 text-sm text-ink placeholder:text-muted disabled:opacity-50'
+
+export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={`${CONTROL} ${className}`} />
+}
+
+export function Select({ className = '', ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={`${CONTROL} ${className}`} />
+}
+
+/** One control with its label above and, when it helps, a line of help below. */
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: ReactNode
+  hint?: ReactNode
+  children: (id: string) => ReactNode
+}) {
+  const id = useId()
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-semibold text-ink">
+        {label}
+      </label>
+      <div className="mt-1">{children(id)}</div>
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
   )
 }
 
@@ -124,7 +272,7 @@ export function Drawer({
   return (
     <div className="fixed inset-0 z-30 flex items-end justify-center">
       <div
-        className="drawer-veil absolute inset-0 bg-ink/45 backdrop-blur-[3px]"
+        className="drawer-veil absolute inset-0 bg-ink/45 backdrop-blur-xs"
         onClick={onClose}
         aria-hidden
       />
@@ -132,7 +280,7 @@ export function Drawer({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="drawer scroll-thin relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-t-[28px] bg-paper px-5 pt-3 pb-8 sm:px-7 text-left"
+        className="drawer scroll-thin relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-paper px-5 pt-3 pb-8 sm:px-7 text-left"
       >
         <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-line" />
         {children}
@@ -154,7 +302,7 @@ export function Hint({ children, below = false }: { children: ReactNode; below?:
       </button>
       <span
         role="tooltip"
-        className={`pointer-events-none absolute left-1/2 z-20 w-60 -translate-x-1/2 rounded-xl bg-ink px-3 py-2 text-left text-xs leading-relaxed font-normal tracking-normal text-white normal-case opacity-0 shadow-lg transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 ${below ? 'top-full mt-2' : 'bottom-full mb-2'}`}
+        className={`pointer-events-none absolute left-1/2 z-20 w-60 -translate-x-1/2 rounded-xl bg-ink px-3 py-2 text-left text-xs leading-relaxed font-normal tracking-normal text-white normal-case opacity-0 shadow-overlay transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 ${below ? 'top-full mt-2' : 'bottom-full mb-2'}`}
       >
         {children}
       </span>
@@ -175,14 +323,14 @@ export function Segmented<T extends string>({
   onChange: (next: T) => void
 }) {
   return (
-    <div role="tablist" aria-label={label} className="inline-flex flex-wrap justify-center gap-1 rounded-3xl bg-line/45 p-1">
+    <div role="tablist" aria-label={label} className="inline-flex flex-wrap justify-center gap-1 rounded-full bg-line/45 p-1">
       {options.map((o) => (
         <button
           key={o.id}
           role="tab"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className="pressable flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-muted hover:text-ink aria-selected:bg-sheet aria-selected:text-brand-deep aria-selected:shadow-[0_2px_10px_-4px_rgb(0_48_135/0.35)]"
+          className="pressable flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-muted hover:text-ink aria-selected:bg-sheet aria-selected:text-brand-deep aria-selected:shadow-lift"
         >
           {o.icon}
           {o.label}

@@ -93,7 +93,6 @@ const click = (name) => async (page) => {
 function screens(ids) {
   return [
     { name: 'landing', hash: '', first: true, full: true },
-    { name: 'intro', hash: '#console/intro', first: true },
     { name: 'test', hash: '#console/test' },
     { name: 'test-own', hash: '#console/test', act: click('My own test'), enOnly: true },
     { name: 'run-decide', hash: `#console/run/${ids.waiting}`, wait: 3400 },

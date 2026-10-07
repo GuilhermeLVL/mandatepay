@@ -23,8 +23,6 @@ export const exact: Record<string, string> = {
   'Open the console': 'Abrir o console',
   'Let your AI agent pay.': 'Deixe seu agente de IA pagar.',
   'Keep the final say.': 'A palavra final é sua.',
-  'MandatePay stands between an AI agent and your money. Purchases inside the budget you signed go through on their own. Anything unusual waits for you. Anything tampered with never leaves.':
-    'O MandatePay fica entre um agente de IA e o seu dinheiro. Compras dentro do orçamento que você assinou passam sozinhas. O que foge do normal espera por você. O que foi adulterado nunca sai.',
   'See it stop a real attack': 'Veja um ataque real ser barrado',
   'See how it works': 'Veja como funciona',
   'How it works': 'Como funciona',
@@ -103,7 +101,6 @@ export const exact: Record<string, string> = {
   'Make it a rule': 'Transformar em regra',
 
   // Payment run
-  'The agent is frozen on this payment': 'O agente está congelado neste pagamento',
   'The agent wants to pay': 'O agente quer pagar',
   ', to': ', para',
   to: 'para',
@@ -172,7 +169,6 @@ export const exact: Record<string, string> = {
 
   // Support agent run
   'Message handed to the support agent': 'Mensagem entregue ao agente de atendimento',
-  'The agent is frozen on this action': 'O agente está congelado nesta ação',
   'PayPal action waiting for approval': 'Ação no PayPal esperando aprovação',
   'Why it needs you': 'Por que precisa de você',
   'What PayPal says about it': 'O que o PayPal diz sobre isso',
@@ -892,8 +888,6 @@ export const exact: Record<string, string> = {
     "Importados / linhas ignoradas:",
   "Export as CSV":
     "Exportar em CSV",
-  "Search by task, customer, merchant or person":
-    "Buscar por tarefa, cliente, loja ou pessoa",
   "Notices":
     "Avisos",
   "Webhook set":
@@ -922,20 +916,12 @@ export const exact: Record<string, string> = {
     "Decida",
   "Welcome":
     "Bem-vindo",
-  "Agents propose.":
-    "Agentes propõem.",
-  "Rules decide.":
-    "Regras decidem.",
-  "An AI agent wants to move money on your PayPal account. See, in a minute, what happens to each request.":
-    "Um agente de IA quer mexer com dinheiro na sua conta PayPal. Veja, em um minuto, o que acontece com cada pedido.",
   "Inside the rules":
     "Dentro das regras",
   "It goes through alone. Nobody is interrupted.":
     "Passa sozinho. Ninguém é interrompido.",
   "Outside the rules":
     "Fora das regras",
-  "The agent freezes and asks you.":
-    "O agente congela e pergunta a você.",
   "Forbidden":
     "Proibido",
   "It is blocked. Nobody has to step in.":
@@ -1082,8 +1068,6 @@ export const exact: Record<string, string> = {
     "Decidir depois",
   "Next decision":
     "Próxima decisão",
-  "Replay the welcome":
-    "Rever as boas-vindas",
   "Already connected on this server":
     "Já conectado neste servidor",
   "Next topic:":
@@ -1224,10 +1208,6 @@ export const exact: Record<string, string> = {
     "Um pedido está",
   "requests are":
     "pedidos estão",
-  "Run a test":
-    "Rodar um teste",
-  "Keys: J and K move through the list, A approves, R rejects.":
-    "Teclas: J e K andam pela lista, A aprova, R rejeita.",
   "Decide later, from the inbox":
     "Decidir depois, pela caixa de entrada",
   "Run another test":
@@ -1306,6 +1286,60 @@ export const exact: Record<string, string> = {
     "Tarefa entregue ao agente de compras",
   "Hidden from a person, read by the agent":
     "Escondido de uma pessoa, lido pelo agente",
+
+  // Deciding in two steps, the first visit, one place to decide
+  "If you approve":
+    "Se você aprovar",
+  "It cannot be undone from here.":
+    "Daqui não dá para desfazer.",
+  "Nothing will be paid or sent. The agent is told no.":
+    "Nada será pago nem enviado. O agente recebe um não.",
+  "The same amount was already approved for this party,":
+    "O mesmo valor já foi aprovado para este destinatário,",
+  ". Check that it is not a duplicate.":
+    ". Confira se não é um pedido duplicado.",
+  "This is where you answer for the money. Your AI agents ask to pay or to act on your PayPal account, and fixed rules answer each request in one of three ways.":
+    "É aqui que você responde pelo dinheiro. Seus agentes de IA pedem para pagar ou para agir na sua conta PayPal, e regras fixas respondem a cada pedido de um destes três jeitos.",
+  "It stops and waits here for your answer.":
+    "Ele para e espera aqui a sua resposta.",
+  "See a request stop here":
+    "Ver um pedido parar aqui",
+  "See it and the proof":
+    "Ver o pedido e a prova",
+  "Run an example":
+    "Rodar um exemplo",
+  "Keys: J and K move through the list. A and R open the answer; nothing is sent until you confirm.":
+    "Teclas: J e K percorrem a lista. A e R abrem a resposta; nada é enviado até você confirmar.",
+  "For whoever answers for the money of a business that lets AI agents use its PayPal account. MandatePay stands between the agent and PayPal: what fits your rules goes through on its own, anything unusual waits for you, and what is forbidden never leaves.":
+    "Para quem responde pelo dinheiro de um negócio que deixa agentes de IA usarem a conta PayPal. O MandatePay fica entre o agente e o PayPal: o que cabe nas suas regras passa sozinho, o que foge do normal espera por você, e o que é proibido nunca sai.",
+  "This request is waiting for an answer.":
+    "Este pedido está esperando uma resposta.",
+  "Decide it in the inbox":
+    "Decidir na caixa de entrada",
+  "Yes, approve":
+    "Sim, aprovar",
+  "Yes, reject":
+    "Sim, rejeitar",
+  "It looks like a duplicate":
+    "Parece duplicado",
+  "It goes over the budget":
+    "Estoura o orçamento",
+  "Approved. It is running now.":
+    "Aprovado. Está sendo executado agora.",
+  "Rejected. Nothing was paid or sent.":
+    "Rejeitado. Nada foi pago nem enviado.",
+  "Confirm the approval":
+    "Confirmar a aprovação",
+  "Confirm the rejection":
+    "Confirmar a rejeição",
+  "Dismiss":
+    "Fechar",
+  "The agent goes ahead on PayPal:":
+    "O agente segue adiante no PayPal:",
+  "is paid through PayPal:":
+    "são pagos pelo PayPal:",
+  "Search by request, customer, merchant or person":
+    "Buscar por pedido, cliente, lojista ou pessoa",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

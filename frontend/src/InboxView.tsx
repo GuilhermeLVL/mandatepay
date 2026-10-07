@@ -6,12 +6,15 @@ import {
   Inbox,
   Lightbulb,
   ShoppingCart,
+  X,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { api, type Me } from './api'
 import { DecisionPanel } from './DecisionPanel'
+import { FirstVisit } from './FirstVisit'
+import { firstVisit, rememberVisit } from './visit'
 import { numberLocale } from './i18n'
-import { STATUS, clock, money, runTitle, toolLabel } from './lib'
+import { byPerson, requestAmount, requestParty, requestTitle, statusOf, when } from './lib'
 import type { Navigate } from './route'
 import { RunDetail } from './RunDetail'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
@@ -25,7 +28,7 @@ import type {
   SetupStatus,
   ToolkitInfo,
 } from './types'
-import { Button, Pill, Sheet } from './ui'
+import { Button, PageHeader, Pill, Sheet, Tabs, TextLink } from './ui'
 
 type Tab = 'mine' | 'others' | 'decided'
 
@@ -45,14 +48,6 @@ interface Props {
 }
 
 const waitingNow = (r: Run) => r.status === 'awaiting_approval'
-// A person answered it, whichever way it went.
-const byPerson = (r: Run) =>
-  !waitingNow(r) &&
-  (Boolean(r.approval) ||
-    (r.approvals?.length ?? 0) > 0 ||
-    Boolean(r.decided_by && r.decided_by !== 'rules') ||
-    Boolean(r.reason?.startsWith('Rejected by')))
-
 const sameDay = (iso: string, now: Date) => new Date(iso).toDateString() === now.toDateString()
 
 /** The group whose answer a waiting request needs next, if its route names one. */
@@ -60,28 +55,6 @@ function turnOf(run: Run): string | undefined {
   const route = (run.kind === 'toolkit' ? run.current?.routing?.route : run.routing?.route) ?? []
   const said = (run.approvals ?? []).filter((a) => a.approved).length
   return route.flatMap((s) => Array<string>(s.approvals).fill(s.group))[said]
-}
-
-/** What a request is, in the words of the action rather than the text handed to the agent. */
-function subject(run: Run): string {
-  if (run.kind === 'toolkit') {
-    // Once answered, the request is the last action the agent asked for.
-    const tool = run.current?.tool ?? run.calls?.at(-1)?.tool
-    return tool ? toolLabel(tool) : runTitle(run)
-  }
-  return run.intent?.description ?? runTitle(run)
-}
-
-function who(run: Run): string | null | undefined {
-  return run.kind === 'toolkit'
-    ? (run.current?.routing?.subject ?? run.counterparty)
-    : (run.intent?.payee ?? run.intent?.merchant_id)
-}
-
-function amountOf(run: Run): string | null {
-  const value = run.kind === 'toolkit' ? (run.current?.facts.amount ?? run.amount) : run.intent?.amount
-  const currency = run.intent?.currency ?? run.current?.facts.currency ?? 'USD'
-  return value == null ? null : money(value, currency)
 }
 
 /** Where the work is: requests waiting for a person, with the decision beside the list. */
@@ -100,6 +73,11 @@ export function InboxView({
   onError,
 }: Props) {
   const [tab, setTab] = useState<Tab>('mine')
+  // What was just answered, said back once so the list moving on is not the only sign.
+  const [answered, setAnswered] = useState<{ id: string; title: string; approved: boolean } | null>(
+    null,
+  )
+  const [newcomer] = useState(firstVisit)
   const [insights, setInsights] = useState<Insights | null>(null)
   const [doc, setDoc] = useState<RoutingDoc | null>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -146,7 +124,7 @@ export function InboxView({
   const selected = visible.find((r) => r.id === selectedId) ?? visible[0]
   const suggestion = tab === 'mine' ? insights?.suggestions[0] : undefined
 
-  // J and K walk the list; A and R answer the open request (rejecting still asks why).
+  // J and K walk the list. A and R only open the second step of an answer; they send nothing.
   const ids = visible.map((r) => r.id).join()
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -204,68 +182,103 @@ export function InboxView({
 
   return (
     <div className="mx-auto flex h-full w-full max-w-7xl flex-col px-4 pt-7 sm:px-8">
-      <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div>
-          <p className="eyebrow">
+      <PageHeader
+        eyebrow={
+          <>
             <Inbox className="size-3.5" aria-hidden /> Inbox
-          </p>
-          <h1 className="title mt-1.5 text-[clamp(1.6rem,2.6vw,2.1rem)]">
-            {lists.mine.length === 0 ? (
-              <>
-                Nothing is <em>waiting for you.</em>
-              </>
-            ) : lists.mine.length === 1 ? (
-              <>
-                One request is <em>waiting for you.</em>
-              </>
-            ) : (
-              <>
-                <span translate="no">{lists.mine.length}</span> requests are{' '}
-                <em>waiting for you.</em>
-              </>
-            )}
-          </h1>
-        </div>
-        <dl className="flex gap-7 text-sm">
+          </>
+        }
+        title={
+          lists.mine.length === 0 ? (
+            <>
+              Nothing is <em>waiting for you.</em>
+            </>
+          ) : lists.mine.length === 1 ? (
+            <>
+              One request is <em>waiting for you.</em>
+            </>
+          ) : (
+            <>
+              <span translate="no">{lists.mine.length}</span> requests are{' '}
+              <em>waiting for you.</em>
+            </>
+          )
+        }
+      >
+        <dl className="flex flex-wrap gap-x-7 gap-y-2 text-sm">
           {stats.map((s) => (
             <div key={s.label}>
-              <dd className="figure text-2xl text-ink">{s.value}</dd>
-              <dt className="mt-0.5 max-w-[14ch] text-xs text-muted">{s.label}</dt>
+              <dd className="figure text-lg text-ink">{s.value}</dd>
+              <dt className="mt-0.5 max-w-28 text-xs text-muted">{s.label}</dt>
             </div>
           ))}
         </dl>
-      </header>
+      </PageHeader>
 
-      <div role="tablist" aria-label="Inbox" className="mt-5 flex shrink-0 gap-1 border-b border-line">
-        {(
-          [
-            ['mine', 'Needs you'],
-            ['others', 'Waiting on others'],
-            ['decided', 'Decided'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className="tab-line -mb-px flex items-center gap-2 border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-muted hover:text-ink aria-selected:border-brand aria-selected:text-brand-deep"
-          >
-            {label}
-            <span
-              translate="no"
-              className={`rounded-full px-1.5 text-xs ${id === 'mine' && lists.mine.length > 0 ? 'bg-gold text-ink' : 'bg-line/70 text-muted'}`}
-            >
-              {lists[id].length}
-            </span>
-          </button>
-        ))}
+      <div className="mt-5">
+        <Tabs
+          label="Inbox"
+          value={tab}
+          onChange={setTab}
+          options={[
+            {
+              id: 'mine' as const,
+              label: 'Needs you',
+              count: lists.mine.length,
+              alert: lists.mine.length > 0,
+            },
+            // Without sign-in anyone here answers everything, so nothing ever waits on others.
+            ...(me?.sign_in_required
+              ? [{ id: 'others' as const, label: 'Waiting on others', count: lists.others.length }]
+              : []),
+            { id: 'decided' as const, label: 'Decided', count: lists.decided.length },
+          ]}
+        />
       </div>
 
-      {visible.length === 0 ? (
+      {answered && (
+        <p
+          role="status"
+          className="enter mt-4 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-sheet px-4 py-3 text-sm"
+        >
+          <span className="font-semibold">
+            {answered.approved ? 'Approved. It is running now.' : 'Rejected. Nothing was paid or sent.'}
+          </span>
+          <span className="text-muted">{answered.title}</span>
+          <TextLink
+            onClick={() => {
+              setTab('decided')
+              onSelect(answered.id)
+            }}
+          >
+            See it and the proof
+          </TextLink>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => setAnswered(null)}
+            className="ml-auto grid size-6 place-items-center rounded-full text-muted hover:text-ink"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </p>
+      )}
+
+      {visible.length === 0 && tab === 'mine' && newcomer && runs.length === 0 ? (
+        <FirstVisit
+          onExample={() => {
+            rememberVisit()
+            onGo('test')
+          }}
+          onSetup={() => {
+            rememberVisit()
+            onGo('learn', 'paypal')
+          }}
+        />
+      ) : visible.length === 0 ? (
         <div className="mx-auto max-w-xl py-14 text-center">
           <CircleCheck className="mx-auto size-10 text-mint" aria-hidden />
-          <p className="mt-4 text-lg font-bold text-ink">
+          <p className="mt-4 text-lg font-semibold text-ink">
             {tab === 'mine'
               ? "You're all caught up"
               : tab === 'others'
@@ -283,7 +296,7 @@ export function InboxView({
           </p>
           {tab === 'mine' && (
             <Button variant="primary" className="mt-6" onClick={() => onGo('test')}>
-              <FlaskConical className="size-4" aria-hidden /> Run a test
+              <FlaskConical className="size-4" aria-hidden /> Run an example
             </Button>
           )}
         </div>
@@ -310,21 +323,21 @@ export function InboxView({
                     <button
                       onClick={() => onSelect(r.id)}
                       aria-current={r.id === selected?.id ? 'true' : undefined}
-                      className="pressable grid w-full grid-cols-[1.25rem_1fr_auto] items-start gap-x-3 border-l-[3px] border-transparent px-4 py-3.5 text-left hover:bg-paper aria-[current=true]:border-brand aria-[current=true]:bg-brand-soft"
+                      className="pressable grid w-full grid-cols-[1.25rem_1fr_auto] items-start gap-x-3 px-4 py-3.5 text-left hover:bg-paper aria-[current=true]:bg-brand-soft"
                     >
                       <Icon className="mt-0.5 size-4 text-muted" aria-hidden />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-ink">
-                          {subject(r)}
+                          {requestTitle(r)}
                         </span>
                         <span translate="no" className="block truncate text-xs text-muted">
-                          {[who(r), clock(r.created_at)].filter(Boolean).join(' · ')}
+                          {[requestParty(r), when(r.created_at)].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                       <span className="text-right">
-                        <span className="figure block text-sm text-ink">{amountOf(r) ?? ''}</span>
+                        <span className="figure block text-sm text-ink">{requestAmount(r) ?? ''}</span>
                         {tab === 'decided' ? (
-                          <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill>
+                          <Pill tone={statusOf(r).tone}>{statusOf(r).label}</Pill>
                         ) : (
                           paypalDue && (
                             <span
@@ -348,7 +361,8 @@ export function InboxView({
               })}
             </ul>
             <p className="mt-2 hidden shrink-0 text-xs text-muted lg:block">
-              Keys: J and K move through the list, A approves, R rejects.
+              Keys: J and K move through the list. A and R open the answer; nothing is sent until
+              you confirm.
               {ttl > 0 && tab !== 'decided' && ` A request nobody answers in ${ttl} hours is refused.`}
             </p>
           </aside>
@@ -365,6 +379,9 @@ export function InboxView({
                   toolkit={toolkit}
                   compact
                   inline
+                  onDone={(approved) =>
+                    setAnswered({ id: selected.id, title: requestTitle(selected), approved })
+                  }
                   onError={onError}
                 />
                 </div>
