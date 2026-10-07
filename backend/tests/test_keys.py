@@ -463,3 +463,28 @@ def test_marking_a_key_as_used_never_undoes_a_revocation(client):
     headers = {"Authorization": f"Bearer {other['secret']}"}
     assert client.get("/runs", headers=headers).status_code == 401
     assert store.get_key(other["id"]).revoked_at is not None
+
+
+def test_a_key_that_only_sends_requests_gets_an_answer_but_not_the_rules(client):
+    asker = make(client, "asker", ["requests:write"])
+    reader = make(client, "reader", ["requests:write", "rules:read"])
+    mandate_id = client.get("/mandates").json()[0]["id"]
+    purchase = {"task": "t", "mandate_id": mandate_id, "custom": {"offer_id": "api-credits-10k"}}
+    dispute = {
+        "task": "Please refund my order.",
+        "custom": {
+            "dispute_amount": "80",
+            "customer_email": "novo@startup.example",
+            "accept_dispute": True,
+        },
+    }
+    for path, body in (("/agent/preview", purchase), ("/toolkit/preview", dispute)):
+        told = client.post(path, json=body, headers=bearer(asker))
+        assert told.status_code == 200, told.text
+        answer = told.json()
+        assert answer["verdict"] in ("ALLOW", "REVIEW", "DENY")
+        for part in (answer, *answer.get("steps", [])):
+            assert "trace" not in part and "observing" not in part and "observed" not in part
+        # With the permission to read rules, and with no key at all, the trace is there.
+        assert client.post(path, json=body, headers=bearer(reader)).json()["trace"]
+        assert client.post(path, json=body).json()["trace"]

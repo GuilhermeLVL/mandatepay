@@ -225,6 +225,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(401, sentence)
         return key
 
+    def sees_rules(request: Request) -> bool:
+        """Whether the caller may be shown the rules themselves, not only an answer.
+
+        The trace of a preview lists every rule with its thresholds. A key that only sends
+        requests is the agent: handing it the rule set would tell it exactly how far it can go.
+        """
+        key = getattr(request.state, "key", None)
+        return key is None or "rules:read" in key.scopes
+
+    def answer_only(outcome: dict[str, Any]) -> dict[str, Any]:
+        """An outcome without what describes rules that did not decide it."""
+        return {k: v for k, v in outcome.items() if k not in ("trace", "observing", "observed")}
+
     def key_name(request: Request) -> str | None:
         """How the log names the key behind this request, or None when there is none."""
         key = getattr(request.state, "key", None)
@@ -573,6 +586,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 steps.append({"tool": call.tool} | outcome | {"trace": trace})
         finally:
             api.drop_dispute(case["dispute_id"])
+        if not sees_rules(request):
+            steps = [answer_only(step) for step in steps]
         # The step that decides the case: the first that stops it, else the last one.
         acting = [s for s in steps if s["verdict"] != "ALLOW"] or steps[-1:]
         return acting[0] | {"steps": steps}
@@ -597,9 +612,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             data.fields,
             trace=trace,
         )
-        return {key: routed[key] for key in ("verdict", "reasons", "route", "rule")} | {
-            "trace": trace
-        }
+        answer = {key: routed[key] for key in ("verdict", "reasons", "route", "rule")}
+        return answer | {"trace": trace} if sees_rules(request) else answer
 
     @app.post("/toolkit/runs", status_code=202)
     async def start_toolkit_run(data: ToolkitRunCreate, request: Request) -> dict:

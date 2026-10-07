@@ -926,6 +926,10 @@ What the conditional rules would have done while in
 curl $BASE/routing/observed
 ```
 
+A key sees `trace`, `observing` and `observed` in a preview only when it holds `rules:read`.
+A key that only sends requests is the agent, and the trace lists every rule with its
+thresholds: it gets the answer (`verdict`, `reasons`, `route`, `rule`) and nothing else.
+
 ### `GET /routing/fields`
 
 The catalog of what a rule's [condition tree](rules.md#condition-tree) can test: the built-in
