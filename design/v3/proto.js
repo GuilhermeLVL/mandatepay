@@ -17,6 +17,22 @@ document.addEventListener('click', (e) => {
     go(link.dataset.go)
     return
   }
+  // Small things that answer a click, so the mock-up feels like the product would.
+  const toggle = e.target.closest('.sw:not(.lock)')
+  if (toggle) toggle.classList.toggle('on')
+  const choice = e.target.closest('[data-pick] > *, .out > *, .seg > a')
+  if (choice) {
+    for (const other of choice.parentElement.children) other.classList.remove('on')
+    choice.classList.add('on')
+  }
+  const copy = e.target.closest('[data-copy]')
+  if (copy) {
+    e.preventDefault()
+    const before = [...copy.childNodes]
+    copy.textContent = 'Copiado ✓'
+    setTimeout(() => copy.replaceChildren(...before), 1400)
+    return
+  }
   const reveal = e.target.closest('[data-show]')
   if (reveal) {
     e.preventDefault()

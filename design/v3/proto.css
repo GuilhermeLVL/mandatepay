@@ -113,3 +113,86 @@ svg.lucide {
 .protobar .sp {
   flex: 1;
 }
+
+/* Motion shared by the mock-ups: things arrive in order, answer the pointer, and settle. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+[data-screen]:not([hidden]) .stage > * {
+  animation: rise 0.45s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+[data-screen]:not([hidden]) .stage > *:nth-child(2) { animation-delay: 50ms; }
+[data-screen]:not([hidden]) .stage > *:nth-child(3) { animation-delay: 100ms; }
+[data-screen]:not([hidden]) .stage > *:nth-child(4) { animation-delay: 150ms; }
+[data-screen]:not([hidden]) .stage > *:nth-child(5) { animation-delay: 200ms; }
+[data-screen]:not([hidden]) .stage > *:nth-child(6) { animation-delay: 250ms; }
+[data-screen]:not([hidden]) .stage > *:nth-child(n + 7) { animation-delay: 300ms; }
+[data-screen]:not([hidden]) .grid > *,
+[data-screen]:not([hidden]) .ways > *,
+[data-screen]:not([hidden]) .lists > * {
+  animation: rise 0.45s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.grid > *:nth-child(2), .ways > *:nth-child(2), .lists > *:nth-child(2) { animation-delay: 60ms; }
+.grid > *:nth-child(3), .ways > *:nth-child(3), .lists > *:nth-child(3) { animation-delay: 120ms; }
+.grid > *:nth-child(4), .ways > *:nth-child(4), .lists > *:nth-child(4) { animation-delay: 180ms; }
+.grid > *:nth-child(n + 5), .lists > *:nth-child(n + 5) { animation-delay: 240ms; }
+pre:not([hidden]),
+#form:not([hidden]),
+#code:not([hidden]),
+.live:not([hidden]) {
+  animation: fade 0.3s ease both;
+}
+.stage a.card,
+.stage .tpl,
+.stage .way {
+  transition:
+    transform 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.stage a.card:hover,
+.stage .tpl:hover,
+.stage .way:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 14px 30px -18px rgb(0 20 53 / 0.3);
+}
+.stage .btn,
+.stage .sel,
+.stage .pill,
+.stage .sub a,
+.stage .seg a,
+.stage .out > * {
+  transition:
+    transform 0.15s cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.stage .btn:active,
+.stage .sel:active {
+  transform: scale(0.97);
+}
+.stage .sel:hover,
+.stage .btn:hover {
+  border-color: #b5b0a3;
+}
+.stage .btn.pri:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

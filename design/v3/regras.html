@@ -60,7 +60,7 @@
   .out { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .out div { border: 1.5px solid #d6d2c8; border-radius: 11px; padding: 11px 12px; font-weight: 700; font-size: 14.5px; }
   .out div small { display: block; font-weight: 500; color: var(--muted); font-size: 12.5px; }
-  .out .on { border-color: var(--hold); background: var(--hold-soft); }
+  .out .on { border-color: var(--brand-deep); background: var(--brand-soft); }
   .foot { padding: 16px 22px; background: #fbfaf7; border-top: 1px solid #edeae3; display: flex; gap: 8px; align-items: center; border-radius: 0 0 16px 16px; }
   .foot .sp { flex: 1; }
   .side .card { padding: 16px 18px; margin-bottom: 12px; font-size: 14px; }
@@ -120,7 +120,7 @@
 <body>
 <div class="protobar">
   <b>Conceito · Regras abertas</b><span>dados de exemplo, nada é salvo</span><span class="sp"></span>
-  <a data-go="regras" href="#">Lista</a><a data-go="regras-editor" href="#">Editor</a><a data-go="regras-modelos" href="#">Modelos</a><a data-go="regras-dados" href="#">Listas e pessoas</a><a data-go="regras-instalar" href="#">Instalar modelo</a><a data-go="regras-simular" href="#">Simular</a><a data-go="regras-campos" href="#">Campos</a><a data-go="regras-alteracoes" href="#">Alterações</a><a data-go="regras-integrar" href="#">API e MCP</a>
+  <a data-go="regras" href="#">Lista</a><a data-go="regras-editor" href="#">Editor</a><a data-go="regras-modelos" href="#">Modelos</a><a data-go="regras-dados" href="#">Listas e pessoas</a><a data-go="regras-instalar" href="#">Instalar modelo</a><a data-go="regras-simular" href="#">Simular</a><a data-go="regras-campos" href="#">Campos</a><a data-go="regras-alteracoes" href="#">Alterações</a><a data-go="regras-integrar" href="#">API e MCP</a><a href="acesso.html">Chaves →</a>
 </div>
 <header class="top">
   <div class="logo"><i data-lucide="shield-check"></i> MandatePay</div>
@@ -383,7 +383,7 @@ observed_report()      undo(change_id)</pre><p style="font-size:14px;color:var(-
 webhook  request.decided
 webhook  request.blocked
 webhook  rule.changed</pre><p style="font-size:14px;color:var(--muted);margin-top:10px">Cada evento leva a regra que decidiu e o recibo assinado.</p>
-      <h2 style="margin-top:16px">Chaves</h2><div class="chips"><span class="tok">ci-producao · escreve regras</span><span class="tok">erp · só envia pedidos</span><span class="add">+ chave</span></div></div>
+      <h2 style="margin-top:16px">Chaves</h2><div class="chips"><span class="tok">ci-producao · escreve regras</span><span class="tok">erp · só envia pedidos</span><a class="add" href="acesso.html">Gerenciar chaves e acesso</a></div></div>
   </div>
 </div></section>
 

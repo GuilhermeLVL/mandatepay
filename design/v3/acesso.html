@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chaves e acesso · conceito</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+  body { font-size: 15.5px; background: #f3f1ec; }
+  .top { display: flex; align-items: center; gap: 28px; padding: 14px 32px; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; color: var(--brand-deep); }
+  .logo i { color: var(--brand); font-size: 22px; }
+  .top nav { display: flex; gap: 4px; background: #e7e4dc; padding: 4px; border-radius: 999px; margin: 0 auto; }
+  .top nav a { padding: 7px 18px; border-radius: 999px; font-weight: 600; font-size: 14.5px; color: var(--muted); }
+  .mode { font-size: 13.5px; color: var(--muted); display: flex; gap: 14px; }
+  .mode b { color: var(--brand-deep); }
+  .stage { max-width: 980px; margin: 0 auto; padding: 18px 20px 90px; }
+  .hd { display: flex; align-items: end; gap: 14px; margin-bottom: 18px; }
+  .hd h1 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .hd p { color: var(--muted); margin-top: 2px; max-width: 62ch; }
+  .hd .sp { flex: 1; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 11px; border: 1.5px solid #d6d2c8; background: var(--sheet); font-weight: 700; font-size: 14.5px; white-space: nowrap; }
+  .btn.pri { background: var(--brand-deep); border-color: var(--brand-deep); color: #fff; }
+  .btn.sm { height: 32px; font-size: 13.5px; padding: 0 12px; border-radius: 9px; }
+  .btn.no { color: var(--stop); }
+  .card { background: var(--sheet); border-radius: 16px; }
+  h2.grp { font-size: 15px; font-weight: 800; margin: 24px 4px 10px; display: flex; gap: 8px; align-items: center; }
+  h2.grp small { font-weight: 500; color: var(--muted); font-size: 13.5px; }
+  .tok { display: inline-block; background: #f3f1ec; border-radius: 7px; padding: 0 8px; font-weight: 600; line-height: 1.55; font-size: 13.5px; }
+  .tok.ok { background: var(--ok-soft); color: var(--ok); } .tok.hold { background: var(--hold-soft); color: var(--hold); } .tok.stop { background: var(--stop-soft); color: var(--stop); } .tok.b { background: var(--brand-soft); color: var(--brand-deep); }
+
+  .ways { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .way { padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+  .way .ic { width: 38px; height: 38px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-deep); display: grid; place-items: center; font-size: 18px; margin-bottom: 4px; }
+  .way h3 { font-size: 15.5px; font-weight: 700; line-height: 1.25; }
+  .way p { font-size: 13.5px; color: var(--muted); flex: 1; }
+  .way .btn { align-self: start; margin-top: 6px; }
+
+  .key { display: grid; grid-template-columns: 1.3fr 1.6fr auto auto; gap: 16px; padding: 14px 18px; align-items: center; border-top: 1px solid #edeae3; font-size: 14.5px; }
+  .key:first-child { border-top: 0; }
+  .key b { display: block; } .key small { color: var(--muted); font-size: 13px; display: block; }
+  .key .mono { color: var(--muted); }
+  .key .perm { display: flex; flex-wrap: wrap; gap: 5px; }
+  .key .use { text-align: right; white-space: nowrap; }
+  .key.off { opacity: .55; }
+
+  .ed { display: grid; grid-template-columns: 1fr 310px; gap: 18px; align-items: start; }
+  .blk { padding: 20px 22px; border-top: 1px solid #edeae3; }
+  .blk:first-child { border-top: 0; }
+  .blk h2 { font-size: 13.5px; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
+  .name { font-size: 20px; font-weight: 700; border: 0; width: 100%; outline: 0; padding: 0; }
+  .pre { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .pre div { border: 1.5px solid #d6d2c8; border-radius: 11px; padding: 10px 12px; font-weight: 700; font-size: 14px; cursor: pointer; transition: border-color .15s, background-color .15s; }
+  .pre div small { display: block; font-weight: 500; color: var(--muted); font-size: 12.5px; }
+  .pre .on { border-color: var(--brand-deep); background: var(--brand-soft); }
+  table.p { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  table.p th { text-align: left; font-size: 12.5px; color: var(--muted); font-weight: 700; padding: 6px 8px; }
+  table.p td { padding: 9px 8px; border-top: 1px solid #edeae3; vertical-align: top; }
+  table.p td small { display: block; color: var(--muted); font-size: 13px; }
+  .sw { width: 34px; height: 20px; border-radius: 999px; background: #d6d2c8; position: relative; display: inline-block; cursor: pointer; transition: background-color .2s; }
+  .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s cubic-bezier(.23,1,.32,1); }
+  .sw.on { background: var(--brand-deep); } .sw.on::after { transform: translateX(14px); }
+  .sw.lock { opacity: .4; cursor: not-allowed; }
+  .sel { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 11px; border: 1.5px solid #d6d2c8; border-radius: 9px; background: #fbfaf7; font-weight: 600; font-size: 14.5px; }
+  .sel i { color: var(--faint); font-size: 14px; }
+  .lim { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 9px 0; border-top: 1px solid #edeae3; align-items: center; }
+  .lim:first-of-type { border-top: 0; } .lim small { display: block; color: var(--muted); font-size: 13px; }
+  .foot { padding: 16px 22px; background: #fbfaf7; border-top: 1px solid #edeae3; display: flex; gap: 8px; align-items: center; border-radius: 0 0 16px 16px; }
+  .foot .sp { flex: 1; }
+  .side .card { padding: 16px 18px; margin-bottom: 12px; font-size: 14px; }
+  .side h2 { font-size: 13.5px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+  .side li { padding: 5px 0; display: flex; gap: 8px; } .side li i { margin-top: 3px; }
+  .yes i { color: var(--ok); } .not i { color: var(--stop); }
+
+  .secret { display: flex; align-items: center; gap: 10px; background: #11161f; color: #e8edf3; border-radius: 12px; padding: 14px 16px; font-family: var(--mono); font-size: 15px; }
+  .secret span { flex: 1; letter-spacing: .02em; }
+  .secret .btn { background: #263041; border-color: #263041; color: #fff; }
+  .seg { display: inline-flex; background: #e7e4dc; border-radius: 9px; padding: 3px; font-size: 13px; font-weight: 600; flex-wrap: wrap; }
+  .seg a { padding: 4px 11px; border-radius: 7px; color: var(--muted); } .seg a.on { background: var(--sheet); color: var(--ink); }
+  pre { background: #11161f; color: #d5dde8; border-radius: 12px; padding: 14px 16px; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; overflow: auto; margin: 10px 0 0; }
+  pre b { color: #ffc439; font-weight: 400; }
+  .live { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--ok-soft); color: var(--ok); font-weight: 600; margin-top: 12px; }
+  .wait { background: #f3f1ec; color: var(--muted); }
+  .pulse { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: pulse 1.4s ease-out infinite; }
+  @keyframes pulse { from { box-shadow: 0 0 0 0 currentColor; opacity: 1 } to { box-shadow: 0 0 0 9px transparent; opacity: .5 } }
+</style>
+</head>
+<body>
+<div class="protobar">
+  <b>Conceito · Chaves e acesso</b><span>dados de exemplo, nenhuma chave é real</span><span class="sp"></span>
+  <a href="regras.html">← Regras</a><a data-go="acesso" href="#">Chaves</a><a data-go="acesso-nova" href="#">Nova chave</a><a data-go="acesso-criada" href="#">Chave criada</a><a data-go="acesso-mcp" href="#">Ligar assistente</a>
+</div>
+<header class="top">
+  <div class="logo"><i data-lucide="shield-check"></i> MandatePay</div>
+  <nav><a href="#">Decidir</a><a href="#">Histórico</a><a href="regras.html">Regras</a><a href="#">Testar</a></nav>
+  <div class="mode"><span>Simulado: nenhum dinheiro real</span><b>Conexão</b></div>
+</header>
+
+<!-- LISTA -->
+<section data-screen="acesso"><div class="stage">
+  <div class="hd"><div><h1>Chaves e acesso</h1><p>Quem pode falar com a sua conta sem passar pela tela: agentes, assistentes e os seus sistemas. Cada um com a própria chave e só o que precisa.</p></div><span class="sp"></span><a class="btn pri" data-go="acesso-nova" href="#"><i data-lucide="plus"></i> Nova chave</a></div>
+
+  <div class="ways">
+    <div class="card way"><div class="ic"><i data-lucide="bot"></i></div><h3>Ligar um agente</h3><p>Ele envia pedidos e recebe a resposta. Não decide nem muda regras.</p><a class="btn sm pri" data-go="acesso-nova" href="#">Criar chave</a></div>
+    <div class="card way"><div class="ic"><i data-lucide="sparkles"></i></div><h3>Ligar um assistente</h3><p>Claude, Cursor ou outro cliente MCP. Entra com o seu login, sem copiar chave.</p><a class="btn sm" data-go="acesso-mcp" href="#">Conectar</a></div>
+    <div class="card way"><div class="ic"><i data-lucide="git-branch"></i></div><h3>Regras pelo seu git</h3><p>Uma chave para o CI aplicar o arquivo de regras, sempre em observar.</p><a class="btn sm" data-go="acesso-nova" href="#">Criar chave</a></div>
+    <div class="card way"><div class="ic"><i data-lucide="eye"></i></div><h3>Só olhar</h3><p>Para auditoria ou um painel: lê histórico e recibos, não muda nada.</p><a class="btn sm" data-go="acesso-nova" href="#">Criar chave</a></div>
+  </div>
+
+  <h2 class="grp">Chaves <small>4 ativas</small></h2>
+  <div class="card">
+    <div class="key"><div><b>Agente de atendimento</b><small class="mono">mp_test_…a4f2 · criada por Guilherme</small></div><div class="perm"><span class="tok b">envia pedidos</span><span class="tok">lê os próprios pedidos</span><span class="tok">só atendimento</span></div><div class="use"><b class="num">1.204</b><small>chamadas · há 2 min</small></div><a class="btn sm" data-go="acesso-nova" href="#">Abrir</a></div>
+    <div class="key"><div><b>Agente de compras</b><small class="mono">mp_test_…91c0 · criada por Guilherme</small></div><div class="perm"><span class="tok b">envia pedidos</span><span class="tok">teto US$ 300 por pedido</span><span class="tok">só compras</span></div><div class="use"><b class="num">86</b><small>chamadas · há 1 h</small></div><a class="btn sm" href="#">Abrir</a></div>
+    <div class="key"><div><b>CI de regras</b><small class="mono">mp_test_…7be3 · criada por Ana</small></div><div class="perm"><span class="tok hold">escreve regras em observar</span><span class="tok">lê regras</span><span class="tok">IP do CI</span></div><div class="use"><b class="num">12</b><small>chamadas · há 3 dias</small></div><a class="btn sm" href="#">Abrir</a></div>
+    <div class="key"><div><b>Painel do financeiro</b><small class="mono">mp_test_…02dd · criada por Ana</small></div><div class="perm"><span class="tok">lê histórico e recibos</span><span class="tok stop">expira em 6 dias</span></div><div class="use"><b class="num">3.410</b><small>chamadas · há 5 min</small></div><a class="btn sm" href="#">Renovar</a></div>
+    <div class="key off"><div><b>Teste do Pedro</b><small class="mono">mp_test_…5510 · revogada há 12 dias</small></div><div class="perm"><span class="tok">tudo</span></div><div class="use"><small>nunca usada</small></div><span></span></div>
+  </div>
+
+  <h2 class="grp">Assistentes conectados <small>entraram com login, sem chave</small></h2>
+  <div class="card">
+    <div class="key"><div><b>Claude · Guilherme</b><small>conectado há 2 dias</small></div><div class="perm"><span class="tok">lê tudo</span><span class="tok hold">escreve regras em observar</span><span class="tok stop">não decide</span></div><div class="use"><b class="num">41</b><small>chamadas · ontem</small></div><a class="btn sm no" href="#">Desconectar</a></div>
+    <div class="key"><div><b>Cursor · Ana</b><small>conectado há 9 dias</small></div><div class="perm"><span class="tok">lê regras e histórico</span></div><div class="use"><b class="num">7</b><small>chamadas · há 4 dias</small></div><a class="btn sm no" href="#">Desconectar</a></div>
+  </div>
+  <p style="color:var(--muted);font-size:14px;margin:12px 4px">Criar, mudar e revogar uma chave entra no mesmo registro encadeado dos pedidos. Uma chave sem uso há 90 dias é avisada e depois desligada.</p>
+</div></section>
+
+<!-- NOVA CHAVE -->
+<section data-screen="acesso-nova" hidden><div class="stage">
+  <div class="hd"><a class="btn sm" data-go="acesso" href="#"><i data-lucide="arrow-left"></i> Chaves</a></div>
+  <div class="ed">
+    <div class="card">
+      <div class="blk"><h2>Nome</h2><input class="name" value="Agente de atendimento"></div>
+      <div class="blk"><h2>Para quê</h2>
+        <div class="pre" data-pick><div class="on">Agente<small>envia pedidos</small></div><div>CI de regras<small>aplica o arquivo</small></div><div>Só leitura<small>painel, auditoria</small></div><div>Sob medida<small>escolho tudo</small></div></div></div>
+      <div class="blk"><h2>O que esta chave pode</h2>
+        <table class="p">
+          <tr><th>Recurso</th><th>Ler</th><th>Escrever</th></tr>
+          <tr><td>Pedidos<small>Enviar um pedido e acompanhar a resposta</small></td><td><span class="sw on"></span><small>só os que ela enviou</small></td><td><span class="sw on"></span><small>enviar</small></td></tr>
+          <tr><td>Decisões<small>Aprovar ou rejeitar um pedido parado</small></td><td><span class="sw"></span></td><td><span class="sw lock"></span><small>não pode: esta chave envia pedidos</small></td></tr>
+          <tr><td>Regras<small>O que passa, o que para, o que é barrado</small></td><td><span class="sw"></span></td><td><span class="sw"></span><small>em observar · ativar pede uma pessoa</small></td></tr>
+          <tr><td>Listas e pessoas<small>Grupos, clientes, lojas</small></td><td><span class="sw"></span></td><td><span class="sw"></span></td></tr>
+          <tr><td>Histórico e recibos</td><td><span class="sw"></span></td><td></td></tr>
+          <tr><td>Chaves<small>Criar e revogar outras chaves</small></td><td><span class="sw"></span></td><td><span class="sw"></span></td></tr>
+        </table></div>
+      <div class="blk"><h2>Limites</h2>
+        <div class="lim"><div><b>Em nome de qual agente</b><small>Os pedidos desta chave entram como deste agente.</small></div><span class="sel">Atendimento <i data-lucide="chevron-down"></i></span></div>
+        <div class="lim"><div><b>Onde vale</b><small>Uma chave nunca vale em dois ambientes.</small></div><span class="sel">Simulado <i data-lucide="chevron-down"></i></span></div>
+        <div class="lim"><div><b>Valor máximo por pedido</b><small>Acima disso a chave é recusada antes de qualquer regra.</small></div><span class="sel">US$ 500,00</span></div>
+        <div class="lim"><div><b>Validade</b><small>Você é avisado 7 dias antes.</small></div><span class="sel">90 dias <i data-lucide="chevron-down"></i></span></div>
+        <div class="lim"><div><b>De onde pode chamar</b><small>Deixe vazio para qualquer endereço.</small></div><span class="sel">qualquer IP</span></div>
+        <div class="lim"><div><b>Ritmo</b></div><span class="sel">60 pedidos por minuto</span></div>
+      </div>
+      <div class="foot"><span style="font-size:13.5px;color:var(--muted)">A chave aparece uma vez só, na próxima tela.</span><span class="sp"></span><a class="btn sm pri" data-go="acesso-criada" href="#">Criar chave</a></div>
+    </div>
+    <aside class="side">
+      <div class="card yes"><h2>Em palavras: esta chave pode</h2><ul><li><i data-lucide="check"></i> Enviar pedidos como o agente de atendimento, até US$ 500 cada.</li><li><i data-lucide="check"></i> Ver a resposta dos pedidos que ela mesma enviou.</li></ul></div>
+      <div class="card not"><h2>E não pode</h2><ul><li><i data-lucide="x"></i> Aprovar ou rejeitar nada.</li><li><i data-lucide="x"></i> Ver ou mudar regras.</li><li><i data-lucide="x"></i> Ver pedidos de outros agentes.</li><li><i data-lucide="x"></i> Criar outras chaves.</li></ul></div>
+      <div class="card"><h2>Por que “Decisões” está travado</h2>Quem pede não aprova. Uma chave que envia pedidos nunca pode decidir sobre eles, nem em “sob medida”.</div>
+    </aside>
+  </div>
+</div></section>
+
+<!-- CHAVE CRIADA -->
+<section data-screen="acesso-criada" hidden><div class="stage" style="max-width:760px">
+  <div class="hd"><div><h1>Chave criada</h1><p>Copie agora. Depois desta tela só guardamos o final dela, e não dá para ver de novo.</p></div></div>
+  <div class="card"><div class="blk">
+    <div class="secret"><span>mp_test_••••••••••••••••••••a4f2</span><a class="btn sm" data-copy href="#"><i data-lucide="copy"></i> Copiar</a></div>
+    <p style="font-size:13.5px;color:var(--muted);margin-top:10px"><i data-lucide="info"></i> O começo <span class="mono">mp_test_</span> diz que é do ambiente simulado. Chaves de produção começam com <span class="mono">mp_live_</span>.</p>
+  </div>
+  <div class="blk"><h2>Use assim</h2>
+    <div class="seg" data-tabs><a class="on" data-show="#s-curl" data-hide=".snip" href="#">curl</a><a data-show="#s-py" data-hide=".snip" href="#">Python</a><a data-show="#s-node" data-hide=".snip" href="#">Node</a><a data-show="#s-env" data-hide=".snip" href="#">.env</a></div>
+<pre class="snip" id="s-curl">curl https://api.mandatepay.example/v1/requests \
+  -H "Authorization: Bearer <b>$MANDATEPAY_KEY</b>" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"action":"refund","amount":"185.00","customer":"marco@client.com"}'</pre>
+<pre class="snip" id="s-py" hidden>from mandatepay import MandatePay
+
+mp = MandatePay()  # lê <b>MANDATEPAY_KEY</b> do ambiente
+answer = mp.requests.create(action="refund", amount="185.00",
+                            customer="marco@client.com")
+print(answer.outcome)  # "allowed", "waiting" ou "blocked"</pre>
+<pre class="snip" id="s-node" hidden>import { MandatePay } from 'mandatepay'
+
+const mp = new MandatePay() // lê <b>MANDATEPAY_KEY</b> do ambiente
+const answer = await mp.requests.create({
+  action: 'refund', amount: '185.00', customer: 'marco@client.com' })</pre>
+<pre class="snip" id="s-env" hidden><b>MANDATEPAY_KEY</b>=cole-a-chave-aqui
+MANDATEPAY_URL=https://api.mandatepay.example</pre>
+    <a class="btn sm" data-copy href="#" style="margin-top:10px"><i data-lucide="copy"></i> Copiar com a chave dentro</a>
+  </div>
+  <div class="blk"><h2>Funcionou?</h2>
+    <div class="live wait" id="w1"><span class="pulse"></span> Esperando a primeira chamada desta chave…</div>
+    <div class="live" id="w2" hidden><i data-lucide="check-circle-2"></i> Recebemos a primeira chamada: um reembolso de US$ 185,00, que parou em você.</div>
+    <p style="margin-top:10px"><a class="btn sm" data-show="#w2" data-hide="#w1" href="#"><i data-lucide="play"></i> Enviar um pedido de teste por mim</a></p>
+  </div>
+  <div class="foot"><span class="sp"></span><a class="btn sm pri" data-go="acesso" href="#">Já copiei</a></div></div>
+</div></section>
+
+<!-- LIGAR ASSISTENTE -->
+<section data-screen="acesso-mcp" hidden><div class="stage" style="max-width:760px">
+  <div class="hd"><a class="btn sm" data-go="acesso" href="#"><i data-lucide="arrow-left"></i> Chaves</a></div>
+  <div class="hd"><div><h1>Ligar um assistente</h1><p>O assistente abre o seu login no navegador e você escolhe o que ele pode. Não há chave para copiar nem para vazar.</p></div></div>
+  <div class="card"><div class="blk"><h2>1 · Escolha o assistente</h2>
+    <div class="seg"><a class="on" data-show="#m-cc" data-hide=".msnip" href="#">Claude Code</a><a data-show="#m-cd" data-hide=".msnip" href="#">Claude</a><a data-show="#m-cu" data-hide=".msnip" href="#">Cursor</a><a data-show="#m-ot" data-hide=".msnip" href="#">Outro</a></div>
+<pre class="msnip" id="m-cc">claude mcp add --transport http mandatepay https://mcp.mandatepay.example</pre>
+<pre class="msnip" id="m-cd" hidden>Configurações → Conectores → Adicionar conector personalizado
+URL: https://mcp.mandatepay.example</pre>
+<pre class="msnip" id="m-cu" hidden>{ "mcpServers": { "mandatepay": { "url": "https://mcp.mandatepay.example" } } }</pre>
+<pre class="msnip" id="m-ot" hidden>Qualquer cliente MCP com HTTP e OAuth: https://mcp.mandatepay.example
+Sem OAuth? Crie uma chave e mande em Authorization: Bearer <b>$MANDATEPAY_KEY</b></pre>
+    <a class="btn sm" data-copy href="#" style="margin-top:10px"><i data-lucide="copy"></i> Copiar</a></div>
+  <div class="blk"><h2>2 · O que ele vai poder</h2>
+    <table class="p">
+      <tr><td>Ler pedidos, histórico e regras</td><td><span class="sw on"></span></td></tr>
+      <tr><td>Criar e mudar regras<small>Sempre em observar. Ativar continua sendo seu, na tela.</small></td><td><span class="sw on"></span></td></tr>
+      <tr><td>Simular pedidos</td><td><span class="sw on"></span></td></tr>
+      <tr><td>Aprovar ou rejeitar em seu nome<small>Desligado por padrão. Ligado, cada decisão do assistente fica marcada como dele.</small></td><td><span class="sw"></span></td></tr>
+    </table></div>
+  <div class="blk"><h2>3 · Experimente</h2><p style="color:var(--muted)">Peça ao assistente: <b style="color:var(--ink)">“O que está esperando a minha resposta no MandatePay?”</b></p>
+    <div class="live wait" id="x1"><span class="pulse"></span> Esperando o assistente se conectar…</div>
+    <div class="live" id="x2" hidden><i data-lucide="check-circle-2"></i> Claude se conectou como Guilherme e leu 2 pedidos.</div>
+    <p style="margin-top:10px"><a class="btn sm" data-show="#x2" data-hide="#x1" href="#">Simular a conexão</a></p></div></div>
+</div></section>
+
+<script src="../vendor/lucide.min.js"></script>
+<script src="proto.js"></script>
+</body>
+</html>
