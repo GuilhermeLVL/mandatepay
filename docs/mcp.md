@@ -80,7 +80,7 @@ values.
 
 ## Tools
 
-The server registers 23 tools. A tool that the API refuses raises an error whose message
+The server registers 28 tools. A tool that the API refuses raises an error whose message
 carries the HTTP status and the API's `detail`.
 
 ### Reading
@@ -99,7 +99,8 @@ carries the HTTP status and the API's `detail`.
 
 For a waiting payment of the buying agent, `list_waiting` reports `action` as `pay`, the
 `route` a conditional rule gave it, and under `reasons` the message of each limit or rule that
-stopped it.
+stopped it. For a waiting request of a registered agent, `action` is the class the agent named
+and `task` is its summary.
 
 ### Customers, groups and rules
 
@@ -172,6 +173,20 @@ An `allow` rule must name its actions and a maximum amount. It can do so with `a
 Replacing a rule with `rule_id` replaces all of it: a `match` or `observe` you leave out is
 cleared, like every other condition.
 
+### Registered agents and their requests
+
+| Tool | Parameters | Returns |
+| :-- | :-- | :-- |
+| `list_agents` | none | The body of [`GET /agents`](api.md#get-agents): `{"agents": [...]}`. |
+| `save_agent` | `agent_id` (string, required), `name` (string, required), `alone_below` (number or null), `currency` (string, default `USD`) | The saved [agent](api.md#agent-object). Needs an approver code or a key with `rules:write`. |
+| `remove_agent` | `agent_id` (string) | The removed agent. Its past requests stay in the history. |
+| `preview_request` | `agent` (string, required), `summary` (string, required), `action` (`draft`, `ledger`, `customer_facing`, `money_in`, `money_out` or `destructive`, default `money_out`), `amount` (number or null), `currency` (string or null), `recipient` (string or null), `message` (string, default `""`), `fields` (object of string to string, or null) | The body of [`POST /requests/preview`](api.md#post-requestspreview): `verdict`, `reasons`, `route`, `rule` and `trace`. Nothing is stored. |
+| `send_request` | the same as `preview_request` | The [run](api.md#post-requests), already decided: `completed`, `awaiting_approval` or `denied`. Nothing is executed. Needs `requests:write`. |
+
+`send_request` records a real request, which a person may then have to answer in the console.
+A key cannot hold both `rules:write` and `requests:write`, so one key never serves both
+`save_agent` and `send_request`.
+
 ### Test cases
 
 | Tool | Parameters | Returns |
@@ -200,13 +215,14 @@ and then the conditional rules, as a real purchase does.
 The server sends these instructions to the client when it connects:
 
 > Configure and test MandatePay, a control layer between AI agents and a PayPal account. You can
-> read and change customers, groups and rules, preview and run test cases, and read what is
-> waiting for a person. You cannot approve or reject: only a person can.
+> read and change customers, groups, rules and registered agents, preview and run test cases,
+> send requests as a registered agent, and read what is waiting for a person. You cannot
+> approve or reject: only a person can.
 
 ## Things to know
 
 - A change made through MCP is a change made through the API. It is written to the audit log
-  (`routing_changed`, `guard_policy_changed`).
+  (`routing_changed`, `guard_policy_changed`, `agent_saved`, `agent_removed`).
 - The edit tools replace the whole routing document. Two clients editing at the same time can
   overwrite each other.
 - An assistant that reads customer messages through `get_run`, `get_dossier` or `list_waiting`

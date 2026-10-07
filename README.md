@@ -201,7 +201,12 @@ Sandbox, or simulated.
   customers are under "People and customers".
 - **Agents**: each agent on a page of its own, with what became of its requests, what it may
   do on its own (the support agent's limits, the buying agent's signed budget) and the rules
-  about it. How to connect your own agent is here too.
+  about it. "Add an agent" registers one of yours: ten to start from (accounts payable,
+  purchasing, billing, collections, deal desk, commissions and payouts, expenses,
+  subscriptions, disputes, tax checks for Brazil), each with the rules for the problems of its
+  work, or a blank one. A registered agent asks before it acts with `POST /requests` (what,
+  how much, to whom, and fields of your business) and gets yes, no or wait. For these
+  requests the server judges and records; your own system carries the action out.
 - **Test**: send a request through the rules. Ready-made examples follow a script and end the
   same way every time; "My own test" hands your text to a real model, or builds the case field
   by field. The result says who wrote the request and what reached PayPal, with the PayPal ID

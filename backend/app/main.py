@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Path, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from paypal_agent_toolkit.shared.api import PayPalAPI
@@ -14,7 +14,7 @@ from paypal_agent_toolkit.shared.configuration import Context
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from app import dossier, evidence, insights, keys, notify, routing, setup
+from app import agents, dossier, evidence, insights, keys, notify, routing, setup
 from app.catalog import MERCHANTS, OFFERS, SCENARIOS
 from app.config import Settings
 from app.graph.build import Deps, assess
@@ -322,6 +322,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         by = require_person(request) or "console"
         if keys.asks_and_approves(data.scopes):
             raise HTTPException(422, keys.ASKS_AND_APPROVES)
+        tied = data.agent
+        if tied and tied not in agents.BUILT_IN and rt(request).get_agent(tied) is None:
+            raise HTTPException(422, f"There is no agent '{tied}'. Register it first.")
         try:
             key, secret = rt(request).create_key(data, by)
         except KeyNameTaken as exc:
@@ -336,6 +339,54 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if key is None:
             raise HTTPException(404, "Key not found")
         return key.public()
+
+    @app.get("/agents")
+    def list_agents(request: Request) -> dict:
+        """The agents the owner registered, oldest first."""
+        return {"agents": [a.model_dump(mode="json") for a in rt(request).list_agents()]}
+
+    AgentId = Path(pattern=rf"^{routing.AGENT_ID}$")
+
+    @app.put("/agents/{agent_id}")
+    def save_agent(data: agents.AgentSave, request: Request, agent_id: str = AgentId) -> dict:
+        """Register an agent, or change its name and the amount it may do alone."""
+        name = require_approver(request)
+        if agent_id in agents.BUILT_IN:
+            raise HTTPException(422, f"'{agent_id}' is a built-in agent and cannot be registered")
+        return rt(request).save_agent(agent_id, data, name or "console").model_dump(mode="json")
+
+    @app.delete("/agents/{agent_id}")
+    def remove_agent(agent_id: str, request: Request) -> dict:
+        """Take an agent out. What it asked before stays in the history."""
+        name = require_approver(request)
+        agent = rt(request).remove_agent(agent_id, name or "console")
+        if agent is None:
+            raise HTTPException(404, "Agent not found")
+        return agent.model_dump(mode="json")
+
+    def sender(data: agents.RequestCreate, request: Request) -> agents.RegisteredAgent:
+        """The registered agent a request is sent as, once the caller may send as it."""
+        key = request.state.key
+        if key and key.agent and key.agent != data.agent:
+            raise HTTPException(403, f"This key only sends requests as the {key.agent} agent")
+        agent = rt(request).get_agent(data.agent)
+        if agent is None:
+            raise HTTPException(
+                404, "There is no agent with this id. Register it first, with PUT /agents/<id>."
+            )
+        return agent
+
+    @app.post("/requests", status_code=201)
+    async def send_request(data: agents.RequestCreate, request: Request) -> dict:
+        """Ask whether an action may go ahead. It is judged and recorded here, and done elsewhere:
+        the caller acts only once the run it gets back, or reads later, says `completed`."""
+        return rt(request).start_request(sender(data, request), data, key_name(request))
+
+    @app.post("/requests/preview")
+    async def preview_request(data: agents.RequestCreate, request: Request) -> dict:
+        """What the rules would do with a request. Nothing is kept."""
+        answer = rt(request).preview_request(sender(data, request), data)
+        return answer if sees_rules(request) else answer_only(answer)
 
     @app.get("/health")
     def health(request: Request) -> dict:
@@ -519,7 +570,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/routing/fields")
     def routing_fields(request: Request) -> dict:
         """What a rule can test: the built-in fields, then the custom ones requests carried."""
-        return {"fields": routing.catalog(rt(request).store.list_runs())}
+        runtime = rt(request)
+        registered = [a.id for a in runtime.list_agents()]
+        return {"fields": routing.catalog(runtime.store.list_runs(), registered)}
 
     @app.get("/export/runs.csv")
     def export_runs(request: Request) -> Response:
@@ -534,25 +587,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         writer = csv.writer(out)
         head = ["id", "started", "agent", "status", "action", "amount", "counterparty"]
         writer.writerow([*head, "decided_by", "rule", "reason", "task"])
-        for run in rt(request).store.list_runs():
-            support = run.get("kind") == "toolkit"
+        store = rt(request).store
+        # A support run keeps its rule on the call that was waiting, which is gone once the
+        # call ran. The log still has it: the last rule that applied to each run.
+        applied = {
+            e.run_id: (e.payload.get("rule") or {}).get("name", "")
+            for e in store.events()
+            if e.type == "rule_applied"
+        }
+        for run in store.list_runs():
+            kind = run.get("kind")
+            # A support run and a request of a registered agent keep these on the run itself.
+            flat = kind in ("toolkit", "request")
             intent = run.get("intent") or {}
             calls = [c["tool"] for c in run.get("calls") or []]
             routed = run.get("routing") or {}
             approval = run.get("approval") or {}
             who = approval.get("approver") or (run.get("receipt") or {}).get("authorized_by")
-            if support:
+            if flat:
                 who = run.get("decided_by") or ""
+            if kind == "request":
+                agent, action = run.get("agent", ""), run.get("action", "")
+            elif kind == "toolkit":
+                agent, action = "support", calls[-1] if calls else ""
+            else:
+                agent, action = "buying", "pay"
             row = [
                 run["id"],
                 run["created_at"],
-                "support" if support else "buying",
+                agent,
                 run["status"],
-                (calls[-1] if calls else "") if support else "pay",
-                (run.get("amount") if support else intent.get("amount")) or "",
-                (run.get("counterparty") if support else intent.get("merchant_id")) or "",
+                action,
+                (run.get("amount") if flat else intent.get("amount")) or "",
+                (run.get("counterparty") if flat else intent.get("merchant_id")) or "",
                 {"policy": "rules"}.get(who or "", (who or "").removeprefix("human:")),
-                (routed.get("rule") or {}).get("name", ""),
+                (routed.get("rule") or {}).get("name", "") or applied.get(run["id"], ""),
                 run.get("reason", ""),
                 run.get("task", ""),
             ]

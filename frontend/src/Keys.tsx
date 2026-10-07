@@ -1,5 +1,6 @@
 import { Check, Copy, KeyRound, Plus, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { registeredAgents } from './agents'
 import { api, type ApiKey, type Scope } from './api'
 import { when, type Tone } from './lib'
 import { Button, Input, Pill, Select, Sheet, TextLink } from './ui'
@@ -239,6 +240,11 @@ export function Keys({ onError }: { onError: (message: string) => void }) {
                     <option value="">Either agent</option>
                     <option value="support">Support agent</option>
                     <option value="buyer">Buying agent</option>
+                    {registeredAgents().map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
                   </Select>
                 </label>
               )}

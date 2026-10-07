@@ -236,10 +236,72 @@ def _for_payment(run: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, A
     )
 
 
+def _for_request(run: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """A request of a registered agent, next to what the same agent and recipient asked before."""
+    recipient = run.get("counterparty")
+    who = lambda value: str(value or "").strip().casefold()  # noqa: E731
+
+    def row(other: dict[str, Any]) -> dict[str, Any]:
+        done = other["status"] == "completed"
+        if other.get("decided_by") == "rules":
+            outcome = "allowed" if done else "blocked"
+        else:
+            outcome = "approved" if done else "rejected"
+        answers = other.get("approvals") or [{}]
+        return {
+            "run_id": other["id"],
+            "at": other["created_at"],
+            "agent": other.get("agent"),
+            "action": other.get("action"),
+            "amount": other.get("amount"),
+            "subject": other.get("counterparty"),
+            "note": answers[-1].get("note") or "",
+            "outcome": outcome,
+        }
+
+    past = [
+        row(r)
+        for r in runs
+        if r["id"] != run["id"]
+        and r.get("kind") == "request"
+        and r["status"] in ("completed", "denied")
+        # Refused because nobody answered in time: nobody looked at it.
+        and r.get("decided_by") != "timeout"
+    ]
+    answered = [c for c in past if c["outcome"] in ("approved", "rejected")]
+    same_action = [
+        c for c in answered if c["agent"] == run.get("agent") and c["action"] == run.get("action")
+    ]
+    same_subject = [c for c in past if recipient and who(c["subject"]) == who(recipient)]
+
+    signals = text_signals(run.get("message") or "")
+    amount = _amount(run.get("amount"))
+    largest = max(
+        (a for c in same_action if c["outcome"] == "approved" and (a := _amount(c["amount"]))),
+        default=None,
+    )
+    if not same_action:
+        signals.append("first_time")
+    elif amount is not None and largest is not None and amount > largest:
+        signals.append("above_usual")
+    if recipient and not same_subject:
+        signals.append("new_subject")
+    related = {c["run_id"]: c for c in [*same_action, *same_subject]}
+    return _summary(
+        {"kind": "recipient", "id": recipient} if recipient else None,
+        same_action,
+        same_subject,
+        signals,
+        list(related.values()),
+    )
+
+
 def build(
     run: dict[str, Any], runs: list[dict[str, Any]], events: list[AuditEvent]
 ) -> dict[str, Any] | None:
     """The dossier for a run that is waiting on a person, or None if there is nothing to judge."""
     if run.get("kind") == "toolkit":
         return _for_toolkit(run, events) if run.get("current") else None
+    if run.get("kind") == "request":
+        return _for_request(run, runs)
     return _for_payment(run, runs) if run.get("intent") else None

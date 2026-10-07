@@ -46,6 +46,26 @@ def decisions(run: dict[str, Any], events: list[AuditEvent]) -> list[dict[str, A
                     "log_entry": event.seq,
                 }
             )
+        elif event.type == "request_reviewed":
+            # A request of a registered agent. What it says is the agent's own word: the
+            # summary stands for the action, and nothing was checked with PayPal.
+            recipient = run.get("counterparty")
+            found.append(
+                {
+                    "at": event.ts.isoformat(),
+                    "approver": body.get("approver"),
+                    "approved": body.get("approved"),
+                    "note": body.get("note", ""),
+                    "action": run.get("summary"),
+                    "amount": run.get("amount"),
+                    "currency": run.get("currency"),
+                    "recipients": [recipient] if recipient else [],
+                    "recipient_origins": {recipient: "agent"} if recipient else {},
+                    "verified_with_paypal": False,
+                    "why_it_needed_a_person": (run.get("routing") or {}).get("reasons", []),
+                    "log_entry": event.seq,
+                }
+            )
         elif event.type == "human_decision":
             intent = run.get("intent") or {}
             found.append(

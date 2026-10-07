@@ -1,9 +1,27 @@
-import { ChevronDown, Copy, FileSearch, Headset, ShoppingCart, TriangleAlert } from 'lucide-react'
+import {
+  Bot,
+  ChevronDown,
+  Copy,
+  FileSearch,
+  Headset,
+  ShoppingCart,
+  TriangleAlert,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { agentName } from './agents'
 import { api } from './api'
 import { Decide } from './Decide'
 import { SIGNALS } from './Dossier'
-import { money, requestParty, requestTitle, sameAmountBefore, when } from './lib'
+import {
+  money,
+  requestParty,
+  requestReasons,
+  requestTitle,
+  routeOf,
+  sameAmountBefore,
+  when,
+} from './lib'
+import { RequestDetail } from './RequestDetail'
 import { RunDetail } from './RunDetail'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
@@ -28,7 +46,9 @@ type Behind = Omit<Props, 'inline' | 'onDone'>
 
 /** Everything behind a task: the message, the facts, the dossier, the log and the proof. */
 function TaskDetail({ run, events, mandates, catalog, toolkit, onError }: Behind) {
-  return run.kind === 'toolkit' ? (
+  return run.kind === 'request' ? (
+    <RequestDetail run={run} onError={onError} />
+  ) : run.kind === 'toolkit' ? (
     <ToolkitRunDetail
       run={run}
       events={events}
@@ -73,7 +93,8 @@ export function DecisionPanel({
     if (inline && open) below.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [inline, open])
   const support = run.kind === 'toolkit'
-  const route = (support ? run.current?.routing?.route : run.routing?.route) ?? []
+  const asked = run.kind === 'request'
+  const route = routeOf(run)
   const approved = (run.approvals ?? []).filter((a) => a.approved).map((a) => a.approver)
   const { turn, approvers } = useTurn(route, approved)
 
@@ -97,24 +118,38 @@ export function DecisionPanel({
   }, [run.id, run.intent?.amount, run.current?.facts.amount])
 
   const what = requestTitle(run)
-  const amount = support ? (run.current?.facts.amount ?? run.amount) : run.intent?.amount
-  const currency = run.intent?.currency ?? run.current?.facts.currency ?? 'USD'
+  const amount = asked
+    ? run.amount
+    : support
+      ? (run.current?.facts.amount ?? run.amount)
+      : run.intent?.amount
+  const currency = run.currency ?? run.intent?.currency ?? run.current?.facts.currency ?? 'USD'
   const to = requestParty(run)
-  const reasons = support
+  const reasons = asked
+    ? requestReasons(run)
+    : support
     ? (run.current?.routing?.reasons ?? run.current?.decision.reasons ?? [])
     : (run.decision?.rules.filter((r) => r.outcome !== 'ALLOW').map((r) => r.message) ?? [])
   const slots = route.reduce((n, s) => n + s.approvals, 0)
   // The reasons that matter most, a few at a time; the rest are in the dossier.
   const why = [...reasons, ...signals.map((s) => SIGNALS[s].text)]
 
-  const Agent = support ? Headset : ShoppingCart
+  const Agent = asked ? Bot : support ? Headset : ShoppingCart
 
   return (
     <Sheet className="deal w-full overflow-hidden text-left">
       <div className="px-6 pt-7 pb-6 sm:px-8">
         <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted">
           <Agent className="size-4" aria-hidden />
-          {support ? 'The support agent wants' : 'The buying agent wants'}
+          {asked ? (
+            <>
+              <span translate="no">{agentName(run.agent ?? '')}</span> asks to
+            </>
+          ) : support ? (
+            'The support agent wants'
+          ) : (
+            'The buying agent wants'
+          )}
           {slots > 1 && (
             <span className="text-hold">
               · approval {approved.length + 1} of {slots}
@@ -194,14 +229,20 @@ export function DecisionPanel({
           runId={run.id}
           approveLabel={
             <>
-              {support ? 'Approve' : 'Approve payment'}
+              {support || asked ? 'Approve' : 'Approve payment'}
               {amount != null && <span translate="no">{money(amount, currency)}</span>}
             </>
           }
-          rejectLabel={support ? 'Reject' : 'Reject payment'}
+          rejectLabel={support || asked ? 'Reject' : 'Reject payment'}
+          outside={asked}
           effect={
             <>
-              {support ? (
+              {asked ? (
+                <>
+                  The agent is told it may go ahead: <span translate="no">{what}</span>
+                  {amount != null && <strong translate="no"> ({money(amount, currency)})</strong>}
+                </>
+              ) : support ? (
                 <>
                   The agent goes ahead on PayPal: <span>{what}</span>
                   {amount != null && <strong translate="no"> ({money(amount, currency)})</strong>}

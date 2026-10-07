@@ -1,8 +1,10 @@
 import { ArrowLeft, Ban, Check, Download, Hand, Loader, ScrollText, type LucideIcon } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
+import { agentName } from './agents'
 import { AnalysisView } from './AnalysisView'
 import { download } from './api'
-import { requestAmount, requestTitle, statusOf, when, type Tone } from './lib'
+import { agentId, requestAmount, requestTitle, statusOf, when, type Tone } from './lib'
+import { RequestDetail } from './RequestDetail'
 import { RunDetail } from './RunDetail'
 import { ToolkitRunDetail } from './ToolkitRunDetail'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
@@ -69,7 +71,7 @@ function RunRow({
           {requestTitle(run)}
         </span>
         <span className="block truncate text-sm text-muted">
-          {run.kind === 'toolkit' ? 'Support agent' : 'Buying agent'}
+          <span translate="no">{agentName(agentId(run))}</span>
           {title && <> · {title}</>} · <span translate="no">{when(run.created_at)}</span>
         </span>
       </span>
@@ -103,7 +105,7 @@ export function RunsView({
   const wanted = query.trim().toLowerCase()
   const matches = (r: Run) =>
     !wanted ||
-    [r.task, r.id, r.counterparty, r.decided_by, r.intent?.merchant_id, r.approval?.approver]
+    [r.task, r.id, r.counterparty, r.decided_by, r.intent?.merchant_id, r.approval?.approver, r.agent]
       .filter(Boolean)
       .some((text) => String(text).toLowerCase().includes(wanted))
   const visible = runs.filter(FILTERS[filter]).filter(matches)
@@ -117,7 +119,14 @@ export function RunsView({
         <TextLink onClick={onBack} className="mb-4 text-sm">
           <ArrowLeft className="size-4" aria-hidden /> Back to the history
         </TextLink>
-        {selected.kind === 'toolkit' ? (
+        {selected.kind === 'request' ? (
+          <RequestDetail
+            key={selected.id}
+            run={selected}
+            onDecide={() => onDecide(selected.id)}
+            onError={onError}
+          />
+        ) : selected.kind === 'toolkit' ? (
           <ToolkitRunDetail
             key={selected.id}
             run={selected}

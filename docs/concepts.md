@@ -73,7 +73,7 @@ Step by step:
 | `running` | The agent is planning or a step is being checked. |
 | `awaiting_approval` | Paused on a REVIEW. |
 | `paid` | Buying agent: the payment was made and a receipt was signed. |
-| `completed` | Support agent: every call ran. |
+| `completed` | Support agent: every call ran. Registered agent: the request may go ahead. |
 | `denied` | Blocked by the rules or rejected by a person. |
 | `failed` | The agent could not plan, or the provider did not complete a call. |
 
@@ -100,6 +100,23 @@ What the rules use:
 
 An allowed payment goes through the payment gateway: PayPal Payouts when PayPal is connected,
 a simulated gateway otherwise. The merchant registry and the offers are a fixed demo catalog.
+
+### Agents you register
+
+The buying agent and the support agent are built in. Any other agent, one that pays supplier
+invoices or issues credits in a system of yours, can be registered by its owner with an id, a
+name and the amount up to which it may act alone (`PUT /agents/{agent_id}`).
+
+Such an agent runs elsewhere and asks before it acts: it sends `POST /requests` with what it
+is about to do (a class of action, a one-line summary, an amount, a recipient, the outside
+text it read, custom fields) and gets back a run that says `completed`, `awaiting_approval`
+or `denied`. MandatePay judges and records the request. It executes nothing and calls no
+payment account for it; the agent's own system acts once the answer is `completed`.
+
+Because everything in such a request is the agent's own word, the answer is ALLOW only inside
+the limit its owner set, an `allow` rule never applies to it, and a person who approves sees
+it labelled as unchecked. `deny` and `review` rules, routes, groups, the dossier, evidence and
+the log work as for the other two. See [API: registered agents](api.md#registered-agents).
 
 ### Support agent
 

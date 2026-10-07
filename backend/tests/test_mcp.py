@@ -209,3 +209,34 @@ def test_open_conditions_can_be_written_tried_and_explained_through_the_tools(ap
     seen = {f["name"]: f for f in mcp.list_fields()["fields"] if f["custom"]}
     assert seen["fields.channel"]["seen"] == 1 and seen["fields.channel"]["samples"] == ["partner"]
     assert seen["fields.cost_centre"]["seen"] == 1
+
+
+def test_an_agent_is_registered_and_asks_through_the_tools(api):
+    names = {tool.name for tool in asyncio.run(mcp.server.list_tools())}
+    assert {"list_agents", "save_agent", "remove_agent", "preview_request", "send_request"} <= names
+    assert mcp.list_agents() == {"agents": []}
+    saved = mcp.save_agent("payables", "Accounts payable", alone_below=500)
+    assert saved["id"] == "payables" and float(saved["alone_below"]) == 500
+    assert [a["id"] for a in mcp.list_agents()["agents"]] == ["payables"]
+
+    preview = mcp.preview_request("payables", "Pay INV-1", amount=1840, recipient="a@acme.example")
+    assert preview["verdict"] == "REVIEW" and preview["trace"]
+    assert api.get("/runs").json() == []
+    small = mcp.send_request("payables", "Pay INV-1", amount=40, recipient="a@acme.example")
+    assert small["status"] == "completed" and small["kind"] == "request"
+    big = mcp.send_request(
+        "payables", "Pay INV-2", amount=1840, recipient="a@acme.example", fields={"po": "PO-7"}
+    )
+    assert big["status"] == "awaiting_approval" and big["fields"] == {"po": "PO-7"}
+    [waiting] = mcp.list_waiting()
+    assert waiting["run_id"] == big["id"] and waiting["task"] == "Pay INV-2"
+    assert waiting["action"] == "money_out" and float(waiting["amount"]) == 1840
+    assert waiting["route"] == [{"group": "Finance", "approvals": 2}] and waiting["reasons"]
+    assert mcp.get_dossier(big["id"])["subject"]["id"] == "a@acme.example"
+
+    with pytest.raises(RuntimeError, match="404"):
+        mcp.send_request("nobody", "x")
+    with pytest.raises(RuntimeError, match="422"):
+        mcp.save_agent("support", "x")
+    assert mcp.remove_agent("payables")["id"] == "payables"
+    assert mcp.list_agents() == {"agents": []}

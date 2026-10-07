@@ -1,11 +1,20 @@
-import { CircleCheck, Clock, FlaskConical, Headset, Lightbulb, ShoppingCart, X } from 'lucide-react'
+import {
+  Bot,
+  CircleCheck,
+  Clock,
+  FlaskConical,
+  Headset,
+  Lightbulb,
+  ShoppingCart,
+  X,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, type Me } from './api'
 import { DecisionPanel } from './DecisionPanel'
 import { FirstVisit } from './FirstVisit'
 import { firstVisit, rememberVisit } from './visit'
 import { numberLocale } from './i18n'
-import { requestAmount, requestTitle } from './lib'
+import { requestAmount, requestTitle, routeOf } from './lib'
 import type { Navigate } from './route'
 import type {
   AuditEvent,
@@ -38,7 +47,7 @@ const waitingNow = (r: Run) => r.status === 'awaiting_approval'
 
 /** The group whose answer a waiting request needs next, if its route names one. */
 function turnOf(run: Run): string | undefined {
-  const route = (run.kind === 'toolkit' ? run.current?.routing?.route : run.routing?.route) ?? []
+  const route = routeOf(run)
   const said = (run.approvals ?? []).filter((a) => a.approved).length
   return route.flatMap((s) => Array<string>(s.approvals).fill(s.group))[said]
 }
@@ -149,7 +158,7 @@ export function InboxView({
 
   const ttl = setup?.people.approval_ttl_hours ?? 0
   const at = selected ? queue.indexOf(selected) : -1
-  const agentIcon = (r: Run) => (r.kind === 'toolkit' ? Headset : ShoppingCart)
+  const agentIcon = (r: Run) => (r.kind === 'request' ? Bot : r.kind === 'toolkit' ? Headset : ShoppingCart)
 
   return (
     <div data-scroll className="scroll-thin h-full overflow-y-auto px-4 sm:px-6">
@@ -164,7 +173,9 @@ export function InboxView({
                 ? 'Rejected. Nothing was paid or sent.'
                 : stillWaiting
                   ? 'Your approval is recorded. It still needs another approval before it runs.'
-                  : 'Approved. It is running now.'}
+                  : answeredRun?.kind === 'request'
+                    ? 'Approved. The agent has its yes.'
+                    : 'Approved. It is running now.'}
             </span>
             <span className="text-muted">{answered.title}</span>
             {answeredRun && !stillWaiting && (

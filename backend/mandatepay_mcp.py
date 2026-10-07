@@ -23,7 +23,8 @@ server = MCPServer(
     "mandatepay",
     instructions=(
         "Configure and test MandatePay, a control layer between AI agents and a PayPal account. "
-        "You can read and change customers, groups and rules, preview and run test cases, and "
+        "You can read and change customers, groups, rules and registered agents, preview and "
+        "run test cases, send requests as a registered agent, and "
         "read what is waiting for a person. You cannot approve or reject: only a person can."
     ),
 )
@@ -39,6 +40,10 @@ http = httpx.Client(
 Tier = Literal["standard", "premium", "enterprise"]
 Action = Literal[
     "draft", "ledger", "customer_facing", "money_in", "money_out", "destructive", "payment"
+]
+# What a registered agent may ask for: every class but a purchase, which is the buying agent's.
+RequestAction = Literal[
+    "draft", "ledger", "customer_facing", "money_in", "money_out", "destructive"
 ]
 
 
@@ -89,8 +94,9 @@ def list_waiting() -> list[dict[str, Any]]:
             {
                 "run_id": run["id"],
                 "task": run["task"],
-                "action": current.get("tool") or "pay",
-                "amount": (current.get("facts") or run.get("intent") or {}).get("amount"),
+                # A request of a registered agent keeps its action and amount on the run.
+                "action": current.get("tool") or run.get("action") or "pay",
+                "amount": (current.get("facts") or run.get("intent") or run).get("amount"),
                 "reasons": route.get("reasons") or failed,
                 "route": route.get("route", []),
                 "approved_so_far": [a["approver"] for a in run.get("approvals") or []],
@@ -408,6 +414,93 @@ def _purchase(offer_id, amount, payee, fields=None):
         "custom": custom,
         "fields": fields or {},
     }
+
+
+# -- registered agents and their requests ------------------------------------------------------
+
+
+@server.tool()
+def list_agents() -> dict[str, Any]:
+    """The agents the owner registered besides the two built-in ones: id, name, and up to what
+    amount a request of each goes through with nobody looking."""
+    return _call("GET", "/agents")
+
+
+@server.tool()
+def save_agent(
+    agent_id: str, name: str, alone_below: float | None = None, currency: str = "USD"
+) -> dict[str, Any]:
+    """Register an agent that will ask before it acts, or change one. `agent_id` is 1 to 40
+    lowercase letters, digits or underscores, and not "support" or "buyer". `alone_below` is
+    the amount up to which its requests go through alone; left out or 0, every request with
+    money waits for a person."""
+    body = {
+        "name": name,
+        "alone_below": None if alone_below is None else str(alone_below),
+        "currency": currency,
+    }
+    return _call("PUT", f"/agents/{agent_id}", body)
+
+
+@server.tool()
+def remove_agent(agent_id: str) -> dict[str, Any]:
+    """Take a registered agent out. Its past requests stay in the history."""
+    return _call("DELETE", f"/agents/{agent_id}")
+
+
+def _request(agent, summary, action, amount, currency, recipient, message, fields):
+    return {
+        "agent": agent,
+        "summary": summary,
+        "action": action,
+        "amount": None if amount is None else str(amount),
+        "currency": currency,
+        "recipient": recipient,
+        "message": message,
+        "fields": fields or {},
+    }
+
+
+@server.tool()
+def preview_request(
+    agent: str,
+    summary: str,
+    action: RequestAction = "money_out",
+    amount: float | None = None,
+    currency: str | None = None,
+    recipient: str | None = None,
+    message: str = "",
+    fields: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Say what the rules would do with a request of a registered agent, without recording it.
+
+    `summary` is what the approver would read. `message` is text from outside that the agent
+    read before asking, looked at for signs of manipulation. `fields` are custom fields, which
+    rules read as `fields.<key>`. The answer says why under `trace`, one entry per rule, as
+    `preview_dispute_case` does. An "allow" rule never applies to these requests: nothing in
+    them is checked with the payment account.
+    """
+    body = _request(agent, summary, action, amount, currency, recipient, message, fields)
+    return _call("POST", "/requests/preview", body)
+
+
+@server.tool()
+def send_request(
+    agent: str,
+    summary: str,
+    action: RequestAction = "money_out",
+    amount: float | None = None,
+    currency: str | None = None,
+    recipient: str | None = None,
+    message: str = "",
+    fields: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Ask, as a registered agent, whether an action may go ahead. MandatePay judges and
+    records it and executes nothing. The run that comes back says `completed` (it may go
+    ahead), `awaiting_approval` (a person has to answer; read it again with `get_run`) or
+    `denied`. Parameters are those of `preview_request`."""
+    body = _request(agent, summary, action, amount, currency, recipient, message, fields)
+    return _call("POST", "/requests", body)
 
 
 @server.tool()

@@ -1,6 +1,7 @@
 import { GitBranch, Plus, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
+  ACTION_LABEL,
   CUSTOM_PREFIX,
   FIELD_LABEL,
   OP_LABEL,
@@ -19,14 +20,7 @@ import { Input, Select, TextLink } from './ui'
 
 // How a value of a choice reads to a person.
 const CHOICE_LABEL: Record<string, string> = {
-  money_out: 'Refund',
-  customer_facing: 'Something a customer receives',
-  money_in: 'Capturing a payment',
-  ledger: 'Changing what a customer owes',
-  destructive: 'Cancelling or deleting',
-  draft: 'A draft',
-  read: 'Reading from PayPal',
-  payment: 'A purchase by the buying agent',
+  ...ACTION_LABEL,
   support: 'Support agent',
   buyer: 'Buying agent',
   mon: 'Monday',

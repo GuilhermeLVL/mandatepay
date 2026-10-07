@@ -1,7 +1,7 @@
 // What the history says about the control itself: how much goes through alone, what the rules
 // stop, how long people take, where the money concentrates and what is out of line. All of it
 // is worked out from the requests and the log already on the page.
-import { byPerson, requestParty } from './lib'
+import { agentId, byPerson, requestParty } from './lib'
 import type { AuditEvent, Run } from './types'
 
 export type Path = 'alone' | 'approved' | 'rejected' | 'blocked' | 'waiting' | 'failed' | 'running'
@@ -19,17 +19,21 @@ export function pathOf(run: Run): Path {
 /** The money a request is about, as a number; null when it moves none. */
 export function amountOf(run: Run): number | null {
   const value =
-    run.kind === 'toolkit' ? (run.current?.facts.amount ?? run.amount) : run.intent?.amount
+    run.kind === 'toolkit'
+      ? (run.current?.facts.amount ?? run.amount)
+      : run.kind === 'request'
+        ? run.amount
+        : run.intent?.amount
   const number = value == null || value === '' ? NaN : Number(value)
   return Number.isFinite(number) ? number : null
 }
 
-export const agentOf = (run: Run): 'support' | 'buyer' => (run.kind === 'toolkit' ? 'support' : 'buyer')
+export const agentOf = agentId
 const wentThrough = (run: Run) => pathOf(run) === 'alone' || pathOf(run) === 'approved'
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 
 /** Requests of one agent, or all, started within the last `days`; all of them when null. */
-export function within(runs: Run[], days: number | null, agent: 'support' | 'buyer' | null, now = Date.now()): Run[] {
+export function within(runs: Run[], days: number | null, agent: string | null, now = Date.now()): Run[] {
   const since = days == null ? -Infinity : now - days * 86_400_000
   return runs.filter(
     (r) => new Date(r.created_at).getTime() >= since && (agent == null || agentOf(r) === agent),
@@ -254,7 +258,7 @@ export function exceptions(runs: Run[], limits: number[]): Exception[] {
 }
 
 export interface AgentLine {
-  agent: 'support' | 'buyer'
+  agent: string
   total: number
   alone: number | null
   // Approved, out of what a person answered.
@@ -264,7 +268,9 @@ export interface AgentLine {
 
 /** The same few numbers for each agent, to set side by side. */
 export function byAgent(runs: Run[]): AgentLine[] {
-  return (['support', 'buyer'] as const).map((agent) => {
+  // The two that ship always show; one the owner registered shows once it has asked something.
+  const agents = [...new Set(['support', 'buyer', ...runs.map(agentOf)])]
+  return agents.map((agent) => {
     const own = runs.filter((r) => agentOf(r) === agent)
     const approved = own.filter((r) => pathOf(r) === 'approved').length
     const rejected = own.filter((r) => pathOf(r) === 'rejected').length

@@ -25,6 +25,7 @@ export function Decide({
   approveLabel = 'Approve',
   rejectLabel = 'Reject',
   effect,
+  outside = false,
   approvers,
   onDone,
   onError,
@@ -34,6 +35,8 @@ export function Decide({
   rejectLabel?: string
   // What approving does, in one sentence: how much, to whom, through what.
   effect: ReactNode
+  // The action happens in the agent's own system, not on this server or on PayPal.
+  outside?: boolean
   // In the demo, the people who may answer this step; you say in whose name you answer.
   approvers?: string[]
   onDone?: (approved: boolean) => void
@@ -116,9 +119,11 @@ export function Decide({
               <p className="text-sm font-semibold text-muted">If you approve</p>
               <p className="mt-1 text-lg font-semibold">{effect}</p>
               <p className="mt-2 text-sm text-muted">
-                {world === 'sandbox'
-                  ? 'PayPal Sandbox: real API calls, test money.'
-                  : 'Simulated: nothing leaves this server.'}{' '}
+                {outside
+                  ? "This server only answers. The agent's own system carries it out."
+                  : world === 'sandbox'
+                    ? 'PayPal Sandbox: real API calls, test money.'
+                    : 'Simulated: nothing leaves this server.'}{' '}
                 It cannot be undone from here.
               </p>
             </>

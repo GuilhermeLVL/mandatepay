@@ -77,8 +77,17 @@ export interface Run {
   approval?: { approved: boolean; approver: string; note: string }
   receipt?: Receipt
   reason?: string
-  // Merchant-side agent runs, whose PayPal tool calls go through the guard.
-  kind?: 'toolkit'
+  // 'toolkit': the support agent, whose PayPal tool calls go through the guard. 'request':
+  // an agent the owner registered asking whether it may do something; this server judges
+  // and records it, and the agent's own system carries it out.
+  kind?: 'toolkit' | 'request'
+  // For a request: who asked, the kind of action, and what it is in a line.
+  agent?: string
+  action?: string
+  summary?: string
+  currency?: string
+  message?: string | null
+  fields?: Record<string, string>
   calls?: { tool: string; params: Record<string, unknown>; why: string }[]
   index?: number
   current?: ToolCall | null
@@ -126,6 +135,16 @@ export interface ToolkitInfo {
   risk: Record<string, string>
   policy: GuardPolicyData
   scenarios: { id: string; label: string; task: string }[]
+}
+
+/** An agent the owner registered. */
+export interface AgentInfo {
+  id: string
+  name: string
+  // Up to what amount its requests go through with nobody looking; none means never.
+  alone_below: string | null
+  currency: string
+  created_at?: string
 }
 
 export interface AuditEvent {

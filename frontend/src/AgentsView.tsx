@@ -9,13 +9,16 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { BUILT_IN_AGENTS, registeredAgents } from './agents'
 import { api } from './api'
-import { agentsOf, type AgentId } from './conditions'
-import { byPerson, money } from './lib'
+import { agentsOf } from './conditions'
+import { agentId, byPerson, money } from './lib'
 import { BuyingBudget, SupportLimits } from './Limits'
+import { RECIPES } from './recipes'
 import type { Navigate } from './route'
 import type { Catalog, Mandate, RoutingDoc, Run, ToolkitInfo } from './types'
 import { Button, Glyph, PageHeader, Pill, Sheet, Tabs, TextLink } from './ui'
+import { AddAgent, RecipePage, YourAgentPage, YourAgentRows } from './YourAgents'
 
 interface Props {
   // The agent open on a page of its own, from the address; none shows the list.
@@ -67,7 +70,9 @@ const WAYS = {
 } as const
 type Way = keyof typeof WAYS
 
-const WHO: Record<AgentId, { icon: LucideIcon; name: string; about: string }> = {
+type Shipped = (typeof BUILT_IN_AGENTS)[number]
+
+const WHO: Record<Shipped, { icon: LucideIcon; name: string; about: string }> = {
   support: {
     icon: Headset,
     name: 'Support agent',
@@ -80,8 +85,7 @@ const WHO: Record<AgentId, { icon: LucideIcon; name: string; about: string }> = 
   },
 }
 
-const of = (runs: Run[], agent: AgentId) =>
-  runs.filter((r) => (r.kind === 'toolkit') === (agent === 'support'))
+const of = (runs: Run[], agent: Shipped) => runs.filter((r) => agentId(r) === agent)
 
 /** How many requests an agent made and what became of them. */
 function tally(runs: Run[]) {
@@ -99,10 +103,14 @@ function tally(runs: Run[]) {
 export function AgentsView(props: Props) {
   const { agent, runs, mandates, toolkit, onGo } = props
   if (agent === 'support' || agent === 'buyer') return <AgentPage {...props} agent={agent} />
+  const own = registeredAgents().find((a) => a.id === agent)
+  if (own) return <YourAgentPage key={own.id} agent={own} runs={runs} onGo={onGo} onChange={props.onChange} onError={props.onError} />
+  const recipe = RECIPES.find((r) => r.id === agent)
+  if (recipe) return <RecipePage recipe={recipe} onGo={onGo} onChange={props.onChange} onError={props.onError} />
 
   const mandate = mandates.find((m) => !m.revoked)
   const policy = toolkit?.policy
-  const line: Record<AgentId, ReactNode> = {
+  const line: Record<Shipped, ReactNode> = {
     support: policy ? (
       <>
         Refunds up to <strong translate="no">{money(policy.auto_refund_below, policy.currency)}</strong>{' '}
@@ -128,7 +136,7 @@ export function AgentsView(props: Props) {
       />
 
       <ul className="space-y-2">
-        {(Object.keys(WHO) as AgentId[]).map((id, i) => {
+        {BUILT_IN_AGENTS.map((id, i) => {
           const { icon: Icon, name, about } = WHO[id]
           const count = tally(of(runs, id))
           return (
@@ -163,7 +171,10 @@ export function AgentsView(props: Props) {
             </li>
           )
         })}
+        <YourAgentRows runs={runs} onGo={onGo} from={BUILT_IN_AGENTS.length} />
       </ul>
+
+      <AddAgent onGo={onGo} onChange={props.onChange} onError={props.onError} />
 
       <Connect onGo={onGo} />
     </div>
@@ -181,7 +192,7 @@ function AgentPage({
   onChange,
   onToolkitChange,
   onError,
-}: Props & { agent: AgentId }) {
+}: Props & { agent: Shipped }) {
   const { icon: Icon, name, about } = WHO[agent]
   const count = tally(of(runs, agent))
   const [doc, setDoc] = useState<RoutingDoc | null>(null)
@@ -329,10 +340,9 @@ function Connect({ onGo }: { onGo: Navigate }) {
   return (
     <details className="rounded-2xl bg-sheet px-6 py-4">
       <summary className="cursor-pointer font-bold text-ink">
-        Connect your own agent
+        Put the guard inside an agent that calls PayPal
         <span className="mt-0.5 block text-sm font-normal text-muted">
-          The two agents above are examples that ship with the server. Yours takes their place the
-          same way.
+          For an agent that uses the PayPal Agent Toolkit itself, the way the support agent does.
         </span>
       </summary>
       <div className="mt-4">

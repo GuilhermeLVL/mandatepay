@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { BUILT_IN_AGENTS, agentName, registeredAgents } from './agents'
 import { api } from './api'
 import { ConditionRows, ConditionTags } from './ConditionEditor'
 import {
@@ -24,7 +25,7 @@ import {
   type Row,
 } from './conditions'
 import { tr } from './i18n'
-import { AREAS, TEMPLATES, find, needs, type Area, type Template } from './templates'
+import { AREAS, TEMPLATES, find, needs, rulesOf, type Area, type Template } from './templates'
 import { money, type Tone } from './lib'
 import type { AuditEvent, RoutingDoc, RoutingRule } from './types'
 import { Button, Input, Pill, Sheet, Tabs, TextLink } from './ui'
@@ -163,20 +164,8 @@ export function RoutingEditor({
   }
 
   async function fromTemplate(template: Template) {
-    const rules = template.rules.map((rule): RoutingRule => {
-      const group = doc!.groups.find((g) => g.members.length >= rule.approvals) ?? doc!.groups[0]
-      const approvals = Math.min(rule.approvals, Math.max(group?.members.length ?? 1, 1))
-      return {
-        ...EMPTY,
-        // The name is the person's from here on, so it is written in their language.
-        name: tr(rule.name ?? template.title),
-        then: rule.then,
-        match: rule.match,
-        // A rule from a template starts by watching: what it would do shows before it decides.
-        observe: true,
-        route: rule.then === 'review' && group ? [{ group: group.name, approvals }] : [],
-      }
-    })
+    // With an agent in focus, the rule is about that agent.
+    const rules = rulesOf(template, doc!.groups, tr, agent ?? undefined)
     if (rules.length === 1) return open('new', rules[0])
     // A set goes in whole, each rule only observing, and the list shows them.
     const taken = new Set(doc!.rules.map((r) => r.name))
@@ -198,6 +187,7 @@ export function RoutingEditor({
   const setStep = (index: number, patch: Partial<typeof stage>) =>
     setDraft({ ...draft, route: steps.map((s, i) => (i === index ? { ...s, ...patch } : s)) })
   const used = timesUsed(events)
+  const everyAgent = [...BUILT_IN_AGENTS, ...registeredAgents().map((a) => a.id)]
   const shown = find(area, wanted, tr)
 
   // The rule as the API and the MCP server take it: one entry of `rules`.
@@ -438,9 +428,8 @@ export function RoutingEditor({
               value={agent ?? 'all'}
               onChange={(next) => onAgent(next === 'all' ? null : next)}
               options={[
-                { id: 'all' as const, label: 'Every agent' },
-                { id: 'support' as const, label: 'Support agent' },
-                { id: 'buyer' as const, label: 'Buying agent' },
+                { id: 'all', label: 'Every agent' },
+                ...everyAgent.map((id) => ({ id, label: agentName(id) })),
               ]}
             />
             <span className="ml-auto flex gap-2">
@@ -477,7 +466,7 @@ export function RoutingEditor({
                 ))}
               </ul>
             </div>
-          ) : agent && !doc.rules.some((rule) => agentsOf(rule).includes(agent)) ? (
+          ) : agent && !doc.rules.some((rule) => agentsOf(rule, everyAgent).includes(agent)) ? (
             <p className="mt-3 rounded-2xl bg-sheet p-5 text-sm text-muted">
               No rule with conditions is about this agent. Only its limits apply to it.
             </p>
@@ -487,7 +476,7 @@ export function RoutingEditor({
                 <li
                   key={rule.id ?? rule.name}
                   // The place in the whole list stays: it is the order the rules are tried in.
-                  hidden={agent !== null && !agentsOf(rule).includes(agent)}
+                  hidden={agent !== null && !agentsOf(rule, everyAgent).includes(agent)}
                   className={`row group rounded-2xl bg-sheet px-5 py-4 ${rule.enabled ? '' : 'opacity-60'}`}
                 >
                   <div className="flex flex-wrap items-start gap-x-3 gap-y-1">

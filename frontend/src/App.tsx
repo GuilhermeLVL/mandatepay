@@ -1,5 +1,6 @@
 import { ArrowLeft } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { setAgents } from './agents'
 import { api, authHeaders, type Me } from './api'
 import { follow } from './stream'
 import { AgentsView } from './AgentsView'
@@ -55,7 +56,14 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try {
-      const [r, m, c] = await Promise.all([api.runs(), api.mandates(), api.verify()])
+      const [r, m, c, a] = await Promise.all([
+        api.runs(),
+        api.mandates(),
+        api.verify(),
+        // Before the list of runs is shown, so every request can say who asked.
+        api.agents().catch(() => []),
+      ])
+      setAgents(a)
       setRuns(r)
       setMandates(m)
       setChain(c)

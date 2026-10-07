@@ -26,6 +26,9 @@ def notice(run: dict[str, Any], console_url: str) -> dict[str, Any]:
     routing = current.get("routing") or run.get("routing") or {}
     action = current.get("tool") or "pay"
     amount = (current.get("facts") or intent).get("amount")
+    if run.get("kind") == "request":
+        # Of a registered agent: the class of action and the amount, never its summary.
+        action, amount = run.get("action"), run.get("amount")
     groups = [stage["group"] for stage in routing.get("route") or []]
     text = f"MandatePay: an agent stopped on '{action}'"
     if amount:

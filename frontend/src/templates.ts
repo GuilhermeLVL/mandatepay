@@ -200,8 +200,8 @@ export const TEMPLATES: Template[] = [
     id: 'duplicate-invoice',
     area: 'payables',
     title: 'We paid the same invoice twice',
-    text: 'A payment for an invoice number already sent in the last year is refused.',
-    rules: [{ then: 'deny', approvals: 1, match: all(OUT, t('fields.invoice_number', 'seen_before', true)) }],
+    text: 'A payment for an invoice number already sent in the last year goes to a person, who can tell a repeat from a second try.',
+    rules: [{ then: 'review', approvals: 1, match: all(OUT, t('fields.invoice_number', 'seen_before', true)) }],
   },
   {
     id: 'split-purchase',
@@ -434,6 +434,33 @@ const tests = (node: Node): Test[] =>
 export function needs(template: Template): string[] {
   const names = template.rules.flatMap((r) => tests(r.match)).map((x) => x.field)
   return [...new Set(names.filter((n) => n.startsWith(CUSTOM_PREFIX)).map((n) => n.slice(CUSTOM_PREFIX.length)))]
+}
+
+/**
+ * The rules a template stands for, ready to save: named in the person's language by `say`,
+ * routed to the first group large enough, and only observing, so that what each would do
+ * shows before it decides. With `agent`, each rule is about that agent alone.
+ */
+export function rulesOf(
+  template: Template,
+  groups: { name: string; members: string[] }[],
+  say: (s: string) => string,
+  agent?: string,
+): RoutingRule[] {
+  return template.rules.map((rule) => {
+    const group = groups.find((g) => g.members.length >= rule.approvals) ?? groups[0]
+    const approvals = Math.min(rule.approvals, Math.max(group?.members.length ?? 1, 1))
+    const own = 'all' in rule.match ? rule.match.all : [rule.match]
+    return {
+      name: say(rule.name ?? template.title),
+      enabled: true,
+      observe: true,
+      then: rule.then,
+      when: {},
+      match: agent ? all(t('agent', 'is', agent), ...own) : rule.match,
+      route: rule.then === 'review' && group ? [{ group: group.name, approvals }] : [],
+    }
+  })
 }
 
 /** Templates of one area, or all, that say `text` somewhere in what `say` makes of them. */

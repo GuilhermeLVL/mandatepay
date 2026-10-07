@@ -26,7 +26,8 @@ const VIEWS: RulesPart[] = ['rules', 'people', 'templates', 'simulate', 'changes
 export function RulesView({ events, mandates, catalog, part, onPart, onTasks, onAgents, onError }: Props) {
   // The view and the agent in focus come from the address, so the browser's back button, a
   // reload and a link from another page all land on the same place.
-  const agent: AgentId | null = part === 'support' || part === 'buyer' ? part : null
+  // An address that is not one of the views names an agent, whose rules are shown.
+  const agent: AgentId | null = part && !(VIEWS as readonly string[]).includes(part) ? part : null
   const tab: RulesPart = (VIEWS as readonly string[]).includes(part ?? '') ? (part as RulesPart) : 'rules'
   // Asking for the view already on screen changes nothing, so an agent in focus stays in focus.
   const setTab = (next: RulesPart) => {

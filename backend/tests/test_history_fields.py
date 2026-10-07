@@ -25,7 +25,8 @@ HISTORY = [
     "recipient.sum_7d",
     "recipient.sum_30d",
 ]
-AGENTS = ["support", "buyer"]
+# The two built-in agents, and one the owner registered.
+AGENTS = ["support", "buyer", "payables"]
 
 
 def cond(field, op, value):
@@ -68,6 +69,15 @@ def paid(run_id, amount, at, payee=PAYEE, currency="USD"):
     return [entry("payment_executed", receipt, run_id, at)]
 
 
+def asked(run_id, to, amount, at, action="money_out", status="completed", currency="USD"):
+    """The log of one request of a registered agent of another run, and how it ended."""
+    sent = {"action": action, "amount": amount, "currency": currency, "recipient": to}
+    rows = [entry("request_decided", sent | {"verdict": "ALLOW", "reasons": []}, run_id, at)]
+    if status:
+        rows.append(entry("run_finished", {"status": status, "reason": None}, run_id, at))
+    return rows
+
+
 def stored(run_id, fields, status="completed", at=None):
     """A row of the run table."""
     return {
@@ -91,6 +101,19 @@ def assess(agent, match, events=(), runs=(), fields=None, to=PAYEE, currency="US
         made["decision"] = {"verdict": "REVIEW", "reasons": []}
         run = {"run_id": "run_now", "task": "", "fields": fields or {}}
         outcome = routing.assess(made, run, events, doc, NOW, trace, runs=lambda: runs)
+    elif agent == "payables":
+        sent = {"agent": agent, "action": "money_out", "amount": "60.00", "currency": currency}
+        sent |= {"recipient": to, "message": "", "fields": fields or {}}
+        outcome = routing.assess_request(
+            sent,
+            {"verdict": "REVIEW", "reasons": []},
+            doc,
+            NOW,
+            trace,
+            run_id="run_now",
+            events=lambda: events,
+            runs=lambda: runs,
+        )
     else:
         intent = {"amount": "60.00", "currency": currency, "justification": ""}
         intent["merchant_id"] = "datafeed" if to == PAYEE else "nobody"
@@ -139,14 +162,15 @@ def test_each_history_field_counts_what_both_agents_sent_the_recipient(agent):
         *paid("r2", "25.00", ago(days=10)),
         *call("r3", PAYEE, "5.00", ago(hours=3), verdict="REVIEW", answer="ana"),
         *paid("r4", "100.00", ago(days=31)),
+        *asked("r5", PAYEE, "7.00", ago(days=5)),
     ]
     seen = read(agent, events)
     assert seen["recipient.first_time"] is False
     assert seen["recipient.count_24h"] == 1
-    assert seen["recipient.count_7d"] == 2
-    assert seen["recipient.count_30d"] == 3
-    assert Decimal(seen["recipient.sum_7d"]) == Decimal("45.00")
-    assert Decimal(seen["recipient.sum_30d"]) == Decimal("70.00")
+    assert seen["recipient.count_7d"] == 3
+    assert seen["recipient.count_30d"] == 4
+    assert Decimal(seen["recipient.sum_7d"]) == Decimal("52.00")
+    assert Decimal(seen["recipient.sum_30d"]) == Decimal("77.00")
 
 
 @pytest.mark.parametrize("agent", AGENTS)
@@ -158,6 +182,7 @@ def test_a_window_includes_its_first_instant_and_nothing_before_it(agent, field,
     for make in (
         lambda at: call("r1", PAYEE, "40.00", at),
         lambda at: paid("r1", "40.00", at),
+        lambda at: asked("r1", PAYEE, "40.00", at),
     ):
         assert read(agent, make(ago(days=days)))[field] == 1
         assert read(agent, make(ago(days=days, seconds=1)))[field] == 0
@@ -189,6 +214,10 @@ def test_the_request_being_assessed_is_never_part_of_its_own_history(agent):
         call("r1", PAYEE, "40.00", ago(hours=1), verdict="REVIEW", answer="timeout"),
         # Allowed by the base rules, then refused by a conditional rule.
         call("r1", PAYEE, "40.00", ago(hours=1), blocked=True),
+        # Of a registered agent: refused, still waiting, or never finished.
+        asked("r1", PAYEE, "40.00", ago(hours=1), status="denied"),
+        asked("r1", PAYEE, "40.00", ago(hours=1), status=None),
+        asked("r1", PAYEE, "40.00", ago(hours=1), status="failed"),
     ],
 )
 def test_a_request_that_did_not_go_through_is_not_history(agent, history):
@@ -205,6 +234,7 @@ def test_a_request_that_did_not_go_through_is_not_history(agent, history):
         call("r1", PAYEE, "40.00", ago(hours=1), verdict="REVIEW", answer="ana"),
         call("r1", PAYEE, "40.00", ago(hours=1), verdict="REVIEW", answer="rule:Small refunds"),
         paid("r1", "40.00", ago(hours=1)),
+        asked("r1", PAYEE, "40.00", ago(hours=1)),
     ],
 )
 def test_a_request_the_rules_allowed_or_a_person_approved_is_history(agent, history):
@@ -214,11 +244,25 @@ def test_a_request_the_rules_allowed_or_a_person_approved_is_history(agent, hist
 
 
 @pytest.mark.parametrize("agent", AGENTS)
-def test_a_call_that_moved_no_money_makes_the_recipient_known_and_counts_nothing(agent):
-    invoice = call("r1", PAYEE, "40.00", ago(hours=1), tool="send_invoice", risk="customer_facing")
-    seen = read(agent, invoice)
-    assert seen["recipient.first_time"] is False
+@pytest.mark.parametrize(
+    "harmless",
+    [
+        # What the base rules let an agent do alone, naming whoever it likes.
+        call("r1", PAYEE, "40.00", ago(hours=1), tool="create_invoice", risk="draft"),
+        call("r1", PAYEE, "40.00", ago(hours=1), tool="send_invoice", risk="customer_facing"),
+        asked("r1", PAYEE, "40.00", ago(hours=1), action="draft"),
+        asked("r1", PAYEE, "40.00", ago(hours=1), action="customer_facing"),
+        asked("r1", PAYEE, "40.00", ago(hours=1), action="money_in"),
+    ],
+)
+def test_a_call_that_moved_no_money_does_not_make_the_recipient_known(agent, harmless):
+    seen = read(agent, harmless)
+    assert seen["recipient.first_time"] is True
     assert seen["recipient.count_30d"] == 0 and Decimal(seen["recipient.sum_30d"]) == 0
+    # So a rule about the first payment to someone new still catches the payment.
+    assert assess(agent, cond("recipient.first_time", "is", True), harmless)[0] is True
+    after = [*harmless, *paid("r2", "1.00", ago(minutes=5))]
+    assert read(agent, after)["recipient.first_time"] is False
 
 
 @pytest.mark.parametrize("agent", AGENTS)
@@ -229,26 +273,24 @@ def test_a_recipient_is_the_same_one_in_any_case(agent):
     ]
     seen = read(agent, events)
     assert seen["recipient.first_time"] is False and seen["recipient.count_24h"] == 2
-    if agent == "support":
+    if agent != "buyer":
         # However the request itself writes it.
         assert read(agent, events, to="BILLING@datafeed.EXAMPLE")["recipient.count_24h"] == 2
 
 
 @pytest.mark.parametrize("agent", AGENTS)
-def test_a_sum_leaves_out_another_currency_and_the_count_does_not(agent):
+def test_a_sum_adds_every_amount_whatever_its_currency(agent):
     events = [
         *paid("r1", "40.00", ago(hours=1)),
         *paid("r2", "25.00", ago(hours=2), currency="EUR"),
         *paid("r3", "5.00", ago(hours=3), currency="usd"),
-        # One that does not say its currency is summed as it is.
         *call("r4", PAYEE, "1.00", ago(hours=4), currency=None),
     ]
-    seen = read(agent, events)
-    assert seen["recipient.count_7d"] == 4 and Decimal(seen["recipient.sum_7d"]) == 46
-    euros = read(agent, events, currency="EUR")
-    assert euros["recipient.count_7d"] == 4 and Decimal(euros["recipient.sum_7d"]) == 26
-    unknown = read(agent, events, currency=None)
-    assert Decimal(unknown["recipient.sum_7d"]) == 71
+    # Nothing is converted and nothing is left out: splitting a total across currencies
+    # does not keep it low. Whatever currency the request being judged is in.
+    for currency in ("USD", "EUR", None):
+        seen = read(agent, events, currency=currency)
+        assert seen["recipient.count_7d"] == 4 and Decimal(seen["recipient.sum_7d"]) == 71
 
 
 @pytest.mark.parametrize("agent", AGENTS)
@@ -309,6 +351,37 @@ def test_seen_before_compares_without_case_or_the_space_around(agent):
 
 
 @pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize(
+    "disguised",
+    ["INV-7\u200b", "\u200bINV\u200d-7", "\ufeffINV-7", "ＩＮＶ-７", "INV-7\u00a0", "inv\u00ad-7"],
+)
+def test_seen_before_is_not_dodged_by_characters_that_do_not_show(agent, disguised):
+    runs = [stored("r1", {"invoice_number": "INV-7"})]
+    assert seen_before(agent, disguised, runs) is True
+    # And the other way round: the disguised one was sent first.
+    assert seen_before(agent, "INV-7", [stored("r1", {"invoice_number": disguised})]) is True
+
+
+@pytest.mark.parametrize("sent", ["partner ", " Partner", "part\u200bner", "ｐａｒｔｎｅｒ"])
+def test_a_text_test_is_not_dodged_by_space_or_characters_that_do_not_show(sent):
+    for match in (
+        cond("fields.channel", "is", "partner"),
+        cond("fields.channel", "in", ["partner", "marketplace"]),
+    ):
+        assert assess("support", match, fields={"channel": sent})[0] is True
+    assert (
+        assess("support", cond("fields.channel", "is_not", "partner"), fields={"channel": sent})[0]
+        is False
+    )
+
+
+def test_a_recipient_written_with_characters_that_do_not_show_is_the_same_one():
+    events = paid("r1", "40.00", ago(hours=1))
+    for to in (PAYEE + "\u200b", "billing@data\u200dfeed.example", " BILLING@datafeed.example"):
+        assert read("payables", events, to=to)["recipient.first_time"] is False
+
+
+@pytest.mark.parametrize("agent", AGENTS)
 @pytest.mark.parametrize("want", [True, False])
 def test_seen_before_on_a_field_the_request_did_not_send_is_false_either_way(agent, want):
     runs = [stored("r1", {"invoice_number": "INV-7"}), stored("r2", {})]
@@ -323,13 +396,13 @@ def test_a_blank_value_was_never_seen_before(agent):
 
 
 @pytest.mark.parametrize("agent", AGENTS)
-def test_seen_before_counts_every_other_run_but_a_refused_or_failed_one(agent):
-    for status in ("paid", "completed", "awaiting_approval", "running"):
+def test_seen_before_counts_every_other_run_but_a_refused_one(agent):
+    # A run that failed counts: the provider may have acted before the failure.
+    for status in ("paid", "completed", "awaiting_approval", "running", "failed"):
         assert seen_before(agent, "INV-7", [stored("r1", {"invoice_number": "INV-7"}, status)])
-    # What was never done is not a repeat, and trying again after a failure is not one either.
-    for status in ("denied", "failed"):
-        undone = [stored("r1", {"invoice_number": "INV-7"}, status)]
-        assert seen_before(agent, "INV-7", undone) is False
+    # What was never done is not a repeat.
+    undone = [stored("r1", {"invoice_number": "INV-7"}, "denied")]
+    assert seen_before(agent, "INV-7", undone) is False
     # The run being assessed is in the table with its own fields.
     own = [stored("run_now", {"invoice_number": "INV-7"}, "running")]
     assert seen_before(agent, "INV-7", own) is False

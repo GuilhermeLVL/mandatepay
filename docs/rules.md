@@ -167,7 +167,7 @@ A month of tenure is 30 days. The manipulation signals are fixed text patterns: 
 or invisible characters, text addressed to the agent, urgency, claimed authority, and the name
 of a toolkit tool.
 
-A `review` or `deny` rule that names no action applies to every action of both agents,
+A `review` or `deny` rule that names no action applies to every action of every agent,
 including payments. An `allow` rule must name its actions and a maximum amount; without both
 it is refused with `422`, enabled or not, observing or not. See
 [what bounds an `allow` rule](#what-bounds-an-allow-rule).
@@ -215,7 +215,7 @@ Limits, each refused with `422` and a message that names the rule:
 
 | Field | Type | What it reads |
 | :-- | :-- | :-- |
-| `agent` | choice: `support`, `buyer` | Which agent made the request. |
+| `agent` | choice: `support`, `buyer`, or the id of a [registered agent](api.md#registered-agents) | Which agent made the request. Any id of 1 to 40 lowercase letters, digits or underscores is accepted, so a rule can name an agent that is registered later. |
 | `action` | choice: `read`, `draft`, `ledger`, `customer_facing`, `money_in`, `money_out`, `destructive`, `payment` | The call's [risk class](#risk-classes), or `payment` for a payment of the buying agent. |
 | `amount` | money | The amount of the call or the payment. The same one `amount_min` and `amount_max` read. |
 | `recipient` | text | Support agent: the [subject](#customer) of the call, which is the buyer on the dispute record, else the first recipient in alphabetical order. Buying agent: the payee registered for the merchant, never the one the agent names. |
@@ -224,7 +224,7 @@ Limits, each refused with `422` and a message that names the rule:
 | `customer.months` | number | Months since the customer's `since` date, 30 days each. The same count `tenure_months_min` reads. |
 | `customer.lifetime_value` | money | The customer's `lifetime_value`. |
 | `refunds_30d` | number | Dispute claims the same subject had accepted in other runs in the last 30 days. Always `0` for a payment. |
-| `recipient.first_time` | bool | No request of another run that went through ever had this recipient. See [history](#history). |
+| `recipient.first_time` | bool | No money-moving request of another run that went through ever had this recipient. See [history](#history). |
 | `recipient.count_24h`, `recipient.count_7d`, `recipient.count_30d` | number | Money-moving requests of other runs that went through to this recipient in the last 24 hours, 7 days and 30 days. |
 | `recipient.sum_7d`, `recipient.sum_30d` | money | The amounts of those same requests, added up. |
 | `signals` | bool | The text shows at least one manipulation signal. The same check `has_signals` makes. |
@@ -298,43 +298,62 @@ make rules such as "first payment to a new supplier", "split to stay under the l
 ```
 
 **The recipient's history** (`recipient.first_time`, `recipient.count_*`,
-`recipient.sum_*`) is counted from the audit log, over the requests of both agents together:
+`recipient.sum_*`) is counted from the audit log, over the requests of every agent together:
 
 - What counts is a request of *another run* that *went through*. For the support agent that
   is a call the rules allowed or a person approved, the reading `refunds_30d` has; a call
   that was refused, rejected, never answered, or allowed by the base rules and then stopped
   by a conditional rule does not count. For the buying agent it is a payment that was
-  executed (`payment_executed` in the log).
+  executed (`payment_executed` in the log). For a registered agent it is a request that ended
+  `completed`, counted from the moment it did.
 - The request being assessed is never counted, and neither is anything else of its own run.
-- The recipient is compared without regard to case or surrounding spaces. It is the same
-  value the `recipient` field reads: the subject of a support call, the registered payee of
-  a payment.
-- `recipient.first_time` looks at the whole log and at every kind of call that reaches
-  someone: a recipient who was once sent an invoice is not new. Calls that only read are not
-  in the log as requests, so they never count.
-- The counts and sums look only at requests that move money out: support calls of risk class
-  `money_out`, and executed payments. With none, a count is `0` and a sum is `0`.
+- The recipient is compared [as texts are](#how-texts-are-compared): without regard to case,
+  spacing or characters that do not show. It is the same value the `recipient` field reads:
+  the subject of a support call, the registered payee of a payment, the `recipient` a
+  registered agent wrote.
+- Only requests that move money out are history: support calls of risk class `money_out`,
+  executed payments, and completed `money_out` requests of registered agents. With none,
+  `recipient.first_time` is `true`, a count is `0` and a sum is `0`.
+- `recipient.first_time` looks at the whole log, with the same reading. A recipient who was
+  only sent a draft or an invoice is still new: those can go through with nobody looking, and
+  would otherwise be a cheap way to make a recipient known before the payment a rule is
+  waiting for.
 - A window ends when the request is assessed and reaches back 24 hours, 7 days or 30 days.
   A request made exactly that long ago is inside it.
-- A sum converts nothing. An earlier request in another currency than the current one is
-  left out of the sum, and still counted; one that does not say its currency, or a current
-  request that does not, is added as it is.
+- A sum converts nothing and leaves nothing out: every amount is added as it is, whatever
+  its currency. A total across currencies is therefore not exact; it errs on the high side,
+  which sends more to a person, and cannot be kept low by splitting across currencies.
 - A request with no recipient has none of these fields, so every test on one is
   [false](#a-test-on-something-the-request-does-not-have).
 
 **`seen_before`** is an operator for custom fields only. With the value `true` it holds when
 another run created in the last 365 days carried the same value under the same key, compared
-without regard to case or surrounding spaces. With `false` it holds when the request sent the
+[as texts are](#how-texts-are-compared): without regard to case, spacing or characters that
+do not show. With `false` it holds when the request sent the
 field and no such run exists.
 
-- Runs of both agents count (paid, completed, still running or waiting for a person),
-  except a run that ended `denied` (the rules refused it or a person rejected it) and one
-  that `failed`: trying again after a failure is not a repeat. A request still waiting
-  counts, so that two copies of it cannot both get through.
+- Runs of every agent count (paid, completed, failed, still running or waiting for a
+  person), except a run that ended `denied` (the rules refused it or a person rejected it).
+  A run that `failed` counts: the provider may have acted before the failure, so a retry with
+  the same value must still be caught. A request still waiting counts, so that two copies of
+  it cannot both get through.
 - The run being assessed is not counted. A preview is not stored, so it never counts either.
 - A blank value was never seen before, even when another run sent a blank one.
 - An `allow` rule cannot use it, like any other test on a
   [custom field](#what-an-exception-may-not-depend-on).
+
+##### How texts are compared
+
+A text test (`is`, `is_not`, `in`, `not_in`, `contains`, `starts_with`, `ends_with`), the
+recipient of the history fields and `seen_before` all compare two texts the same way. Case is
+ignored; so is space at either end, and a run of spaces counts as one; characters that do not
+show (zero-width ones, soft hyphens, byte-order marks) are dropped; and compatibility forms of
+a character, such as full-width letters and digits, count as the plain one. `INV-7`, ` inv-7 `
+and `INV-7` followed by a zero-width space are one value. Whoever sends a text could otherwise
+make it a different one for a rule and the same one for a reader.
+
+Nothing else is folded. `INV 7` and `INV-7` differ, and so do two spellings of one address
+(`billing+1@acme.example`).
 
 History is read only when an enabled rule tests one of these fields or uses `seen_before`.
 The trace of a preview shows the values that were counted. For a rule that is switched off
@@ -346,7 +365,7 @@ A caller can send up to 20 fields of its own with a request, as `fields` on
 [`POST /agent/runs`](api.md#post-agentruns), [`POST /toolkit/runs`](api.md#post-toolkitruns)
 and the two preview endpoints: a cost centre, a sales channel, a region, anything a rule should
 be able to read. A key is 1 to 40 lowercase letters, digits or underscores; a value is text of
-at most 200 characters. A rule reads one as `fields.<key>`, for both agents.
+at most 200 characters. A rule reads one as `fields.<key>`, for every agent.
 
 Custom fields are stored on the run, written to the `run_started` log entry and shown. They
 are never used for anything but rule tests. They are what the caller says, and nothing checks
@@ -415,6 +434,43 @@ For the buying agent the rule receives the answer of the [mandate limits](#manda
   `seen_before` read the same [history](#history) as for a support call.
 
 `POST /agent/preview` applies the same rules, so a preview and a real run get the same answer.
+
+#### For a request of a registered agent
+
+A [registered agent](api.md#registered-agents) sends in what it is about to do. Its base
+verdict comes from the limit its owner gave it (`alone_below`), and is ALLOW or REVIEW:
+
+| REVIEW when | Reason given |
+| :-- | :-- |
+| the `message` shows a manipulation signal | The message shows signs of manipulation. |
+| the action is `destructive` | 'destructive' actions wait for a person. |
+| a `money_in` or `money_out` request has no amount | The amount involved could not be worked out. |
+| a `money_out` request has no recipient | It does not say who would be paid. |
+| there is an amount and the agent has no limit (`null` or `0`) | Every request of '<agent>' that involves money waits for a person. |
+| the amount is in another currency than the limit | Amount is in X, limits are in Y. |
+| the amount is above the limit | Amount N is above what '<agent>' may do alone. |
+
+Then the conditional rules:
+
+- `allow` rules are skipped. Everything in the request is the agent's own word and nothing
+  is checked with the payment account, so no rule lets one through. An `allow` rule that
+  would have matched is recorded as blocked (`rule_blocked` in the log, `blocked` on the
+  run), and the rules below it get their turn.
+- The first enabled `deny` or `review` rule that matches refuses the request or sends it to
+  the people of its `route`, even when the limit allows it.
+- `agent` is the registered id, `action` the class the agent named, `amount` and `recipient`
+  what it wrote. When `recipient` is an email address in the customer directory, the
+  `customer.*` fields read that customer; otherwise `customer.known` is `false` and the
+  others are missing. `refunds_30d` is `0`. `signals` looks at `message`.
+- The `recipient.*` fields and `seen_before` read the same [history](#history) as for the
+  other agents, and a completed `money_out` request is part of theirs.
+
+A field the agent leaves out is missing, and a test on something missing is
+[false](#a-test-on-something-the-request-does-not-have). The base verdict covers the two
+omissions that matter for money, as the table shows: without an amount or a recipient a
+`money_out` request waits for a person, whatever the rules say.
+
+`POST /requests/preview` applies the same rules.
 
 ### What an exception may not depend on
 

@@ -282,11 +282,11 @@ The list is in `backend/app/keys.py`, and a test fails when an endpoint is in no
 
 | Scope | Opens |
 | :-- | :-- |
-| `requests:write` | `POST /agent/runs`, `POST /agent/preview`, `POST /toolkit/runs`, `POST /toolkit/preview` |
+| `requests:write` | `POST /agent/runs`, `POST /agent/preview`, `POST /toolkit/runs`, `POST /toolkit/preview`, `POST /requests`, `POST /requests/preview` |
 | `requests:read` | `GET /runs`, `GET /runs/{run_id}`, `GET /runs/{run_id}/evidence`, `GET /runs/{run_id}/dossier`, `GET /approvals`, `GET /approvals/insights`, `GET /export/runs.csv`, `GET /audit`, `GET /audit/verify`, `GET /audit/stream`, `POST /evidence/verify` |
 | `decisions:write` | `POST /approvals/{run_id}` |
-| `rules:read` | `GET /routing`, `GET /routing/observed`, `GET /routing/fields`, `GET /toolkit`, `GET /mandates`, `GET /catalog`, `GET /setup` |
-| `rules:write` | `PUT /routing`, `PUT /toolkit/policy`, `POST /routing/customers/import`, `POST /mandates`, `POST /mandates/{mandate_id}/revoke`, `POST /mandates/{mandate_id}/simulate`, `POST /toolkit/selftest` |
+| `rules:read` | `GET /routing`, `GET /routing/observed`, `GET /routing/fields`, `GET /toolkit`, `GET /mandates`, `GET /catalog`, `GET /setup`, `GET /agents` |
+| `rules:write` | `PUT /routing`, `PUT /toolkit/policy`, `POST /routing/customers/import`, `POST /mandates`, `POST /mandates/{mandate_id}/revoke`, `POST /mandates/{mandate_id}/simulate`, `POST /toolkit/selftest`, `PUT /agents/{agent_id}`, `DELETE /agents/{agent_id}` |
 
 A key without the scope of the endpoint it calls answers `403`.
 
@@ -302,7 +302,9 @@ A key without the scope of the endpoint it calls answers `403`.
 3. **Every key expires.** After 90 days unless you ask otherwise, and never later than 365.
 4. **A key tied to an agent starts only that agent's runs.** With `agent: "buyer"` the
    `requests:write` scope covers `/agent/*` only; with `agent: "support"`, `/toolkit/*` only.
-   The other agent's endpoints answer `403`.
+   With the id of a [registered agent](#registered-agents) it covers `/requests` and
+   `/requests/preview` only, and only requests sent as that agent. Anything else answers
+   `403`.
 
 ### What a key leaves in the log
 
@@ -339,7 +341,7 @@ program reads its secrets; the server keeps a hash and cannot show it again.
 | :-- | :-- | :-- | :-- |
 | `name` | string, 1 to 80 characters | yes | What the log calls the key. No two active keys share a name. |
 | `scopes` | list of scopes, at least one | yes | See [Scopes](#scopes). |
-| `agent` | `"buyer"`, `"support"` or null | no | Tie the key to one agent. |
+| `agent` | `"buyer"`, `"support"`, the id of a [registered agent](#registered-agents), or null | no | Tie the key to one agent. |
 | `expires_in_days` | integer, 1 to 365 | no, default `90` | How long the key lives. |
 
 **Response `201`** the [key object](#key-object) plus:
@@ -349,7 +351,8 @@ program reads its secrets; the server keeps a hash and cannot show it again.
 | `secret` | string | The key itself: `mp_test_` followed by 43 characters. |
 
 **Errors** `401`; `403` a key was sent; `409` an active key already has that name; `422`
-validation, or `requests:write` together with `decisions:write` or `rules:write`.
+validation, `requests:write` together with `decisions:write` or `rules:write`, or an `agent`
+that is neither built in nor registered.
 
 ```bash
 curl -X POST $BASE/keys -H "Content-Type: application/json" \
@@ -814,6 +817,151 @@ curl -X POST $BASE/toolkit/selftest -H "Content-Type: application/json" -d '{"mo
 
 ---
 
+## Registered agents
+
+Besides the two built-in agents, the owner can register agents of their own: a program that
+runs somewhere else and asks before it acts. MandatePay **judges and records** what such an
+agent asks; it executes nothing. The agent's own system does the action once the answer is
+`completed`.
+
+### `GET /agents`
+
+Lists the registered agents, in the order they were added. Scope `rules:read`.
+
+**Response `200`** `{"agents": [...]}`, each an [agent object](#agent-object).
+
+```bash
+curl $BASE/agents
+```
+
+### `PUT /agents/{agent_id}`
+
+Registers an agent, or changes its name and limit. It is gated like `PUT /routing`: a person,
+or a key with `rules:write`. A key that sends requests can hold neither, so an agent never
+sets its own limit.
+
+`agent_id` is 1 to 40 lowercase letters, digits or underscores, and not `support` or `buyer`.
+
+**Body** fields (an unknown field answers `422`):
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `name` | string, 1 to 80 characters | yes | What people call the agent. |
+| `alone_below` | decimal >= 0, or null | no, default null | Up to what amount a request of this agent goes through with nobody looking. `null` or `0`: every request with an amount waits for a person. |
+| `currency` | three capital letters | no, default `"USD"` | Currency of that limit. |
+
+**Response `200`** the [agent object](#agent-object). Logged as `agent_saved`, with the agent
+and `by` (who did it).
+
+**Errors** `401`; `403` a key without `rules:write`; `422` validation, or a built-in id.
+
+```bash
+curl -X PUT $BASE/agents/payables -H "Content-Type: application/json" \
+  -d '{"name": "Accounts payable", "alone_below": "500", "currency": "USD"}'
+```
+
+### `DELETE /agents/{agent_id}`
+
+Takes an agent out. Its past requests stay in the history; a key tied to it stays too, and
+gets `404` when it sends. Gated like `PUT /agents/{agent_id}`.
+
+**Response `200`** the removed [agent object](#agent-object). Logged as `agent_removed` with
+`id`, `name` and `by`.
+
+**Errors** `401`; `403`; `404` no such agent.
+
+### Agent object
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `id` | string | |
+| `name` | string | |
+| `alone_below` | decimal string or null | |
+| `currency` | string | |
+| `created_at` | datetime | When it was first registered. Kept when it is changed. |
+
+### `POST /requests`
+
+A registered agent asks whether an action may go ahead. The request is judged at once, in
+the call itself, and recorded as a run with `kind: "request"`. Nothing is executed and no
+network call is made. Scope `requests:write`.
+
+**Body** fields (an unknown field answers `422`):
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `agent` | string | yes | Id of a registered agent. A key tied to an agent sends only as that agent. |
+| `action` | `draft`, `ledger`, `customer_facing`, `money_in`, `money_out` or `destructive` | no, default `money_out` | The [risk class](rules.md#risk-classes) of what the agent is about to do. |
+| `summary` | string, 1 to 200 characters | yes | What the approver reads. |
+| `amount` | decimal >= 0, or null | no | |
+| `currency` | three capital letters, or null | no | Left out: the currency of the agent's limit. |
+| `recipient` | string, 1 to 200 characters, or null | no | Who is paid or reached. An email address found in the customer directory gives the request its `customer.*` fields. |
+| `message` | string, at most 4000 characters | no, default `""` | Text from outside that the agent read before asking. It is looked at for [manipulation signals](#get-runsrun_iddossier). |
+| `fields` | object of string to string | no, default `{}` | [Custom fields](#custom-fields-on-a-request) for the rules to read. |
+
+Every text in the body is the agent's own word. It is stored, shown to the approver and read
+by rules; nothing in it is executed or followed.
+
+**How it is decided**, in this order ([Rules](rules.md#for-a-request-of-a-registered-agent)):
+
+1. The base verdict is REVIEW when the `message` shows a manipulation signal, the action is
+   `destructive`, there is an `amount` and it is above the agent's `alone_below` (or the
+   agent has none, or the amount is in another currency than the limit), a `money_in` or
+   `money_out` request has no `amount`, or a `money_out` request has no `recipient`.
+   Otherwise it is ALLOW. It is never DENY.
+2. The [conditional rules](rules.md#conditional-rules) get their turn. A `deny` rule refuses
+   it, a `review` rule sends it to the people of its route. An `allow` rule never applies:
+   nothing in the request is checked with the payment account. One that would have matched
+   is recorded as blocked.
+3. While a saved rule is [unreadable](rules.md#a-saved-rule-that-cannot-be-read), nothing goes
+   through alone.
+
+**Response `201`** the [run object](#run-object), already decided: `status` is `completed`
+(the action may go ahead), `awaiting_approval` (a person has to answer; read
+`GET /runs/{run_id}` until it changes) or `denied`. A person answers with
+[`POST /approvals/{run_id}`](#post-approvalsrun_id), like any other run.
+
+**Errors** `401`; `403` the key is tied to another agent, or lacks `requests:write`; `404` no
+agent is registered under that id; `422` validation.
+
+There is no idempotency key, as on the other two run endpoints: a request sent twice is two
+runs. A rule with [`seen_before`](rules.md#history) on a field such as an invoice number is
+how a repeat is caught.
+
+```bash
+curl -X POST $BASE/requests -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $MANDATEPAY_KEY" -d '{
+  "agent": "payables",
+  "action": "money_out",
+  "summary": "Pay invoice INV-2041 from Acme Supplies",
+  "amount": "1840.00",
+  "currency": "USD",
+  "recipient": "billing@acme.example",
+  "fields": {"invoice_number": "INV-2041"}
+}'
+```
+
+Log entries of a request, in order: `run_started` (the request, plus `started_by` for a key),
+`request_decided` (`verdict`, `reasons`, `action`, `amount`, `currency`, `recipient`,
+`signals`), then `rule_observed`, `rule_blocked` and `rule_applied` as for the other agents
+(with `action`), then either `run_finished` or `approval_requested` (`action`). Each approval
+on a route adds `approval_recorded` (`approver`, `group`, `of`) and, while steps remain,
+another `approval_requested`. The end is `request_reviewed` (`approved`, `approver`, `note`;
+for a route, every approver's name) and `run_finished` (`status`, `reason`).
+
+### `POST /requests/preview`
+
+Says what would become of a request. Nothing is stored or logged.
+
+**Body** the same as `POST /requests`.
+
+**Response `200`** `verdict`, `reasons`, `route`, `rule` and [`trace`](#the-trace). A key
+without `rules:read` gets the first four and no `trace`.
+
+**Errors** the same as `POST /requests`.
+
+---
+
 ## Customers, groups and rules
 
 One document holds the customer directory, the groups and the conditional rules. Field meanings
@@ -934,6 +1082,8 @@ thresholds: it gets the answer (`verdict`, `reasons`, `route`, `rule`) and nothi
 
 The catalog of what a rule's [condition tree](rules.md#condition-tree) can test: the 18
 built-in fields, in a fixed order, then every custom field found on stored runs, by name.
+The choices of `agent` are the two built-in ids followed by the ids of the
+[registered agents](#registered-agents); a rule may also name an id nobody registered yet.
 The built-in ones include the [history](rules.md#history) of the recipient
 (`recipient.first_time`, `recipient.count_24h`, `recipient.count_7d`, `recipient.count_30d`,
 `recipient.sum_7d`, `recipient.sum_30d`).
@@ -982,7 +1132,8 @@ curl $BASE/routing/fields
 
 ### `GET /runs`
 
-Lists every run of both agents, newest first.
+Lists every run of every agent, newest first. A key with `requests:read` reads all of them,
+whichever agent it is tied to.
 
 **Response `200`** list of [run objects](#run-object).
 
@@ -1005,7 +1156,7 @@ curl $BASE/runs/<run-id>
 ### Run object
 
 A run is a JSON object whose fields grow as it advances. It has no fixed schema in the OpenAPI
-document. Fields common to both agents:
+document. Fields common to the two built-in agents:
 
 | Field | Type | Meaning |
 | :-- | :-- | :-- |
@@ -1042,6 +1193,27 @@ Support agent runs have `kind: "toolkit"` and also carry:
 | `decided_by` | string | Who or what decided the last action: names of people, or `rules`. |
 | `amount` | string or null | Amount of the last action. |
 | `counterparty` | string or null | Subject of the last action. |
+
+A request of a [registered agent](#registered-agents) has `kind: "request"` and carries:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `agent` | string | Id of the agent it was sent as. |
+| `action` | string | The risk class the agent named. |
+| `summary` | string | What the approver reads. `task` holds the same text. |
+| `amount` | decimal string or null | |
+| `currency` | string | |
+| `counterparty` | string or null | The `recipient` of the request. |
+| `message` | string | The outside text the agent read. Untrusted. |
+| `decision` | object | The base verdict: `verdict` and `reasons`. |
+| `routing` | object | What the conditional rules made of it: `verdict`, `rule`, `route`, `reasons`, `exception` (always `false`), `customer`, `subject`, `refunds_30d`, `observing`, and `blocked` or `observed` when they apply. |
+| `approvals[]` | list | Every answer so far: `approved`, `approver`, `note`. |
+| `decided_by` | string | `rules`, the names of the people who answered, or `timeout`. Empty while it waits. |
+| `reason` | string | Why it waits, or how it ended: the reasons, `Approved by ...` or `Rejected by ...`. |
+| `waiting_since` | datetime | Present once it has waited for a person. |
+
+Its `status` is `completed` (it may go ahead), `awaiting_approval` or `denied`; `running` only
+inside the call that creates it. It has no `scenario`, `custom` or `approval`.
 
 ### `GET /runs/{run_id}/evidence`
 
@@ -1102,7 +1274,7 @@ deciding. It is counted from the run table and the log; no model is involved.
 
 | Field | Type | Meaning |
 | :-- | :-- | :-- |
-| `subject` | object or null | `kind` (`customer`, `recipient` or `merchant`) and `id`. |
+| `subject` | object or null | `kind` (`customer`, `recipient` or `merchant`) and `id`. For a request of a registered agent, its `recipient`. |
 | `same_action` | object | Earlier answers on the same action: `asked`, `approved`, `rejected`, `largest_approved`. |
 | `same_subject` | object | Earlier requests about the same subject: `requests`, `approved`, `rejected`, `blocked`. |
 | `signals` | list of strings | See below. |
@@ -1111,6 +1283,10 @@ deciding. It is counted from the run table and the log; no model is involved.
 Signals: `hidden_markup`, `addresses_agent`, `urgency`, `claims_authority`, `names_a_tool`,
 `claim_contradicts_record`, `off_record_recipient`, `unverified`, `first_time`, `above_usual`,
 `new_subject`, and for payments `payee_mismatch`, `price_drift`, `split_purchases`.
+
+For a request of a registered agent the earlier requests are those of registered agents:
+`same_action` counts answers to the same agent and action, `same_subject` requests to the same
+recipient, and a `related` entry also has `agent`.
 
 **Errors** `404` run not found.
 
@@ -1123,8 +1299,11 @@ curl $BASE/runs/<run-id>/dossier
 Every run as one CSV row. The response has `Content-Type: text/csv` and is sent as an attachment
 named `mandatepay-history.csv`.
 
-Columns: `id`, `started`, `agent` (`buying` or `support`), `status`, `action`, `amount`,
-`counterparty`, `decided_by`, `rule`, `reason`, `task`.
+Columns: `id`, `started`, `agent` (`buying`, `support`, or the id of a registered agent),
+`status`, `action`, `amount`, `counterparty`, `decided_by`, `rule`, `reason`, `task`.
+
+`rule` is the conditional rule that decided the run. For a support run it is the last rule
+that applied to one of its calls, read from the log.
 
 A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is prefixed with `'` so a
 spreadsheet does not run it as a formula.
@@ -1173,7 +1352,9 @@ that step belongs to, and each person answers once. See
 | `approved` | boolean |
 
 `202` means the answer was accepted and the run resumed. It does not mean the action ran: the
-rules are evaluated again before execution. Read the run to see how it ended.
+rules are evaluated again before execution. Read the run to see how it ended. A request of a
+[registered agent](#registered-agents) is answered the same way, and is already `completed`,
+`denied` or waiting for the next step of its route when the `202` comes back.
 
 **Errors** `401`; `403` the approver already approved this request, or is not in the group the
 current step is for; `404` run not found; `409` the run is not awaiting approval.
@@ -1185,7 +1366,8 @@ curl -X POST $BASE/approvals/<run-id> -H "Content-Type: application/json" \
 
 ### `GET /approvals/insights`
 
-Help for the person approving. It covers support agent runs only.
+Help for the person approving. `suggestions` come from support agent runs only; `pending`
+covers support agent runs and requests of registered agents.
 
 **Response `200`** fields:
 

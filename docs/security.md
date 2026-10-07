@@ -49,6 +49,18 @@ These hold for requests that go through MandatePay. Each one names where the cod
 | A request nobody answers is refused after `APPROVAL_TTL_HOURS`. | `Runtime.expire_stale` |
 | Every decision, answer and execution is appended to the hash-chained log. | `Store.emit` |
 
+### Registered agents
+
+| Guarantee | Where |
+| :-- | :-- |
+| A request is `completed` only two ways: the base verdict and every rule allowed it, or every step of its route was approved by a person entitled to that step. | `Runtime.start_request`, `Runtime._answer_request` in `backend/app/service.py` |
+| No `allow` rule lets a request through, and while a saved rule is unreadable nothing goes through alone. | `assess_request`, `_held` in `backend/app/routing.py` |
+| Leaving out the amount or the recipient of a `money_out` request sends it to a person. | `judge` in `backend/app/agents.py` |
+| A key tied to an agent sends only as that agent, and only through `/requests`. | `keys.refusal`, `sender` in `backend/app/main.py` |
+| The key that sends requests can never approve, change rules or register agents. | Scopes in `backend/app/keys.py`; `requests:write` excludes `decisions:write` and `rules:write` |
+| Nothing a request carries is executed, followed or sent anywhere: its texts are stored, shown and tested by rules, with fixed size limits. No network call is made for a request. | `RequestCreate` in `backend/app/agents.py` |
+| A waiting request survives a restart: its whole state is its row in the run table. | `Runtime.start_request` |
+
 ### Buying agent
 
 | Guarantee | Where |
@@ -299,6 +311,23 @@ because a packet holds the entries of one run only.
 
 ### Rules
 
+- **A request of a registered agent is the agent's own word.** MandatePay does not execute
+  it and checks none of it with the payment account: the amount, the recipient and the class
+  of action are what the agent wrote. An agent that asks for one thing and does another is
+  not stopped here. The same goes for what it leaves out: without `message` there is no
+  manipulation signal, and a rule that tests a field the request does not carry does not
+  match. The base verdict covers a missing amount or recipient on `money_out`; a `deny` rule
+  on a missing field is still avoided, and the request then goes to a person instead.
+- **The recipient of a registered agent's request is free text.** History is counted per
+  recipient as written, apart from case, spacing and invisible characters. Two spellings of
+  one payee (`billing@acme.example`, `billing+1@acme.example`) are two recipients, so
+  `recipient.count_*` and `recipient.sum_*` rules can be avoided by varying it; a rule on
+  `recipient.first_time` then catches each new spelling.
+- **A key tied to no agent sends as any registered agent**, so it can pick the one with the
+  highest limit, and a rule on `agent` does not hold it. Tie each agent's key to its agent.
+- **History counts what went through, not what is waiting.** Several requests to one
+  recipient sent while none is decided each see the same counts and sums. Each still goes to
+  a person if it would alone.
 - **A purchase at an allowed merchant, inside every limit, for the wrong product passes.** The
   rules check who is paid and how much, not whether the purchase was wise.
 - **Manipulation signals are fixed text patterns**, mostly English with a few Portuguese

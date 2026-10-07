@@ -1,6 +1,6 @@
 """Who the customer is, who decides, and rules with conditions.
 
-Sits on top of the guard's verdict for the support agent: a rule can send a request to a group,
+Sits on top of the base verdict of each agent: a rule can send a request to a group,
 ask for more than one person, refuse it, or let it through as an exception. It can never lift a
 denial by the base policy, and an exception does not apply to a request that could not be
 confirmed with PayPal or whose message shows signs of manipulation. No model is involved.
@@ -17,6 +17,7 @@ from the audit log and the run table, and only when an enabled rule tests them.
 import json
 import logging
 import re
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -63,6 +64,8 @@ OPS: dict[str, tuple[str, ...]] = {
 SEEN_BEFORE = "seen_before"
 SEEN_DAYS = 365
 AGENTS = ("support", "buyer")
+# The id of an agent the owner registers. A rule may name one that is registered only later.
+AGENT_ID = r"[a-z0-9_]{1,40}"
 TIERS = ("standard", "premium", "enterprise")
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 # A custom field is read as `fields.<key>`.
@@ -78,11 +81,13 @@ class FieldSpec:
     choices: tuple[str, ...] | None = None
     # Lowest and highest value of a number that has them.
     span: tuple[int, int] | None = None
+    # For a choice whose list is not closed: what any other value has to look like.
+    pattern: str | None = None
 
 
 # The one list of fields: what a rule may test, how a test is evaluated, what the catalog shows.
 FIELDS: tuple[FieldSpec, ...] = (
-    FieldSpec("agent", "choice", AGENTS),
+    FieldSpec("agent", "choice", AGENTS, pattern=AGENT_ID),
     FieldSpec("action", "choice", ACTIONS),
     FieldSpec("amount", "money"),
     FieldSpec("recipient", "text"),
@@ -159,14 +164,18 @@ def _value_needed(spec: FieldSpec, op: str, value: Any) -> str | None:
         return None if number is not None else "a number"
     if spec.type == "choice":
         options = ", ".join(spec.choices or ())
+        if spec.pattern:
+            options += ", or the id of a registered agent"
+
+        def listed(v: Any) -> bool:
+            if not isinstance(v, str):
+                return False
+            return v in (spec.choices or ()) or bool(spec.pattern and re.fullmatch(spec.pattern, v))
+
         if many:
-            fits = _texts(value) and all(v in (spec.choices or ()) for v in value)
+            fits = _texts(value) and all(listed(v) for v in value)
             return None if fits else f"a list of: {options}"
-        return (
-            None
-            if isinstance(value, str) and value in (spec.choices or ())
-            else (f"one of: {options}")
-        )
+        return None if listed(value) else f"one of: {options}"
     if many:
         fits = _texts(value)
         return (
@@ -510,8 +519,11 @@ def demo() -> Routing:
     )
 
 
-def catalog(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every field a test can read: the built-in ones, then the custom ones seen on `runs`."""
+def catalog(runs: list[dict[str, Any]], agents: list[str] | None = None) -> list[dict[str, Any]]:
+    """Every field a test can read: the built-in ones, then the custom ones seen on `runs`.
+
+    `agents` are the ids of the registered agents, listed after the two built-in ones.
+    """
 
     def row(spec: FieldSpec, **more: Any) -> dict[str, Any]:
         return {
@@ -530,6 +542,9 @@ def catalog(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for key, value in (fields if isinstance(fields, dict) else {}).items():
             sent.setdefault(key, []).append(str(value))
     rows = [row(spec) for spec in FIELDS]
+    for entry in rows:
+        if entry["name"] == "agent":
+            entry["choices"] = list(dict.fromkeys([*AGENTS, *(agents or [])]))
     for key in sorted(sent):
         spec = field_spec(CUSTOM + key)
         if spec is not None:
@@ -553,8 +568,16 @@ def _facts(now: datetime, fields: Any, **known: Any) -> dict[str, Any]:
 
 
 def _same(value: Any) -> str:
-    """A recipient or a custom field's value as it is compared with an earlier one."""
-    return str(value).strip().casefold()
+    """A text as it is compared with another: a recipient, a custom field's value, a test.
+
+    Case, the space around and between words, characters that do not show and the look-alike
+    forms of a letter are all left out of it: whoever sends the text could otherwise make it
+    a different one for a rule and the same one for a reader.
+    """
+    shown = "".join(
+        c for c in unicodedata.normalize("NFKC", str(value)) if unicodedata.category(c) != "Cf"
+    )
+    return " ".join(shown.split()).casefold()
 
 
 def _when(moment: datetime) -> datetime:
@@ -575,11 +598,12 @@ def _needs(routing: "Routing") -> tuple[bool, set[str]]:
 
 
 def _went_through(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any]]:
-    """Every request of another run that went through, of both agents.
+    """Every request of another run that went through, of every agent.
 
     For the support agent that is a call the rules allowed or a person approved, the same
     reading `refunds_30d` has; a call that only reads is never in the log as one. For the
-    buying agent it is a payment that was executed.
+    buying agent it is a payment that was executed. For a registered agent it is a request
+    that ended `completed`, at the moment it did.
     """
     rows = [
         {
@@ -604,32 +628,50 @@ def _went_through(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any
                     "money": True,
                 }
             )
+    asked: dict[str | None, dict[str, Any]] = {}
+    for event in events:
+        if event.run_id == skip_run:
+            continue
+        if event.type == "request_decided":
+            asked[event.run_id] = event.payload
+        elif event.type == "run_finished" and event.run_id in asked:
+            if event.payload.get("status") != "completed":
+                continue
+            sent = asked[event.run_id]
+            rows.append(
+                {
+                    "at": _when(event.ts),
+                    "recipient": sent.get("recipient"),
+                    "amount": _amount(sent.get("amount")),
+                    "currency": sent.get("currency"),
+                    "money": sent.get("action") == Risk.MONEY_OUT,
+                }
+            )
     return rows
 
 
-def _recipient_history(
-    rows: list[dict[str, Any]], recipient: str, currency: Any, now: datetime
-) -> dict[str, Any]:
-    """What earlier requests say about one recipient. A window includes its first instant."""
-    same = [r for r in rows if r["recipient"] and _same(r["recipient"]) == _same(recipient)]
+def _recipient_history(rows: list[dict[str, Any]], recipient: str, now: datetime) -> dict[str, Any]:
+    """What earlier requests say about one recipient. A window includes its first instant.
+
+    Only a request that moved money is history. One that did not, a draft or an invoice the
+    base rules let through alone, would otherwise be a cheap way to make a recipient known
+    before the payment a rule is waiting for.
+    """
+    same = [
+        r
+        for r in rows
+        if r["money"] and r["recipient"] and _same(r["recipient"]) == _same(recipient)
+    ]
     now = _when(now)
-    mine = str(currency).upper() if currency else None
 
     def within(days: int) -> list[dict[str, Any]]:
-        return [r for r in same if r["money"] and r["at"] >= now - timedelta(days=days)]
+        return [r for r in same if r["at"] >= now - timedelta(days=days)]
 
     def total(days: int) -> Decimal:
-        # Nothing is converted. Where both this request and an earlier one say their currency
-        # and the two differ, the earlier one is left out of the sum; it is still counted.
-        return sum(
-            (
-                r["amount"]
-                for r in within(days)
-                if r["amount"] is not None
-                and (not mine or not r["currency"] or str(r["currency"]).upper() == mine)
-            ),
-            Decimal(0),
-        )
+        # Nothing is converted and nothing is left out: every amount is added as it is,
+        # whatever its currency. Leaving another currency out would let a total be kept low
+        # by splitting across currencies; too high a total only sends more to a person.
+        return sum((r["amount"] for r in within(days) if r["amount"] is not None), Decimal(0))
 
     return {
         "recipient.first_time": not same,
@@ -646,19 +688,15 @@ def _seen(
 ) -> dict[str, set[str]]:
     """The values other runs of the last year carried for each of `keys`.
 
-    A run that was refused or that failed does not count: what was never done is not a
-    repeat, and trying again after a failure is not one either. One that is still waiting
-    does, so that two copies of a request cannot both get through.
+    A run that was refused does not count: what was never done is not a repeat. One that
+    failed does, because the provider may have acted before the failure, and one that is still
+    waiting does, so that two copies of a request cannot both get through.
     """
     since = _when(now) - timedelta(days=SEEN_DAYS)
     seen: dict[str, set[str]] = {key: set() for key in keys}
     for run in runs:
         fields = run.get("fields")
-        if (
-            run["id"] == skip_run
-            or run["status"] in ("denied", "failed")
-            or not isinstance(fields, dict)
-        ):
+        if run["id"] == skip_run or run["status"] == "denied" or not isinstance(fields, dict):
             continue
         if _when(datetime.fromisoformat(run["created_at"])) < since:
             continue
@@ -671,7 +709,6 @@ def _history(
     routing: "Routing",
     now: datetime,
     recipient: str | None,
-    currency: Any,
     skip_run: str,
     events: Callable[[], list[AuditEvent]] | None,
     runs: Callable[[], list[dict[str, Any]]] | None,
@@ -685,7 +722,7 @@ def _history(
     facts: dict[str, Any] = {}
     if by_recipient and recipient:
         rows = _went_through(events() if events else [], skip_run)
-        facts |= _recipient_history(rows, recipient, currency, now)
+        facts |= _recipient_history(rows, recipient, now)
     if keys:
         facts["seen"] = _seen(runs() if runs else [], skip_run, keys, now)
     return facts
@@ -732,10 +769,10 @@ def _holds(test: dict[str, Any], facts: dict[str, Any]) -> bool:
         return {"gt": have > limit, "gte": have >= limit, "lt": have < limit, "lte": have <= limit}[
             op
         ]
-    have = str(actual).casefold()
+    have = _same(actual)
     if op in ("in", "not_in"):
-        return (have in {str(w).casefold() for w in want}) is (op == "in")
-    want = want.casefold()
+        return (have in {_same(w) for w in want}) is (op == "in")
+    want = _same(want)
     return {
         "is": have == want,
         "is_not": have != want,
@@ -937,7 +974,7 @@ def _assess(
             "refunds_30d": len(refunds),
             "signals": bool(signals),
         }
-        | _history(routing, now, subject, facts.get("currency"), run_id, lambda: events, runs),
+        | _history(routing, now, subject, run_id, lambda: events, runs),
     )
     outcome: dict[str, Any] = {
         "verdict": base,
@@ -1086,7 +1123,7 @@ def _assess_payment(
             "refunds_30d": 0,
             "signals": bool(dossier.text_signals(intent.get("justification") or "")),
         }
-        | _history(routing, now, payee, intent.get("currency"), *past),
+        | _history(routing, now, payee, *past),
     )
     if base == "DENY":
         _walk(routing, read, trace, consulted=False)
@@ -1106,6 +1143,102 @@ def _assess_payment(
             "reasons": [*failed, f"Rule '{rule.name}' sends it to {who}."],
         }
     return _observed(outcome, {"verdict": base, "reasons": failed}, routing)
+
+
+# Why no "allow" rule covers a request of a registered agent.
+UNCHECKED = "Nothing about this request is checked with the payment account."
+
+
+def assess_request(
+    request: dict[str, Any],
+    decision: dict[str, Any],
+    routing: Routing,
+    now: datetime | None = None,
+    trace: list[dict[str, Any]] | None = None,
+    *,
+    run_id: str | None = None,
+    events: Callable[[], list[AuditEvent]] | None = None,
+    runs: Callable[[], list[dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """What the conditional rules make of a request a registered agent sent in.
+
+    `request` is what the agent wrote: `agent`, `action`, `amount`, `currency`, `recipient`,
+    `message` and `fields`. `decision` is the base verdict with its reasons. A rule can refuse
+    the request or send it to people. It cannot let one through: everything in it is the
+    agent's own word, so "allow" rules are skipped, and one that would have applied is put
+    under `blocked`.
+    """
+    past = (run_id or "", events, runs)
+    return _held(_assess_request(request, decision, routing, now, trace, past), routing)
+
+
+def _assess_request(
+    request: dict[str, Any],
+    decision: dict[str, Any],
+    routing: Routing,
+    now: datetime | None,
+    trace: list[dict[str, Any]] | None,
+    past: tuple[str, Callable | None, Callable | None],
+) -> dict[str, Any]:
+    now = now or utcnow()
+    base = decision["verdict"]
+    recipient = request.get("recipient") or None
+    customer = routing.customer(recipient.strip() if recipient else None)
+    tenure = (now.date() - customer.since).days // 30 if customer and customer.since else None
+    read = _facts(
+        now,
+        request.get("fields"),
+        **{
+            "agent": request["agent"],
+            "action": str(request["action"]),
+            "amount": _amount(request.get("amount")),
+            "recipient": recipient,
+            "customer.known": customer is not None,
+            "customer.tier": customer.tier if customer else None,
+            "customer.months": tenure,
+            "customer.lifetime_value": customer.lifetime_value if customer else None,
+            "refunds_30d": 0,
+            "signals": bool(dossier.text_signals(request.get("message") or "")),
+        }
+        | _history(routing, now, recipient, *past),
+    )
+    outcome: dict[str, Any] = {
+        "verdict": base,
+        "rule": None,
+        "route": [],
+        "reasons": list(decision["reasons"]),
+        "exception": False,
+        "customer": customer.model_dump(mode="json") | {"tenure_months": tenure}
+        if customer
+        else None,
+        "subject": recipient,
+        "refunds_30d": 0,
+        "observing": [],
+    }
+    rule, stopped, watching = _walk(routing, read, trace, exceptions=False)
+    outcome["observing"] = _watched(watching)
+    held: list[str] = []
+    if stopped:
+        first = {"id": stopped[0].id, "name": stopped[0].name}
+        outcome["blocked"] = {"rule": first, "reasons": [UNCHECKED]}
+        # Worth saying only where the exception would have changed something.
+        if base == "REVIEW":
+            held = [f"Rule '{stopped[0].name}' would let it through.", UNCHECKED]
+            outcome["reasons"] += held
+    if rule is None:
+        return outcome
+    outcome["rule"] = {"id": rule.id, "name": rule.name}
+    if rule.then == "deny":
+        outcome |= {"verdict": "DENY", "reasons": [*held, f"Rule '{rule.name}' never allows this."]}
+    else:
+        who = ", then ".join(s.group for s in rule.route) or "a person"
+        kept = list(decision["reasons"]) if base == "REVIEW" else []
+        outcome |= {
+            "verdict": "REVIEW",
+            "route": [s.model_dump() for s in rule.route],
+            "reasons": [*kept, *held, f"Rule '{rule.name}' sends it to {who}."],
+        }
+    return _observed(outcome, decision, routing)
 
 
 def slots(route: list[dict[str, Any]]) -> list[str]:

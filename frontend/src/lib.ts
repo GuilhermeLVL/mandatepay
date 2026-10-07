@@ -456,8 +456,24 @@ export function statusOf(run: Run): { label: string; tone: Tone } {
   return STATUS[run.status]
 }
 
+/** The agent a request came from: one of the two that ship, or one the owner registered. */
+export const agentId = (run: Run): string =>
+  run.kind === 'request' ? (run.agent ?? 'agent') : run.kind === 'toolkit' ? 'support' : 'buyer'
+
+/** The steps of approval a waiting request needs. */
+export const routeOf = (run: Run) =>
+  (run.kind === 'toolkit' ? run.current?.routing?.route : run.routing?.route) ?? []
+
+/** Why a request of a registered agent stopped or was refused, as the rules and limits said it. */
+export function requestReasons(run: Run): string[] {
+  const routed = (run.routing as { reasons?: string[] } | undefined)?.reasons ?? []
+  const base = (run.decision as { reasons?: string[] } | undefined)?.reasons ?? []
+  return routed.length ? routed : base
+}
+
 /** What a request is, in the words of the action rather than the text handed to the agent. */
 export function requestTitle(run: Run): string {
+  if (run.kind === 'request') return run.summary ?? run.task
   if (run.kind === 'toolkit') {
     // Once answered, the request is the last action the agent asked for.
     const tool = run.current?.tool ?? run.calls?.at(-1)?.tool
@@ -468,6 +484,7 @@ export function requestTitle(run: Run): string {
 
 /** Who the money or the action is for. */
 export function requestParty(run: Run): string | null | undefined {
+  if (run.kind === 'request') return run.counterparty
   return run.kind === 'toolkit'
     ? (run.current?.routing?.subject ?? run.counterparty)
     : (run.intent?.payee ?? run.intent?.merchant_id)
@@ -475,8 +492,12 @@ export function requestParty(run: Run): string | null | undefined {
 
 export function requestAmount(run: Run): string | null {
   const value =
-    run.kind === 'toolkit' ? (run.current?.facts.amount ?? run.amount) : run.intent?.amount
-  const currency = run.intent?.currency ?? run.current?.facts.currency ?? 'USD'
+    run.kind === 'request'
+      ? run.amount
+      : run.kind === 'toolkit'
+        ? (run.current?.facts.amount ?? run.amount)
+        : run.intent?.amount
+  const currency = run.currency ?? run.intent?.currency ?? run.current?.facts.currency ?? 'USD'
   return value == null ? null : money(value, currency)
 }
 

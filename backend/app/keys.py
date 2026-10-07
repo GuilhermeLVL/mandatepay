@@ -8,10 +8,14 @@ none of the three cannot be reached with a key at all.
 
 import hashlib
 import secrets
-from typing import Literal
+from typing import Annotated, Literal
+
+from pydantic import StringConstraints
 
 Scope = Literal["requests:write", "requests:read", "decisions:write", "rules:read", "rules:write"]
-Agent = Literal["buyer", "support"]
+# "buyer", "support", or the id of an agent the owner registered. Whether there is such an
+# agent is checked when the key is created, where the registry can be read.
+Agent = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{1,40}$")]
 
 SCOPES: tuple[str, ...] = (
     "requests:write",
@@ -40,6 +44,8 @@ ROUTE_SCOPES: dict[tuple[str, str], str] = {
     ("POST", "/agent/preview"): "requests:write",
     ("POST", "/toolkit/runs"): "requests:write",
     ("POST", "/toolkit/preview"): "requests:write",
+    ("POST", "/requests"): "requests:write",
+    ("POST", "/requests/preview"): "requests:write",
     # Read what was asked, what is waiting and what was recorded.
     ("GET", "/runs"): "requests:read",
     ("GET", "/runs/{run_id}"): "requests:read",
@@ -62,6 +68,7 @@ ROUTE_SCOPES: dict[tuple[str, str], str] = {
     ("GET", "/mandates"): "rules:read",
     ("GET", "/catalog"): "rules:read",
     ("GET", "/setup"): "rules:read",
+    ("GET", "/agents"): "rules:read",
     # Change the rules, and try them.
     ("PUT", "/routing"): "rules:write",
     ("PUT", "/toolkit/policy"): "rules:write",
@@ -70,10 +77,15 @@ ROUTE_SCOPES: dict[tuple[str, str], str] = {
     ("POST", "/mandates/{mandate_id}/revoke"): "rules:write",
     ("POST", "/mandates/{mandate_id}/simulate"): "rules:write",
     ("POST", "/toolkit/selftest"): "rules:write",
+    # Registering an agent sets the limit it is held to, which is writing a rule.
+    ("PUT", "/agents/{agent_id}"): "rules:write",
+    ("DELETE", "/agents/{agent_id}"): "rules:write",
 }
 
-# A key tied to an agent starts runs under that agent's routes only.
+# A key tied to an agent starts runs under that agent's routes only. A registered agent has
+# one door, and which agent a request is sent as is checked there.
 AGENT_ROUTES: dict[str, str] = {"buyer": "/agent/", "support": "/toolkit/"}
+REQUESTS = "/requests"
 
 PREFIX = "mp_"
 DEFAULT_DAYS, MAX_DAYS = 90, 365
@@ -123,6 +135,10 @@ def refusal(method: str, path: str, scopes: list[str], agent: str | None) -> str
         return NO_SCOPE_MESSAGE
     if needed not in scopes:
         return f"This key does not have the {needed} permission"
-    if agent and needed == "requests:write" and not path.startswith(AGENT_ROUTES[agent]):
+    if (
+        agent
+        and needed == "requests:write"
+        and not path.startswith(AGENT_ROUTES.get(agent, REQUESTS))
+    ):
         return f"This key only starts runs of the {agent} agent"
     return None

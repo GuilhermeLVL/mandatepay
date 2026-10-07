@@ -126,6 +126,18 @@ export const FIELD_LABEL: Record<string, string> = {
   'time.weekday': 'Day of the week (UTC)',
 }
 
+/** The kinds of action, as a person reads them. */
+export const ACTION_LABEL: Record<string, string> = {
+  money_out: 'Money going out',
+  customer_facing: 'Something a customer receives',
+  money_in: 'Capturing a payment',
+  ledger: 'Changing what a customer owes',
+  destructive: 'Cancelling or deleting',
+  draft: 'A draft',
+  read: 'Reading from PayPal',
+  payment: 'A purchase by the buying agent',
+}
+
 export const OP_LABEL: Record<Op, string> = {
   is: 'is',
   is_not: 'is not',
@@ -264,27 +276,34 @@ function clean(test: Test): Test {
   return test
 }
 
-export type AgentId = 'support' | 'buyer'
+// 'support' and 'buyer' ship with the server; any other is one the owner registered.
+export type AgentId = string
 
 /**
  * The agents a rule can apply to, read from what it tests: the agent itself, or the kind of
  * action (a purchase is the buying agent's, everything else the support agent's). A rule that
  * tests neither applies to both.
  */
-export function agentsOf(rule: Pick<RoutingRule, 'when' | 'match'>): AgentId[] {
+export function agentsOf(
+  rule: Pick<RoutingRule, 'when' | 'match'>,
+  // Every agent there is, for a rule that names none.
+  all: AgentId[] = ['support', 'buyer'],
+): AgentId[] {
   const tests = toRows(rule).rows.filter(isTest)
   const values = (name: string) =>
     tests
       .filter((t) => t.field === name && (t.op === 'is' || t.op === 'in'))
       .flatMap((t) => list(t.value))
-  const named = values('agent').filter((v): v is AgentId => v === 'support' || v === 'buyer')
+  const named = values('agent')
   if (named.length) return [...new Set(named)]
   const actions = values('action')
-  if (!actions.length) return ['support', 'buyer']
-  const found: AgentId[] = []
-  if (actions.some((a) => a !== 'payment')) found.push('support')
-  if (actions.includes('payment')) found.push('buyer')
-  return found
+  if (!actions.length) return all
+  // A purchase is only ever the buying agent's; any other action is anyone else's.
+  const others = all.filter((a) => a !== 'buyer')
+  return [
+    ...(actions.some((a) => a !== 'payment') ? others : []),
+    ...(actions.includes('payment') && all.includes('buyer') ? ['buyer'] : []),
+  ]
 }
 
 /** Fields of the business that a line tests. Whoever sends the request writes them. */

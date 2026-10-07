@@ -10,7 +10,7 @@ from typing import Any
 
 from langgraph.types import Command
 
-from app import keys, notify, routing
+from app import agents, dossier, keys, notify, routing
 from app.graph.build import Deps, build_graph, judge_alone
 from app.payments.gateway import SETTLED, PaymentError
 from app.schemas import (
@@ -162,6 +162,34 @@ class Runtime:
         self.store.emit("routing_changed", summary)
         return doc
 
+    # -- registered agents -------------------------------------------------------
+    def list_agents(self) -> list[agents.RegisteredAgent]:
+        return agents.load(self.store.get_config("agents"))
+
+    def get_agent(self, agent_id: str) -> agents.RegisteredAgent | None:
+        return next((a for a in self.list_agents() if a.id == agent_id), None)
+
+    def save_agent(self, agent_id: str, data: agents.AgentSave, by: str) -> agents.RegisteredAgent:
+        known = self.list_agents()
+        old = next((a for a in known if a.id == agent_id), None)
+        more = {"created_at": old.created_at} if old else {}
+        agent = agents.RegisteredAgent(id=agent_id, **data.model_dump(), **more)
+        # A changed agent keeps its place in the list, which is the order they were added in.
+        saved = [agent if a.id == agent_id else a for a in known] if old else [*known, agent]
+        self.store.set_config("agents", agents.dump(saved))
+        self.store.emit("agent_saved", agent.model_dump(mode="json") | {"by": by})
+        return agent
+
+    def remove_agent(self, agent_id: str, by: str) -> agents.RegisteredAgent | None:
+        """Take an agent out of the registry. What it asked before stays in the history."""
+        known = self.list_agents()
+        agent = next((a for a in known if a.id == agent_id), None)
+        if agent is None:
+            return None
+        self.store.set_config("agents", agents.dump([a for a in known if a.id != agent_id]))
+        self.store.emit("agent_removed", {"id": agent.id, "name": agent.name, "by": by})
+        return agent
+
     def seed_demo(self) -> None:
         if self.store.get_config("routing") is None:
             self.store.set_config("routing", routing.demo().model_dump_json())
@@ -277,6 +305,154 @@ class Runtime:
         self._spawn(self.drive(run_id, {"run_id": run_id, **state}))
         return run
 
+    # -- requests of registered agents -------------------------------------------
+    # Nothing is executed for these, so there is no graph: a request is judged once, and what
+    # is waiting lives in the run table alone. That is what makes it answerable after a restart.
+    @staticmethod
+    def _sent(agent: agents.RegisteredAgent, data: agents.RequestCreate) -> dict[str, Any]:
+        """A request as it is judged and recorded, with the currency it left out filled in."""
+        return data.model_dump(mode="json") | {
+            "amount": None if data.amount is None else str(data.amount),
+            "currency": data.currency or agent.currency,
+        }
+
+    def _judge_request(
+        self,
+        agent: agents.RegisteredAgent,
+        data: agents.RequestCreate,
+        run_id: str | None = None,
+        trace: list[dict[str, Any]] | None = None,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """The base verdict on a request, and what the conditional rules made of it."""
+        decision = agents.judge(agent, data)
+        routed = routing.assess_request(
+            self._sent(agent, data),
+            decision,
+            self.get_routing(),
+            trace=trace,
+            run_id=run_id,
+            events=self.store.events,
+            runs=self.store.list_runs,
+        )
+        return decision, routed
+
+    def preview_request(
+        self, agent: agents.RegisteredAgent, data: agents.RequestCreate
+    ) -> dict[str, Any]:
+        """What would become of a request. Nothing is kept."""
+        trace: list[dict[str, Any]] = []
+        _, routed = self._judge_request(agent, data, trace=trace)
+        answer = {key: routed[key] for key in ("verdict", "reasons", "route", "rule")}
+        return answer | {"trace": trace}
+
+    def start_request(
+        self,
+        agent: agents.RegisteredAgent,
+        data: agents.RequestCreate,
+        started_by: str | None = None,
+    ) -> dict[str, Any]:
+        """Judge and record a request. Runs in one go, with no await: two copies of a request
+        are therefore judged one after the other, and the second sees the first."""
+        run_id = new_id("run")
+        sent = self._sent(agent, data)
+        record = {
+            "kind": "request",
+            **{k: sent[k] for k in ("agent", "action", "summary", "amount", "currency")},
+            # Under the names the other kinds of run use, for whoever reads all three alike.
+            "task": sent["summary"],
+            "counterparty": sent["recipient"],
+            "message": sent["message"],
+            "fields": sent["fields"],
+        }
+        self.store.create_run(run_id, RunStatus.RUNNING, record)
+        self.store.emit("run_started", self._started(record, started_by), run_id)
+        try:
+            decision, routed = self._judge_request(agent, data, run_id)
+        except Exception as exc:
+            log.exception("request %s could not be judged", run_id)
+            self.store.update_run(run_id, RunStatus.FAILED, reason=str(exc))
+            self.store.emit("run_failed", {"error": str(exc)}, run_id)
+            return self.store.get_run(run_id)
+        action, verdict = sent["action"], routed["verdict"]
+        decided = {
+            "verdict": verdict,
+            "reasons": routed["reasons"],
+            "action": action,
+            "amount": sent["amount"],
+            "currency": sent["currency"],
+            "recipient": sent["recipient"],
+            "signals": dossier.text_signals(sent["message"]),
+        }
+        self.store.emit("request_decided", decided, run_id)
+        # The same entries the other agents leave about the rules.
+        seen = {"action": action, "base": decision["verdict"]}
+        for watched in routed.get("observing") or []:
+            mark = seen | {"would": watched["verdict"], "rule": watched["rule"]}
+            self.store.emit("rule_observed", mark, run_id)
+        would, blocked = routed.get("observed"), routed.get("blocked")
+        if blocked:
+            self.store.emit("rule_blocked", blocked | {"action": action}, run_id)
+        if would and (would["verdict"] != decision["verdict"] or would["route"]):
+            mark = seen | {"would": would["verdict"], "rule": would["rule"]}
+            self.store.emit("rule_observed", mark, run_id)
+        elif routed["rule"]:
+            applied = {k: routed[k] for k in ("verdict", "rule", "route")}
+            self.store.emit("rule_applied", applied | {"action": action}, run_id)
+
+        state: dict[str, Any] = {
+            "decision": decision,
+            "routing": routed,
+            "approvals": [],
+            "decided_by": "",
+            "reason": " ".join(routed["reasons"]),
+        }
+        if verdict == Verdict.ALLOW:
+            # The one way through with nobody looking: inside the limit, and no rule stopped it.
+            self._finish_request(run_id, RunStatus.COMPLETED, state | {"decided_by": "rules"})
+        elif verdict == Verdict.DENY:
+            self._finish_request(run_id, RunStatus.DENIED, state | {"decided_by": "rules"})
+        else:
+            state["waiting_since"] = utcnow().isoformat()
+            self.store.update_run(run_id, RunStatus.AWAITING_APPROVAL, **state)
+            self.store.emit("approval_requested", {"action": action}, run_id)
+            if self.notifier:
+                self._spawn(self._announce(run_id))
+        return self.store.get_run(run_id)
+
+    def _finish_request(self, run_id: str, status: RunStatus, state: dict[str, Any]) -> None:
+        self.store.update_run(run_id, status, **state)
+        finished = {"status": status, "reason": state.get("reason")}
+        self.store.emit("run_finished", finished, run_id)
+
+    def _answer_request(self, run: dict[str, Any], answer: ApprovalRequest) -> None:
+        """One answer to a waiting request: it ends it, or the route asks for the next person."""
+        run_id = run["id"]
+        given = answer.model_dump()
+        approvals = [*(run.get("approvals") or []), given]
+        needed = routing.slots((run.get("routing") or {}).get("route") or [])
+        if not answer.approved:
+            reviewed = {"approved": False, "approver": answer.approver, "note": answer.note}
+            self.store.emit("request_reviewed", reviewed, run_id)
+            state = {
+                "approvals": approvals,
+                "decided_by": answer.approver,
+                "reason": f"Rejected by {answer.approver}. {answer.note}".strip(),
+            }
+            self._finish_request(run_id, RunStatus.DENIED, state)
+            return
+        if needed:
+            step = {"approver": answer.approver, "group": needed[len(approvals) - 1]}
+            self.store.emit("approval_recorded", step | {"of": len(needed)}, run_id)
+        if len(approvals) < len(needed):
+            self.store.update_run(run_id, RunStatus.AWAITING_APPROVAL, approvals=approvals)
+            self.store.emit("approval_requested", {"action": run["action"]}, run_id)
+            return
+        people = ", ".join(a["approver"] for a in approvals)
+        reviewed = {"approved": True, "approver": people, "note": answer.note}
+        self.store.emit("request_reviewed", reviewed, run_id)
+        state = {"approvals": approvals, "decided_by": people, "reason": f"Approved by {people}."}
+        self._finish_request(run_id, RunStatus.COMPLETED, state)
+
     def resolve(self, run_id: str, answer: ApprovalRequest, *, system: bool = False) -> None:
         run = self.store.get_run(run_id) or {}
         routed = (run.get("current") or {}).get("routing") or run.get("routing") or {}
@@ -295,6 +471,9 @@ class Runtime:
                 raise NotYourDecision(f"This step is for the {group} group")
         if not self.store.claim_run(run_id, RunStatus.AWAITING_APPROVAL, _RESUMING):
             raise RunConflict(f"Run '{run_id}' is not awaiting approval")
+        if run.get("kind") == "request":
+            self._answer_request(run, answer)
+            return
         self._spawn(self.drive(run_id, Command(resume=answer.model_dump())))
 
     def expire_stale(self, now: datetime | None = None) -> list[str]:

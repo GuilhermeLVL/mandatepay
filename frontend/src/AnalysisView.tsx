@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
+import { agentName } from './agents'
 import {
   BENFORD_NEEDS,
   aloneShare,
@@ -146,7 +147,8 @@ export function AnalysisView({
 }) {
   const [part, setPart] = useState<Part>('overview')
   const [period, setPeriod] = useState<Period>('30')
-  const [agent, setAgent] = useState<'all' | 'support' | 'buyer'>('all')
+  const [agent, setAgent] = useState('all')
+  const asking = byAgent(runs).map((a) => a.agent)
   const shown = within(runs, PERIODS[period], agent === 'all' ? null : agent)
 
   const steps = flow(shown)
@@ -201,8 +203,7 @@ export function AnalysisView({
               onChange={setAgent}
               options={[
                 { id: 'all', label: 'Every agent' },
-                { id: 'support', label: 'Support agent' },
-                { id: 'buyer', label: 'Buying agent' },
+                ...asking.map((id) => ({ id, label: agentName(id) })),
               ]}
             />
           </div>
@@ -279,7 +280,9 @@ export function AnalysisView({
                 <div className="grid gap-4 sm:grid-cols-2">
                   {agents.map((a) => (
                     <div key={a.agent} className="rounded-xl bg-paper p-4">
-                      <p className="font-bold">{a.agent === 'support' ? 'Support agent' : 'Buying agent'}</p>
+                      <p translate="no" className="font-bold">
+                        {agentName(a.agent)}
+                      </p>
                       <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
                         <dt className="text-muted">Requests</dt>
                         <dd translate="no" className="text-right font-semibold tabular-nums">

@@ -1,4 +1,5 @@
 import type {
+  AgentInfo,
   Catalog,
   ChainStatus,
   CustomCase,
@@ -176,6 +177,11 @@ export const api = {
   previewPurchase: (mandate_id: string, custom: CustomCase, fields: Record<string, string> = {}) =>
     post<Preview>('/agent/preview', { task: 'preview', mandate_id, custom, fields }),
   insights: () => request<Insights>('/approvals/insights'),
+  agents: () => request<{ agents: AgentInfo[] }>('/agents').then((r) => r.agents),
+  saveAgent: (id: string, data: Pick<AgentInfo, 'name' | 'alone_below' | 'currency'>) =>
+    request<AgentInfo>(`/agents/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  removeAgent: (id: string) => request<unknown>(`/agents/${id}`, { method: 'DELETE' }),
+  sendRequest: (body: unknown) => post<Run>('/requests', body),
   dossier: (runId: string) => request<DossierData>(`/runs/${runId}/dossier`),
   setup: () => request<SetupStatus>('/setup'),
   setupCheck: (target: string) =>

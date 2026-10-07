@@ -44,6 +44,10 @@ a nota), o modelo traz um valor de exemplo que você troca.
    campos seus. Os modelos só param ou bloqueiam.
 3. **Horas e dias são em UTC.** Os modelos de horário avisam isso no texto.
 
+Outros limites conhecidos estão em `docs/security.md`, em "Known limits": variar a grafia do
+destinatário zera os contadores dele, variar um valor (`INV 7` e `INV-7`) escapa do "já foi
+enviado antes", e uma chave sem agente amarrado pode enviar como qualquer agente registrado.
+
 Limite que permanece: os modelos que usam `fields.kind` (fatura, comissão, baixa de dívida)
 dependem de o agente dizer o tipo do pedido. Um agente que omite `kind` não cai nessas regras.
 Isso se resolve na etapa dos agentes prontos, quando o tipo passa a vir da chave do agente e
@@ -172,9 +176,9 @@ data limite da disputa; ainda não há modelo para ele.
 
 ## 2. Agentes prontos
 
-### O que impede hoje
+### O que impedia
 
-Um agente de fora só consegue mandar um texto de tarefa (o servidor decide as chamadas) ou
+Até esta etapa, um agente de fora só conseguia mandar um texto de tarefa (o servidor decide as chamadas) ou
 comprar do catálogo fixo. Não existe a pergunta "posso fazer isto?" com tipo, valor, quem
 recebe e campos. Sem ela, um "agente de contas a pagar" seria só uma página de texto.
 
@@ -327,7 +331,7 @@ flowchart TD
 | :-- | :-- | :-- |
 | Biblioteca de modelos, campo seu como número | 52 modelos, filtro, busca | feito |
 | Histórico nas regras | contadores por destinatário, "já foi enviado antes"; modelos de duplicidade, fatiamento e fornecedor novo | feito |
-| Porta "posso fazer isto?" e agentes prontos | as dez receitas | a fazer |
+| Porta "posso fazer isto?" (`POST /requests`) e agentes prontos | cadastro de agentes, as dez receitas, pedidos na fila, no histórico e na análise | feito |
 | Análise | aba em Histórico | feito |
 | Mapa de decisão em Regras, visão de tentativas de manipulação | | a fazer |
 
