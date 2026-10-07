@@ -1,6 +1,7 @@
 import { ArrowRight, Headset, RotateCcw, ShoppingCart } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { api } from './api'
+import { ChangesList } from './ChangesList'
 import { budgetUsage } from './lib'
 import { MandatesView } from './MandatesView'
 import { RoutingEditor, type RulesPart } from './RoutingEditor'
@@ -62,6 +63,7 @@ export function RulesView({
           { id: 'rules', label: 'Rules' },
           { id: 'people', label: 'Lists and people' },
           { id: 'templates', label: 'Templates' },
+          { id: 'changes', label: 'Changes' },
         ]}
       />
 
@@ -72,6 +74,8 @@ export function RulesView({
         onEditing={setEditing}
         onError={onError}
       />
+
+      {tab === 'changes' && <ChangesList events={events} />}
 
       {tab === 'rules' && !editing && (
         <section className="enter space-y-3">

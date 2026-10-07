@@ -36,7 +36,7 @@ const THEN: Record<RoutingRule['then'], { label: string; hint: string; tone: Ton
 
 const EMPTY: RoutingRule = { name: '', enabled: true, then: 'review', route: [], when: {} }
 
-export type RulesPart = 'rules' | 'people' | 'templates'
+export type RulesPart = 'rules' | 'people' | 'templates' | 'changes'
 
 // Rules for problems seen before, named the way the person who has the problem says it. Each
 // one only fills in the editor: nothing is saved until the person saves it.
