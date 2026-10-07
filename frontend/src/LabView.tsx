@@ -2,6 +2,7 @@ import { ArrowRight, Bot, Flag, Gauge, Headset, ListChecks, Plus, ShoppingCart, 
 import { useEffect, useState, type ReactNode } from 'react'
 import { BUILT_IN_AGENTS, agentName, registeredAgents } from './agents'
 import { api } from './api'
+import { Chain } from './Chain'
 import { ALONE, ANYONE, BLOCKED, COLUMN, DONE, LIMITS, NODE, NOTHING, build, follow, type LabNode } from './lab'
 import { agentId, requestAmount, requestTitle, statusOf, when } from './lib'
 import type { Navigate } from './route'
@@ -108,6 +109,9 @@ export function LabView({
         </div>
         <div className="mt-4 border-t border-line pt-4">
           <Trace run={run} events={events} />
+        </div>
+        <div className="mt-4 empty:hidden">
+          <Chain run={run} runs={runs} onOpen={(id) => onGo('lab', id)} />
         </div>
         <TextLink onClick={() => onGo(run.status === 'awaiting_approval' ? 'home' : 'activity', run.id)} className="mt-4 text-sm">
           Open the request <ArrowRight className="size-4" aria-hidden />

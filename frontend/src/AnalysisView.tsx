@@ -19,6 +19,7 @@ import {
   type Path,
 } from './analysis'
 import { money, requestParty, requestTitle, when, type Tone } from './lib'
+import { operations } from './ops'
 import type { AuditEvent, Mandate, Run } from './types'
 import { Pill, Sheet, Tabs } from './ui'
 
@@ -41,7 +42,7 @@ const ODD: Record<Oddity, { label: string; tone: Tone }> = {
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const PERIODS = { '7': 7, '30': 30, all: null } as const
 type Period = keyof typeof PERIODS
-type Part = 'overview' | 'rules' | 'money' | 'audit'
+type Part = 'overview' | 'rules' | 'money' | 'running' | 'audit'
 
 const BARS =
   'grid grid-cols-[minmax(0,7.5rem)_minmax(2.5rem,1fr)_auto] items-center gap-x-3 gap-y-3 text-sm sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto]'
@@ -165,6 +166,7 @@ export function AnalysisView({
   const odd = exceptions(shown, limits)
   const audit = sample(shown, 5)
   const digits = benford(shown)
+  const ops = operations(shown, events)
 
   return (
     <div className="space-y-4">
@@ -178,6 +180,12 @@ export function AnalysisView({
             { id: 'overview', label: 'Overview' },
             { id: 'rules', label: 'Rules', count: rules.length || undefined },
             { id: 'money', label: 'Money' },
+            {
+              id: 'running',
+              label: 'Running',
+              count: ops.failures.length || undefined,
+              alert: ops.failures.length > 0,
+            },
             { id: 'audit', label: 'Audit', count: odd.length || undefined, alert: odd.length > 0 },
           ]}
         />
@@ -423,6 +431,82 @@ export function AnalysisView({
                     </tbody>
                   </table>
                 </div>
+              </Question>
+            </>
+          )}
+
+          {part === 'running' && (
+            <>
+              <Question
+                title="How is each agent running?"
+                note="How long a request takes from start to end, waiting for a person included, and what the agents say they cost. Cost and tokens are whatever the agent reports: nothing here checks them."
+              >
+                <div className="scroll-thin overflow-x-auto">
+                  <table className="w-full min-w-[32rem] text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-muted">
+                        <th className="py-1 pr-3 font-semibold">Agent</th>
+                        <th className="px-2 py-1 text-right font-semibold">Requests</th>
+                        <th className="px-2 py-1 text-right font-semibold">Failed</th>
+                        <th className="px-2 py-1 text-right font-semibold">Typical time</th>
+                        <th className="px-2 py-1 text-right font-semibold">Cost</th>
+                        <th className="py-1 pl-2 text-right font-semibold">Tokens</th>
+                      </tr>
+                    </thead>
+                    <tbody translate="no">
+                      {ops.agents.map((a) => (
+                        <tr key={a.agent} className="border-t border-line">
+                          <td className="py-2 pr-3 font-semibold">{agentName(a.agent)}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{a.total}</td>
+                          <td className={`px-2 py-2 text-right tabular-nums ${a.failed ? 'font-bold text-stop' : ''}`}>
+                            {a.failed}
+                          </td>
+                          <td className="px-2 py-2 text-right tabular-nums">
+                            {a.typical == null ? '–' : span(a.typical)}
+                          </td>
+                          <td className="px-2 py-2 text-right tabular-nums">
+                            {a.cost == null ? '–' : money(a.cost)}
+                          </td>
+                          <td className="py-2 pl-2 text-right tabular-nums">
+                            {a.tokens == null ? '–' : a.tokens.toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Question>
+
+              <Question
+                title="What failed, and where?"
+                note="A request that could not be planned, an action PayPal did not confirm, or an action your own system says it could not carry out after a yes."
+              >
+                {ops.failures.length === 0 ? (
+                  <Empty>Nothing failed in this period.</Empty>
+                ) : (
+                  <ul className="-mx-3">
+                    {ops.failures.map((f) => (
+                      <RunLine key={f.run.id} run={f.run} onSelect={onSelect}>
+                        <Pill tone="stop">{f.where}</Pill>
+                      </RunLine>
+                    ))}
+                  </ul>
+                )}
+              </Question>
+
+              <Question
+                title="Who tried to steer the agents?"
+                note="Requests whose message carried hidden text or instructions for the agent. They always stop for a person."
+              >
+                {ops.steered.length === 0 ? (
+                  <Empty>No such message in this period.</Empty>
+                ) : (
+                  <ul className="-mx-3">
+                    {ops.steered.map((run) => (
+                      <RunLine key={run.id} run={run} onSelect={onSelect} />
+                    ))}
+                  </ul>
+                )}
               </Question>
             </>
           )}

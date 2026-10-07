@@ -12,6 +12,7 @@ import {
 import { useState, type CSSProperties } from 'react'
 import { agentName } from './agents'
 import { AnalysisView } from './AnalysisView'
+import { Chain } from './Chain'
 import { download } from './api'
 import { agentId, requestAmount, requestTitle, statusOf, when, type Tone } from './lib'
 import { RequestDetail } from './RequestDetail'
@@ -172,6 +173,9 @@ export function RunsView({
             one step and the next.
           </p>
           <Trace run={selected} events={events} />
+          <div className="mt-5 empty:hidden">
+            <Chain run={selected} runs={runs} onOpen={onSelect} />
+          </div>
         </Sheet>
       </div>
     )

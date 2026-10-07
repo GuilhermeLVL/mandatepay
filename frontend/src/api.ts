@@ -182,6 +182,7 @@ export const api = {
     request<AgentInfo>(`/agents/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   removeAgent: (id: string) => request<unknown>(`/agents/${id}`, { method: 'DELETE' }),
   sendRequest: (body: unknown) => post<Run>('/requests', body),
+  previewRequest: (body: unknown) => post<Preview>('/requests/preview', body),
   dossier: (runId: string) => request<DossierData>(`/runs/${runId}/dossier`),
   setup: () => request<SetupStatus>('/setup'),
   setupCheck: (target: string) =>

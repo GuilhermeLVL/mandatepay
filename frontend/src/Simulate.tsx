@@ -1,8 +1,10 @@
 import { Check, Lock, Minus, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import { registeredAgents } from './agents'
 import { api, type Trace } from './api'
 import { ConditionTags, Had } from './ConditionEditor'
-import { BUILT_IN, type FieldInfo, type Test } from './conditions'
+import { ACTION_LABEL, BUILT_IN, type FieldInfo, type Test } from './conditions'
+import { RECIPES } from './recipes'
 import { money, type Tone } from './lib'
 import type { Catalog, Mandate, Preview, RoutingDoc } from './types'
 import { Button, Input, Pill, Select, Sheet, Tabs, TextLink } from './ui'
@@ -22,7 +24,11 @@ const STATE: Record<Trace['state'], { label: string; tone: Tone }> = {
   off: { label: 'Off', tone: 'neutral' },
 }
 
-type Kind = 'support' | 'buyer'
+// 'support', 'buyer', or the id of an agent the owner registered.
+type Kind = string
+
+// What an agent of yours can ask to do. Reading and purchases belong to the two that ship.
+const ASKED = ['money_out', 'money_in', 'customer_facing', 'ledger', 'draft', 'destructive']
 
 /** Build a request and see which rule decides it and why. Nothing runs and nothing is kept. */
 export function Simulate({
@@ -43,6 +49,10 @@ export function Simulate({
   const [delivered, setDelivered] = useState(true)
   const [offer, setOffer] = useState('')
   const [price, setPrice] = useState('')
+  // For an agent of yours: what it asks to do, and to whom.
+  const [summary, setSummary] = useState('')
+  const [action, setAction] = useState('money_out')
+  const [recipient, setRecipient] = useState('')
   // Fields of the business sent with the request, as name and value.
   const [extra, setExtra] = useState<[string, string][]>([])
   const [answer, setAnswer] = useState<Preview | null>(null)
@@ -69,7 +79,17 @@ export function Simulate({
     setBusy(true)
     try {
       setAnswer(
-        kind === 'support'
+        kind !== 'support' && kind !== 'buyer'
+          ? await api.previewRequest({
+              agent: kind,
+              action,
+              summary: summary.trim() || 'A request',
+              amount: amount || null,
+              recipient: recipient.trim() || null,
+              message,
+              fields: sent,
+            })
+          : kind === 'support'
           ? await api.previewDispute(
               message.trim() || 'Refund, please.',
               {
@@ -113,13 +133,72 @@ export function Simulate({
             onChange={(next) => {
               setKind(next)
               setAnswer(null)
+              // One that came from a recipe starts from the request of its recipe.
+              const sample = RECIPES.find((r) => r.id === next)
+              if (sample) {
+                setSummary(sample.sample.summary)
+                setAmount(sample.sample.amount)
+                setRecipient(sample.sample.recipient)
+                setAction(sample.action)
+                setMessage('')
+                setExtra(Object.entries(sample.sample.fields))
+              }
             }}
             options={[
               { id: 'support', label: 'Support agent' },
               { id: 'buyer', label: 'Buying agent' },
+              ...registeredAgents().map((a) => ({ id: a.id, label: a.name })),
             ]}
           />
-          {kind === 'support' ? (
+          {kind !== 'support' && kind !== 'buyer' ? (
+            <>
+              <label className="block text-sm text-muted">
+                What it asks to do
+                <Input
+                  value={summary}
+                  maxLength={200}
+                  onChange={(e) => setSummary(e.target.value)}
+                  placeholder="Pay invoice INV-1 from a supplier"
+                  className="mt-1"
+                />
+              </label>
+              <label className="block text-sm text-muted">
+                Kind of action
+                <Select value={action} onChange={(e) => setAction(e.target.value)} className="mt-1">
+                  {ASKED.map((id) => (
+                    <option key={id} value={id}>
+                      {ACTION_LABEL[id]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label className="block text-sm text-muted">
+                Amount
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="mt-1"
+                />
+              </label>
+              <label className="block text-sm text-muted">
+                Who receives
+                <Input
+                  translate="no"
+                  value={recipient}
+                  onChange={(e) => setRecipient(e.target.value)}
+                  placeholder="billing@supplier.example"
+                  className="mt-1"
+                />
+              </label>
+              <label className="block text-sm text-muted">
+                Text the agent read, if any
+                <Input value={message} onChange={(e) => setMessage(e.target.value)} className="mt-1" />
+              </label>
+            </>
+          ) : kind === 'support' ? (
             <>
               <label className="block text-sm text-muted">
                 Customer who asks for a refund

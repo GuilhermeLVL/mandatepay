@@ -6,6 +6,7 @@ import {
   Copy,
   Headset,
   ShoppingCart,
+  Waypoints,
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
@@ -173,6 +174,27 @@ export function AgentsView(props: Props) {
         })}
         <YourAgentRows runs={runs} onGo={onGo} from={BUILT_IN_AGENTS.length} />
       </ul>
+
+      <Sheet className="p-5 text-sm">
+        <h2 className="font-bold text-ink">How agents work here</h2>
+        <ul className="mt-2 max-w-prose list-disc space-y-1 pl-5 text-muted">
+          <li>
+            Each agent works on its own. It asks before it acts; the rules answer, then its own
+            limits, then a person if it comes to that.
+          </li>
+          <li>
+            Agents never call each other. Two are connected when one request says it comes after
+            another: purchasing places the order, accounts payable pays its invoice.
+          </li>
+          <li>
+            The same rules stand in front of all of them, in one order. A rule can be about one
+            agent or about every agent.
+          </li>
+        </ul>
+        <TextLink onClick={() => onGo('lab')} className="mt-3">
+          <Waypoints className="size-4" aria-hidden /> See all of it as one picture, in the Lab
+        </TextLink>
+      </Sheet>
 
       <AddAgent onGo={onGo} onChange={props.onChange} onError={props.onError} />
 

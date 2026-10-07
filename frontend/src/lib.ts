@@ -464,6 +464,14 @@ export const agentId = (run: Run): string =>
 export const routeOf = (run: Run) =>
   (run.kind === 'toolkit' ? run.current?.routing?.route : run.routing?.route) ?? []
 
+/** The requests on either side of this one: what it comes after, and what came after it. */
+export function related(run: Run, runs: Run[]): { before: Run[]; after: Run[] } {
+  const byId = new Map(runs.map((r) => [r.id, r]))
+  const before = [run.follows, run.rerun_of].flatMap((id) => (id && byId.get(id) ? [byId.get(id)!] : []))
+  const after = runs.filter((r) => r.id !== run.id && (r.follows === run.id || r.rerun_of === run.id))
+  return { before, after }
+}
+
 /** Why a request of a registered agent stopped or was refused, as the rules and limits said it. */
 export function requestReasons(run: Run): string[] {
   const routed = (run.routing as { reasons?: string[] } | undefined)?.reasons ?? []

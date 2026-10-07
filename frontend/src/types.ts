@@ -88,6 +88,18 @@ export interface Run {
   currency?: string
   message?: string | null
   fields?: Record<string, string>
+  // An earlier request this one comes after, in the same piece of work.
+  follows?: string | null
+  // The request this one was sent again from, and the one that replaced it.
+  rerun_of?: string | null
+  superseded_by?: string | null
+  // Sent back to the agent to fix and ask again, rather than refused.
+  returned?: boolean
+  // What was approved when a person approved less than was asked.
+  approved_amount?: string | null
+  // What the agent says it cost, and what it says happened after a yes. Never checked.
+  usage?: import('./trace').Usage | null
+  outcome?: import('./trace').Outcome | null
   calls?: { tool: string; params: Record<string, unknown>; why: string }[]
   index?: number
   current?: ToolCall | null

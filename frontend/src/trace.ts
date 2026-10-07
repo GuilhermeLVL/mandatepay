@@ -133,7 +133,6 @@ export interface Outcome {
   at?: string
   usage?: Usage | null
 }
-type Traced = Run & { usage?: Usage | null; outcome?: Outcome | null }
 
 export interface Summary {
   total: number
@@ -149,7 +148,7 @@ export interface Summary {
 
 /** One request in a line: how long it took, how much of that was waiting, and what it cost. */
 export function summary(run: Run, list: Step[]): Summary {
-  const traced = run as Traced
+  const traced = run
   let waited = 0
   let asked: number | null = null
   for (const s of list) {
