@@ -6,6 +6,7 @@ import { money } from './lib'
 import type { Catalog, Mandate } from './types'
 import { Button, Drawer, Hint, Pill, Sheet, short } from './ui'
 import { WhatIf } from './WhatIf'
+import { control } from './styles'
 
 interface Props {
   mandates: Mandate[]
@@ -178,7 +179,7 @@ function SignForm({
   )
   const [merchants, setMerchants] = useState<string[]>([])
   const [days, setDays] = useState('30')
-  const input = 'mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-ink'
+  const input = `mt-1 ${control}`
 
   async function submit(e: FormEvent) {
     e.preventDefault()

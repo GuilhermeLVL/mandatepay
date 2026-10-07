@@ -1066,8 +1066,6 @@ export const exact: Record<string, string> = {
     "Un modelo real está leyendo la petición, así que esto puede tardar unos segundos.",
   "Decide later":
     "Decidir después",
-  "Next decision":
-    "Siguiente decisión",
   "Already connected on this server":
     "Ya conectado en este servidor",
   "Next topic:":
@@ -1346,6 +1344,18 @@ export const exact: Record<string, string> = {
     "Tu aprobación quedó registrada. Aún falta otra aprobación antes de que se ejecute.",
   "Your answer was sent.":
     "Tu respuesta fue enviada.",
+
+  // Deciding in two steps, the first visit, one place to decide
+  "A record that":
+    "Un registro que",
+  "shows any later edit.":
+    "muestra cualquier edición posterior.",
+  "Go to what is waiting for you":
+    "Ir a lo que te espera",
+  "Everything your agents":
+    "Todo lo que tus agentes",
+  "asked for.":
+    "pidieron.",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

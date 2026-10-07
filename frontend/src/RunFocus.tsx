@@ -26,7 +26,7 @@ import type { Navigate } from './route'
 import { Pipeline } from './RunDetail'
 import type { AgentKind } from './TaskLauncher'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
-import { Button, Hint } from './ui'
+import { Button, Hint, TextLink } from './ui'
 
 interface Props {
   run: Run | undefined
@@ -195,7 +195,7 @@ export function RunFocus({
         className="screen mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-5 py-12 text-center"
       >
         <p className="eyebrow">{support ? 'Support agent' : 'Buying agent'}</p>
-        <h1 className="display mt-4 max-w-[20ch] text-display">{title}</h1>
+        <h1 className="title mt-3 max-w-[22ch] text-title">{title}</h1>
         <div className="mt-12 w-full max-w-2xl">
           <Pipeline stations={stations} />
         </div>
@@ -269,32 +269,37 @@ export function RunFocus({
       </p>
       <Origin origin={origin} />
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <Button className="px-6 py-3" onClick={() => setOpen(true)}>
-          <FileSearch className="size-4" aria-hidden /> See what happened and the proof
-        </Button>
-        {waiting.length > 0 && (
-          <Button variant="approve" className="px-6 py-3" onClick={() => onGo('home')}>
-            <Hand className="size-4" aria-hidden /> Next decision
+        {waiting.length > 0 ? (
+          <Button variant="primary" size="lg" onClick={() => onGo('home')}>
+            <Hand className="size-4" aria-hidden /> Go to what is waiting for you
             <ArrowRight className="size-4" aria-hidden />
           </Button>
-        )}
-        {next && (
-          <Button
-            variant="primary"
-            className="px-7 py-3.5 text-base"
-            onClick={() => onStart(next.kind, next.task, next.id)}
-          >
-            Next: <span className="font-semibold">{next.label}</span>
-            <ArrowRight className="size-4" aria-hidden />
-          </Button>
+        ) : (
+          next && (
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={() => onStart(next.kind, next.task, next.id)}
+            >
+              Next: <span className="font-semibold">{next.label}</span>
+              <ArrowRight className="size-4" aria-hidden />
+            </Button>
+          )
         )}
       </div>
-      <button
-        onClick={() => onGo('test')}
-        className="mt-6 flex items-center gap-2 font-semibold text-brand-deep hover:text-brand"
-      >
-        <FlaskConical className="size-4" aria-hidden /> Run another test
-      </button>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+        <TextLink onClick={() => setOpen(true)}>
+          <FileSearch className="size-4" aria-hidden /> See what happened and the proof
+        </TextLink>
+        {waiting.length > 0 && next && (
+          <TextLink onClick={() => onStart(next.kind, next.task, next.id)}>
+            Next: {next.label}
+          </TextLink>
+        )}
+        <TextLink onClick={() => onGo('test')}>
+          <FlaskConical className="size-4" aria-hidden /> Run another test
+        </TextLink>
+      </div>
       {open && (
         <TaskSheet
           run={run}

@@ -3,6 +3,7 @@ import { api, type Simulation } from './api'
 import { money } from './lib'
 import type { Mandate, Verdict } from './types'
 import { Button } from './ui'
+import { control } from './styles'
 
 const OUTCOMES: [Verdict, string][] = [
   ['ALLOW', 'Paid without asking'],
@@ -31,7 +32,7 @@ export function WhatIf({ mandate, onError }: { mandate: Mandate; onError: (m: st
     }
   }
 
-  const input = 'mt-1 w-32 rounded-lg border border-line bg-white px-3 py-2 text-ink'
+  const input = `mt-1 w-32 ${control}`
 
   return (
     <details className="mt-5 border-t border-line pt-4 text-sm">

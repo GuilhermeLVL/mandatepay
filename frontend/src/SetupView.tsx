@@ -4,7 +4,7 @@ import { api } from './api'
 import type { Navigate } from './route'
 import type { Tone } from './lib'
 import type { SetupStatus } from './types'
-import { Button, Pill, Sheet } from './ui'
+import { Button, PageHeader, Pill, Sheet } from './ui'
 
 const NOTIFY_ENV = `# A URL that accepts a JSON POST: a chat tool's incoming webhook, or your own service.
 NOTIFY_WEBHOOK_URL=https://hooks.example.com/your-webhook
@@ -49,15 +49,19 @@ export function SetupView({
   const ready = setup.models.filter((m) => m.order !== null && m.configured)
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 py-8">
-      <header>
-        <p className="eyebrow">
-          <Settings className="size-3.5" aria-hidden /> Setup
-        </p>
-        <h1 className="title mt-1.5 text-title">
-          It works right away. <em>Connect</em> when you want.
-        </h1>
-      </header>
+    <div className="mx-auto max-w-5xl space-y-6 py-7">
+      <PageHeader
+        eyebrow={
+          <>
+            <Settings className="size-3.5" aria-hidden /> Setup
+          </>
+        }
+        title={
+          <>
+            It works right away. <em>Connect</em> when you want.
+          </>
+        }
+      />
 
       <Card
         icon={<Banknote className="size-5" aria-hidden />}

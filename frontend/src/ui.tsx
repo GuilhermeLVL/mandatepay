@@ -9,6 +9,7 @@ import {
   type SelectHTMLAttributes,
 } from 'react'
 import { money, type Tone } from './lib'
+import { control } from './styles'
 
 const PILL: Record<Tone, string> = {
   neutral: 'bg-line/60 text-ink',
@@ -153,15 +154,12 @@ export function Tabs<T extends string>({
   )
 }
 
-const CONTROL =
-  'w-full rounded-lg border border-line bg-sheet px-3 py-2 text-sm text-ink placeholder:text-muted disabled:opacity-50'
-
 export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={`${CONTROL} ${className}`} />
+  return <input {...props} className={`${control} ${className}`} />
 }
 
 export function Select({ className = '', ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={`${CONTROL} ${className}`} />
+  return <select {...props} className={`${control} ${className}`} />
 }
 
 export function Sheet({ className = '', children }: { className?: string; children: ReactNode }) {

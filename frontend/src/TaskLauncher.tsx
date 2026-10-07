@@ -66,7 +66,7 @@ export function TaskLauncher({ mandate, catalog, toolkit, startHere, onStart }: 
             </div>
           </div>
           {kind === 'buyer' && !mandate ? (
-            <p className="mt-4 rounded-2xl bg-paper p-5 text-left text-sm text-muted">
+            <p className="mt-4 rounded-2xl border border-line bg-sheet p-5 text-left text-sm text-muted">
               This agent has no budget yet. Add one under Rules.
             </p>
           ) : (
@@ -80,7 +80,7 @@ export function TaskLauncher({ mandate, catalog, toolkit, startHere, onStart }: 
                   <li key={s.id} className="enter" style={{ '--i': i } as CSSProperties}>
                     <button
                       onClick={() => onStart(kind, s.task, s.id)}
-                      className={`lift group flex h-full w-full flex-col items-start rounded-2xl border-[1.5px] bg-paper p-5 text-left hover:border-brand hover:bg-sheet ${first ? 'start-here border-brand' : 'border-transparent'}`}
+                      className={`lift group flex h-full w-full flex-col items-start rounded-2xl border bg-sheet p-5 text-left hover:border-brand ${first ? 'start-here border-brand' : 'border-line'}`}
                     >
                       <Glyph tone={outcome === 'blocks' ? 'stop' : 'brand'}>
                         <Icon aria-hidden />

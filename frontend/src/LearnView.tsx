@@ -96,7 +96,7 @@ export function LearnView({
           <Icon className="size-3.5" aria-hidden />
           <Clock className="ml-2 size-3.5" aria-hidden /> {say(current.time)}
         </p>
-        <h1 className="display mt-3 text-display">{say(current.title)}</h1>
+        <h1 className="title mt-1.5 text-title">{say(current.title)}</h1>
         <p className="mt-3 max-w-prose text-lg text-muted">{say(current.lead)}</p>
         {done[current.id] && (
           <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-mint-soft px-3.5 py-1.5 text-sm font-semibold text-mint">

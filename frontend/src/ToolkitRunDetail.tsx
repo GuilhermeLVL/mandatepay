@@ -95,7 +95,7 @@ export function ToolkitRunDetail({ run, events, risk, onDecide, onError }: Props
         {calls.length === 0 ? (
           <p className="mt-3 text-sm text-muted">The agent has not chosen any action yet.</p>
         ) : (
-          <ol className="mt-4 space-y-3">
+          <ol className="mt-2 divide-y divide-line">
             {calls.map((planned, i) => {
               const result = results[i]
               const isWaiting = !result && waiting && i === (run.index ?? 0)
@@ -107,13 +107,13 @@ export function ToolkitRunDetail({ run, events, risk, onDecide, onError }: Props
               return (
                 <li
                   key={`${planned.tool}-${i}`}
-                  className="grid grid-cols-[1.5rem_1fr_auto] items-start gap-3 rounded-lg border border-line p-3"
+                  className="grid grid-cols-[1.5rem_1fr_auto] items-start gap-3 py-3"
                 >
                   <StepIcon tone={state.tone} done={Boolean(result)} />
                   <div className="min-w-0">
                     <p className="text-sm font-semibold">{toolLabel(planned.tool)}</p>
                     <p className="text-xs text-muted">
-                      {planned.tool}, {RISK_LABEL[risk[planned.tool] ?? ''] ?? 'unclassified'}
+                      {RISK_LABEL[risk[planned.tool] ?? ''] ?? 'unclassified'}
                     </p>
                     {result?.reasons.map((reason) => (
                       <p key={reason} className="mt-1 text-sm text-stop">

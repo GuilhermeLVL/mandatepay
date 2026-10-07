@@ -129,7 +129,6 @@ function screens(ids) {
       enOnly: true,
     },
     { name: 'rules-buying', hash: '#console/rules', act: click('Buying agent'), enOnly: true },
-    { name: 'rules-start-over', hash: '#console/rules', act: click('Start over'), enOnly: true },
     { name: 'setup', hash: '#console/setup' },
     { name: 'guide', hash: '#console/learn' },
     { name: 'guide-topic', hash: '#console/learn/rules' },

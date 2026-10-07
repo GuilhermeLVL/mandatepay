@@ -4,8 +4,9 @@ import { api } from './api'
 import { money, type Tone } from './lib'
 import type { AuditEvent, RoutingDoc, RoutingRule } from './types'
 import { Button, Pill, Segmented, Sheet } from './ui'
+import { control } from './styles'
 
-const input = 'mt-1 w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-sm text-ink'
+const input = `mt-1 ${control}`
 const TIERS = ['standard', 'premium', 'enterprise'] as const
 
 const ACTIONS: Record<string, string> = {

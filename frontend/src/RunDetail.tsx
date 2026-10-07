@@ -318,23 +318,24 @@ function BlockedCard({ run, rows }: { run: Run; rows: DiffRow[] }) {
   const rejected = run.approval?.approved === false
   return (
     <section
-      aria-label="Blocked payment"
-      className={`overflow-hidden rounded-2xl border border-stop/50 bg-sheet ${fresh ? 'enter-slip' : ''}`}
+      aria-label={rejected ? 'Rejected payment' : 'Blocked payment'}
+      className={`overflow-hidden rounded-2xl border border-line bg-sheet ${fresh ? 'enter-slip' : ''}`}
     >
-      <div className="bg-stop-soft px-5 py-4">
-        <p className="text-sm font-semibold text-stop">
+      <div className="px-5 py-5">
+        <p className="flex items-center gap-2 text-sm font-semibold text-stop">
+          <X className="size-4" aria-hidden />
           {rejected ? 'You rejected this payment' : 'Blocked before any money moved'}
         </p>
-        <p className="mt-1 text-figure font-extrabold tracking-tight text-stop line-through decoration-2">
+        <p className="figure mt-3 text-figure text-muted line-through decoration-2">
           {money(intent.amount, intent.currency)}
         </p>
-        <p className="text-sm">
+        <p className="mt-2 text-muted">
           {intent.description}, to {intent.payee ?? intent.merchant_id}
         </p>
-        {run.reason && <p className="mt-3 max-w-prose text-sm font-normal">{run.reason}</p>}
+        {run.reason && <p className="mt-3 max-w-prose text-sm">{run.reason}</p>}
       </div>
       {rows.length > 0 && (
-        <div className="px-5 py-4">
+        <div className="border-t border-line px-5 py-4">
           <DiffTable rows={rows} fresh={fresh} />
           <AgentWords text={intent.justification} />
         </div>
@@ -349,19 +350,17 @@ function ReceiptCard({ run }: { run: Run }) {
   return (
     <section
       aria-label="Receipt"
-      className={`overflow-hidden rounded-2xl border border-mint/50 bg-sheet ${isFresh(receipt.issued_at) ? 'enter-slip' : ''}`}
+      className={`overflow-hidden rounded-2xl border border-line bg-sheet ${isFresh(receipt.issued_at) ? 'enter-slip' : ''}`}
     >
-      <div className="bg-mint-soft px-5 py-4">
+      <div className="px-5 py-5">
         <p className="flex items-center gap-2 text-sm font-semibold text-mint">
           <Check className="size-4" aria-hidden />
           {byPolicy
             ? 'Paid automatically, inside your budget'
             : `Paid after approval by ${receipt.authorized_by.replace('human:', '')}`}
         </p>
-        <p className="mt-1 text-figure font-extrabold tracking-tight">
-          {money(receipt.amount, receipt.currency)}
-        </p>
-        <p className="text-sm">to {receipt.payee}</p>
+        <p className="figure mt-3 text-figure">{money(receipt.amount, receipt.currency)}</p>
+        <p className="mt-2 text-muted">to {receipt.payee}</p>
         {receipt.delivered_to && (
           <p className="mt-1 text-xs text-muted">
             Sandbox: this merchant has no PayPal account, so the money was delivered to the test
@@ -369,7 +368,7 @@ function ReceiptCard({ run }: { run: Run }) {
           </p>
         )}
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 px-5 py-4 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 border-t border-line px-5 py-4 text-sm">
         <dt className="text-muted">Provider reference</dt>
         <dd>
           {receipt.provider} {receipt.provider_payment_id} ({receipt.provider_status})
@@ -377,7 +376,7 @@ function ReceiptCard({ run }: { run: Run }) {
         <dt className="text-muted">Issued</dt>
         <dd>{clock(receipt.issued_at)}</dd>
         <dt className="text-muted">Signature</dt>
-        <dd className="break-all">{short(receipt.signature, 32)}</dd>
+        <dd className="font-mono text-xs break-all">{short(receipt.signature, 32)}</dd>
       </dl>
     </section>
   )

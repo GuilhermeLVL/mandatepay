@@ -54,7 +54,7 @@ export function SignIn({
         value={code}
         onChange={(e) => setCode(e.target.value)}
         placeholder="Approver code"
-        className="w-36 rounded-full border border-line bg-white px-3 py-1.5 text-sm"
+        className="w-36 rounded-full border border-line bg-sheet px-3 py-1.5 text-sm"
       />
       <button
         type="submit"

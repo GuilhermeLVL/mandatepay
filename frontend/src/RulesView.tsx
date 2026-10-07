@@ -6,7 +6,8 @@ import { MandatesView } from './MandatesView'
 import { RoutingEditor } from './RoutingEditor'
 import { SelfTest } from './SelfTest'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
-import { Button, Meter, Segmented, Sheet } from './ui'
+import { Button, Meter, PageHeader, Sheet, Tabs } from './ui'
+import { control } from './styles'
 
 interface Props {
   runs: Run[]
@@ -23,7 +24,7 @@ interface Props {
   onError: (message: string) => void
 }
 
-type Tab = 'support' | 'people' | 'buying' | 'restart'
+type Tab = 'support' | 'people' | 'buying'
 
 /** Everything an agent is allowed to do without asking, for both agents. */
 export function RulesView({
@@ -45,21 +46,24 @@ export function RulesView({
   const [tab, setTab] = useState<Tab>('support')
   return (
     <div className="mx-auto max-w-5xl space-y-6 py-7">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-        <p className="eyebrow">
-          <SlidersHorizontal className="size-3.5" aria-hidden /> Rules
-        </p>
-        <h1 className="title mt-1.5 text-title">
-          What an agent may do <em>alone.</em>
-        </h1>
-        </div>
+      <PageHeader
+        eyebrow={
+          <>
+            <SlidersHorizontal className="size-3.5" aria-hidden /> Rules
+          </>
+        }
+        title={
+          <>
+            What an agent may do <em>alone.</em>
+          </>
+        }
+      >
         <Button variant="primary" onClick={onTasks}>
           Go test them <ArrowRight className="size-4" aria-hidden />
         </Button>
-      </section>
+      </PageHeader>
 
-      <Segmented
+      <Tabs
         label="Rules"
         value={tab}
         onChange={setTab}
@@ -67,7 +71,6 @@ export function RulesView({
           { id: 'support', label: 'Support agent' },
           { id: 'people', label: 'Who decides' },
           { id: 'buying', label: 'Buying agent' },
-          ...(canRestart ? [{ id: 'restart' as const, label: 'Start over' }] : []),
         ]}
       />
 
@@ -119,7 +122,8 @@ export function RulesView({
       </section>
       )}
 
-      {tab === 'restart' && canRestart && <Restart onRestart={onRestart} />}
+      {/* Clearing everything is not a view of the rules: it sits apart, at the end. */}
+      {canRestart && <Restart onRestart={onRestart} />}
     </div>
   )
 }
@@ -128,7 +132,7 @@ export function RulesView({
 function Restart({ onRestart }: { onRestart: () => Promise<void> }) {
   const [stage, setStage] = useState<'idle' | 'confirm' | 'busy'>('idle')
   return (
-    <section className="rounded-2xl border border-dashed border-line p-5">
+    <section className="mt-12 border-t border-line pt-6">
       <h2 className="font-semibold text-ink">Start the demonstration over</h2>
       <p className="mt-1 max-w-prose text-sm text-muted">
         Clears every task, payment record and log entry on this server and puts the budget and
@@ -201,7 +205,7 @@ function GuardRules({
     }
   }
 
-  const input = 'mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-ink'
+  const input = `mt-1 ${control}`
 
   return (
     <Sheet className="p-6">
