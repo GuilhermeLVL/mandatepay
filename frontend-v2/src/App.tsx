@@ -1,0 +1,80 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { lazy, Suspense } from 'react'
+import { queryClient, useAgents, useLiveFeed, useSession } from '@/data/queries'
+import { DecidePage } from '@/features/decide/DecidePage'
+import { HistoryPage } from '@/features/history/HistoryPage'
+import { Landing } from '@/features/landing/Landing'
+import { Soon } from '@/features/Soon'
+import { useLang } from '@/i18n'
+import { AppShell } from '@/shell/AppShell'
+import { useRoute, type Route } from '@/shell/route'
+import { SignInCard } from '@/shell/SignInCard'
+import { ErrorState, Page, SkeletonRows, Toaster, TooltipProvider } from '@/ui'
+
+// Only whoever builds the console opens it, so nobody else downloads it.
+const KitPage = lazy(() => import('@/features/kit/KitPage').then((m) => ({ default: m.KitPage })))
+
+function Screen({ route }: { route: Route }) {
+  switch (route.section) {
+    case 'decide':
+      return <DecidePage />
+    case 'history':
+      return <HistoryPage />
+    case 'rules':
+      return <Soon title="rules.title" lead="rules.lead" />
+    case 'agents':
+      return <Soon title="agents.title" lead="agents.lead" />
+    case 'settings':
+      return <Soon title="settings.title" lead="settings.lead" />
+    case 'guide':
+      return <Soon title="guide.title" lead="guide.lead" />
+    case 'kit':
+      return <KitPage />
+  }
+}
+
+const Waiting = () => (
+  <Page>
+    <SkeletonRows />
+  </Page>
+)
+
+/** The console: it always opens on what is waiting for you. */
+function Console({ route }: { route: Route }) {
+  const { me, locked } = useSession()
+  useLiveFeed()
+  // Loaded before any list of requests is read, so each can say who asked.
+  useAgents()
+
+  return (
+    <AppShell section={route.section}>
+      {me.isPending ? (
+        <Waiting />
+      ) : me.error ? (
+        <Page>
+          <ErrorState error={me.error} onRetry={me.refetch} retrying={me.isFetching} />
+        </Page>
+      ) : locked ? (
+        <SignInCard />
+      ) : (
+        <Suspense fallback={<Waiting />}>
+          <Screen route={route} />
+        </Suspense>
+      )}
+    </AppShell>
+  )
+}
+
+export default function App() {
+  const route = useRoute()
+  // Everything under here is drawn again when the language changes.
+  const lang = useLang()
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <div key={lang}>{route.landing ? <Landing /> : <Console route={route} />}</div>
+        <Toaster />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+}

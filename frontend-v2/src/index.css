@@ -1,0 +1,280 @@
+@import 'tailwindcss';
+
+/* The scales are closed: a size, a radius or a shadow that is not named here does not exist. */
+@theme {
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
+  /* Two type roles: a sans for everything read, a mono for records. */
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Palette follows PayPal's blues and gold so the console feels native to their tooling. */
+  /* A warm page under white cards, so the card in front of you is the one thing lit. */
+  --color-paper: #f3f1ec;
+  --color-wash: #fbfaf7;
+  --color-sheet: #ffffff;
+  --color-ink: #001435;
+  --color-muted: #545d68;
+  --color-line: #e4e0d6;
+  --color-brand: #0070e0;
+  --color-brand-deep: #003087;
+  --color-brand-soft: #e6f0fb;
+  --color-gold: #ffc439;
+  --color-gold-deep: #f2b50f;
+  --color-mint: #0a7b4f;
+  --color-mint-soft: #e3f4ea;
+  --color-hold: #8a5a00;
+  --color-hold-soft: #fff3d1;
+  --color-stop: #c5221f;
+  --color-stop-soft: #fce8e6;
+
+  /* Six sizes, one per role: note, body, reading, heading, page title, the one big figure. */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.35;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.2;
+  --text-display: clamp(2.25rem, 4.5vw, 3.25rem);
+  --text-display--line-height: 1.05;
+
+  /* Three radii: a control, a card, a sheet. Pills use rounded-full. */
+  --radius-*: initial;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+
+  /* Two levels above the page: a card that rests on it, something that floats over it. */
+  --shadow-*: initial;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 32px -18px rgb(0 20 53 / 0.25);
+  --shadow-overlay: 0 2px 6px rgb(0 20 53 / 0.08), 0 18px 44px -18px rgb(0 48 135 / 0.45);
+
+  /* Motion: three durations and two curves. */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 240ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+html {
+  /* On a phone: no grey flash on tap (every control has its own press state) and no text
+     inflated in landscape. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  /* The bar at the top stays put; a link to a part of a page stops below it. */
+  scroll-padding-top: 5rem;
+}
+
+body {
+  @apply bg-paper font-sans text-base text-ink antialiased;
+  /* A word longer than its box (an invoice key, an e-mail) breaks instead of being cut. */
+  overflow-wrap: break-word;
+}
+
+/* A tap answers at once: no wait for a second tap that would zoom. */
+button,
+a,
+[role='tab'],
+[role='menuitem'],
+[role='menuitemradio'] {
+  touch-action: manipulation;
+}
+@media (pointer: coarse) {
+  /* iOS zooms into a field with text under 16px and does not zoom back. */
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+  /* Holding a finger on a control does not select its label. */
+  button,
+  [role='tab'] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* A finger needs more room than a pointer. */
+  .target {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--color-brand-deep);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* Money: heavy, tight, and aligned digit by digit. */
+.figure {
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Motion ----------------------------------------------------------------------------
+   Only transform and opacity move. Things enter from close to where they end, leave faster
+   than they came, and nothing moves in answer to a key. */
+
+/* Anything pressed gives a little: the screen heard you. */
+.pressable {
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+}
+.pressable:active:not(:disabled, [aria-disabled='true']) {
+  transform: scale(0.97);
+}
+
+/* Menus, tooltips and popovers grow out of what opened them. */
+.pop {
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.pop[data-starting-style],
+.pop[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.pop[data-ending-style] {
+  transition-duration: 100ms;
+}
+/* The second tooltip in a row is simply there. */
+.pop[data-instant] {
+  transition: none;
+}
+
+/* A dialog belongs to no control, so it grows from its own middle. */
+.veil {
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+.veil[data-starting-style],
+.veil[data-ending-style] {
+  opacity: 0;
+}
+.dialog {
+  transition:
+    opacity var(--duration-slow) var(--ease-out),
+    transform var(--duration-slow) var(--ease-out);
+}
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.dialog[data-ending-style],
+.veil[data-ending-style] {
+  transition-duration: var(--duration-fast);
+}
+/* On a phone it is a sheet that comes up from the edge the thumb is at. */
+@media (max-width: 39.999rem) {
+  .dialog[data-starting-style],
+  .dialog[data-ending-style] {
+    opacity: 1;
+    transform: translateY(100%);
+  }
+}
+
+/* What arrives while you watch (a new request, a result) settles in; a list you open does not. */
+.arrive {
+  transition:
+    opacity var(--duration-slow) var(--ease-out),
+    transform var(--duration-slow) var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+/* The rows of a list on its first load, one after the other. `--i` is the row's place. */
+.stagger {
+  animation: rise var(--duration-slow) var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}
+
+/* A place where something is on its way. */
+.skeleton {
+  border-radius: var(--radius-sm);
+  background: var(--color-line);
+  animation: breathe 1.1s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+/* Work in progress on a button. Fast, so the wait reads as short. */
+.spinner {
+  animation: turn 0.6s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Fewer and gentler, not none: fades stay, travel goes. */
+@media (prefers-reduced-motion: reduce) {
+  .pressable:active:not(:disabled, [aria-disabled='true']) {
+    transform: none;
+  }
+  .pop[data-starting-style],
+  .pop[data-ending-style],
+  .dialog[data-starting-style],
+  .dialog[data-ending-style] {
+    opacity: 0;
+    transform: none;
+  }
+  .arrive {
+    @starting-style {
+      transform: none;
+    }
+  }
+  .stagger {
+    animation-name: appear;
+    animation-delay: 0ms;
+  }
+  .skeleton {
+    animation: none;
+    opacity: 0.7;
+  }
+  .spinner {
+    animation-duration: 1.6s;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Scrollbars that do not shout, where a box scrolls on its own. */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
