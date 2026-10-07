@@ -63,8 +63,8 @@ class Runtime:
         self.deps = deps
         self.notifier = notifier
         self.console_url = console_url
-        deps.route_payment = lambda intent, decision: routing.assess_payment(
-            intent, decision, self.get_routing()
+        deps.route_payment = lambda intent, decision, fields=None: routing.assess_payment(
+            intent, decision, self.get_routing(), fields
         )
         self.approval_ttl = approval_ttl
         self.store = deps.store
@@ -138,12 +138,17 @@ class Runtime:
         return routing.load(saved) if saved else routing.Routing()
 
     def save_routing(self, doc: routing.Routing, by: str) -> routing.Routing:
+        # What is saved was just read and checked whole: nothing in it is unreadable any more.
+        doc = doc.model_copy(update={"unreadable": []})
         self.store.set_config("routing", doc.model_dump_json())
         summary = {
             "by": by,
             "groups": {g.name: g.members for g in doc.groups},
             "customers": len(doc.customers),
-            "rules": [{"name": r.name, "then": r.then, "enabled": r.enabled} for r in doc.rules],
+            "rules": [
+                {"name": r.name, "then": r.then, "enabled": r.enabled, "observe": r.observe}
+                for r in doc.rules
+            ],
         }
         self.store.emit("routing_changed", summary)
         return doc

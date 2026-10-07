@@ -33,6 +33,8 @@ class ToolkitState(TypedDict, total=False):
     task: str
     scenario: str | None
     custom: dict[str, Any] | None
+    # Sent with the request by whoever made it. Read by conditional rules, nothing else.
+    fields: dict[str, str]
     calls: list[dict[str, Any]]
     index: int
     current: dict[str, Any] | None
@@ -132,6 +134,11 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
         current["routing"] = routing.assess(
             current, dict(state), store.events(), deps.get_routing()
         )
+        # Rules that only observe: what each would have done, and nothing done.
+        for watched in current["routing"].get("observing") or []:
+            seen = {"action": call.tool, "base": current["decision"]["verdict"]}
+            seen |= {"would": watched["verdict"], "rule": watched["rule"]}
+            store.emit("rule_observed", seen, state["run_id"])
         would = current["routing"].get("observed")
         blocked = current["routing"].get("blocked")
         decided_by = current["routing"].get("rule")

@@ -256,6 +256,10 @@ export interface RoutingRule {
   id?: string
   name: string
   enabled: boolean
+  // Works out what it would do and records it, without deciding.
+  observe?: boolean
+  // Open conditions: groups where all or any must hold, down to single tests.
+  match?: import('./conditions').Node | null
   then: 'allow' | 'review' | 'deny'
   route: RoutingStage[]
   when: {
@@ -272,6 +276,8 @@ export interface RoutingRule {
 }
 
 export interface RoutingDoc {
+  // Saved rules that stop or refuse and could not be read back; nothing passes alone meanwhile.
+  unreadable?: string[]
   groups: { name: string; members: string[] }[]
   customers: {
     email: string
@@ -290,4 +296,6 @@ export interface Preview {
   rule: { id: string; name: string } | null
   route: RoutingStage[]
   reasons: string[]
+  // Every rule in order, with what it checked.
+  trace?: import('./api').Trace[]
 }

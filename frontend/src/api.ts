@@ -65,6 +65,22 @@ export interface ApiKey {
   status: 'active' | 'expired' | 'revoked'
 }
 
+/** One rule in the answer to "what would happen": how it stood and what it checked. */
+export interface Trace {
+  id: string | null
+  name: string
+  then: 'allow' | 'review' | 'deny'
+  state: 'decided' | 'observing' | 'blocked' | 'no_match' | 'not_reached' | 'off'
+  would_match?: boolean
+  tests: {
+    field: string
+    op: import('./conditions').Op
+    value: import('./conditions').Value
+    actual: string | number | boolean | string[] | null
+    held: boolean
+  }[]
+}
+
 export interface Simulation {
   total: number
   before: Record<Verdict, number>
@@ -154,10 +170,11 @@ export const api = {
     ),
   observed: () =>
     request<{ total: number; by_rule: { rule: string; count: number }[] }>('/routing/observed'),
-  previewDispute: (task: string, custom: CustomCase) =>
-    post<Preview>('/toolkit/preview', { task, custom }),
-  previewPurchase: (mandate_id: string, custom: CustomCase) =>
-    post<Preview>('/agent/preview', { task: 'preview', mandate_id, custom }),
+  // `fields` are the business's own, sent with the request for the rules to look at.
+  previewDispute: (task: string, custom: CustomCase, fields: Record<string, string> = {}) =>
+    post<Preview>('/toolkit/preview', { task, custom, fields }),
+  previewPurchase: (mandate_id: string, custom: CustomCase, fields: Record<string, string> = {}) =>
+    post<Preview>('/agent/preview', { task: 'preview', mandate_id, custom, fields }),
   insights: () => request<Insights>('/approvals/insights'),
   dossier: (runId: string) => request<DossierData>(`/runs/${runId}/dossier`),
   setup: () => request<SetupStatus>('/setup'),
@@ -178,6 +195,8 @@ export const api = {
       headers: { 'X-Confirm': 'restart-demo' },
     }),
   verify: () => request<ChainStatus>('/audit/verify'),
+  // What a rule can look at: the built-in fields and the ones your systems have sent.
+  fields: () => request<{ fields: import('./conditions').FieldInfo[] }>('/routing/fields'),
   keys: () => request<ApiKey[]>('/keys'),
   // The answer carries the secret, this once.
   createKey: (body: {

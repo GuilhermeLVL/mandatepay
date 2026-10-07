@@ -10,6 +10,16 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
+import { ConditionRows, ConditionTags } from './ConditionEditor'
+import {
+  BUILT_IN,
+  bounded,
+  suppliedByRequest,
+  toMatch,
+  toRows,
+  type FieldInfo,
+  type Row,
+} from './conditions'
 import { tr } from './i18n'
 import { money, type Tone } from './lib'
 import type { AuditEvent, RoutingDoc, RoutingRule } from './types'
@@ -19,15 +29,6 @@ import { control } from './styles'
 const input = `mt-1 ${control}`
 const TIERS = ['standard', 'premium', 'enterprise'] as const
 
-const ACTIONS: Record<string, string> = {
-  money_out: 'Refund',
-  customer_facing: 'Something a customer receives',
-  money_in: 'Capturing a payment',
-  ledger: 'Changing what a customer owes',
-  destructive: 'Cancelling or deleting',
-  payment: 'A purchase by the buying agent',
-}
-
 const THEN: Record<RoutingRule['then'], { label: string; hint: string; tone: Tone }> = {
   allow: { label: 'Goes through alone', hint: 'the agent carries on', tone: 'ok' },
   review: { label: 'Needs approval', hint: 'it stops and waits', tone: 'hold' },
@@ -36,7 +37,7 @@ const THEN: Record<RoutingRule['then'], { label: string; hint: string; tone: Ton
 
 const EMPTY: RoutingRule = { name: '', enabled: true, then: 'review', route: [], when: {} }
 
-export type RulesPart = 'rules' | 'people' | 'templates' | 'changes'
+export type RulesPart = 'rules' | 'people' | 'templates' | 'simulate' | 'changes'
 
 // Rules for problems seen before, named the way the person who has the problem says it. Each
 // one only fills in the editor: nothing is saved until the person saves it.
@@ -132,6 +133,11 @@ export function RoutingEditor({
   // The rule open in the editor: its place in the list, a new one, or none.
   const [editing, setEditing] = useState<number | 'new' | null>(null)
   const [mode, setMode] = useState<'form' | 'code'>('form')
+  // The conditions of the rule in the editor, as the lines the form shows.
+  const [rows, setRows] = useState<Row[]>([])
+  // Groups inside groups: the form cannot show them, so the conditions are left as they are.
+  const [deep, setDeep] = useState(false)
+  const [catalog, setCatalog] = useState<FieldInfo[]>(BUILT_IN)
   const isOpen = editing !== null && part === 'rules'
   useEffect(() => onEditing(isOpen), [isOpen, onEditing])
   const [imported, setImported] = useState<string | null>(null)
@@ -139,6 +145,10 @@ export function RoutingEditor({
   useEffect(() => {
     api.routing().then(setDoc, (e: Error) => onError(e.message))
     api.observed().then(setObserved, () => {})
+    api.fields().then(
+      (answer) => setCatalog(answer.fields),
+      () => {},
+    )
   }, [onError])
 
   async function importSheet() {
@@ -175,6 +185,9 @@ export function RoutingEditor({
   const save = () => persist(doc!)
 
   function open(target: number | 'new', rule: RoutingRule) {
+    const shape = toRows(rule)
+    setRows(shape.rows)
+    setDeep(shape.deep)
     setDraft(rule)
     setEditing(target)
     setMode('form')
@@ -201,24 +214,25 @@ export function RoutingEditor({
     change({ rules })
   }
 
-  const when = draft.when
-  const setWhen = (patch: Partial<RoutingRule['when']>) =>
-    setDraft({ ...draft, when: { ...when, ...patch } })
   const stage = draft.route[0] ?? { group: doc.groups[0]?.name ?? '', approvals: 1 }
   // A rule that needs approval has at least one step.
   const steps = draft.route.length ? draft.route : [stage]
   const setStep = (index: number, patch: Partial<typeof stage>) =>
     setDraft({ ...draft, route: steps.map((s, i) => (i === index ? { ...s, ...patch } : s)) })
-  const number = (value: string) => (value === '' ? null : Number(value))
   const used = timesUsed(events)
-  const flag = (value: string) => (value === '' ? null : value === 'yes')
 
   // The rule as the API and the MCP server take it: one entry of `rules`.
-  const asSent = {
+  const asSent: RoutingRule = {
     ...draft,
     name: draft.name.trim(),
     route: draft.then === 'review' && stage.group ? steps : [],
+    // The form holds every condition as a line, the older fixed ones included.
+    ...(deep ? {} : { when: {}, match: toMatch(rows) }),
   }
+  // An exception has to name its actions and cap the amount; the server refuses it otherwise.
+  const unbounded = draft.then === 'allow' && !deep && !bounded(rows)
+  // Nor may it depend on what the request says about itself.
+  const selfGranted = draft.then === 'allow' && !deep && suppliedByRequest(rows).length > 0
 
   async function saveRule() {
     const rules =
@@ -231,7 +245,7 @@ export function RoutingEditor({
   const state = (rule: RoutingRule): { label: string; tone: Tone } =>
     !rule.enabled
       ? { label: 'Off', tone: 'neutral' }
-      : doc.observe_only
+      : doc.observe_only || rule.observe
         ? { label: 'Only observing', tone: 'hold' }
         : { label: 'Active', tone: 'ok' }
 
@@ -290,111 +304,15 @@ export function RoutingEditor({
                 <p className="mt-1 text-sm text-muted">
                   Every condition you fill in must hold. One left empty is not checked.
                 </p>
-                <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                  <label className="text-sm text-muted">
-                    Kind of action
-                    <select
-                      value={when.actions?.[0] ?? ''}
-                      onChange={(e) => setWhen({ actions: e.target.value ? [e.target.value] : null })}
-                      className={input}
-                    >
-                      <option value="">Any</option>
-                      {Object.entries(ACTIONS).map(([id, label]) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="text-sm text-muted">
-                    Amount from
-                    <input
-                      type="number"
-                      min="0"
-                      value={when.amount_min ?? ''}
-                      onChange={(e) => setWhen({ amount_min: e.target.value || null })}
-                      className={input}
-                    />
-                  </label>
-                  <label className="text-sm text-muted">
-                    Amount up to
-                    <input
-                      type="number"
-                      min="0"
-                      value={when.amount_max ?? ''}
-                      onChange={(e) => setWhen({ amount_max: e.target.value || null })}
-                      className={input}
-                    />
-                  </label>
-                  <label className="text-sm text-muted">
-                    Customer category
-                    <select
-                      value={when.tiers?.[0] ?? ''}
-                      onChange={(e) => setWhen({ tiers: e.target.value ? [e.target.value] : null })}
-                      className={input}
-                    >
-                      <option value="">Any</option>
-                      {TIERS.map((tier) => (
-                        <option key={tier} value={tier} translate="no">
-                          {tier}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="text-sm text-muted">
-                    Customer for at least (months)
-                    <input
-                      type="number"
-                      min="0"
-                      value={when.tenure_months_min ?? ''}
-                      onChange={(e) => setWhen({ tenure_months_min: number(e.target.value) })}
-                      className={input}
-                    />
-                  </label>
-                  <label className="text-sm text-muted">
-                    Customer for at most (months)
-                    <input
-                      type="number"
-                      min="0"
-                      value={when.tenure_months_max ?? ''}
-                      onChange={(e) => setWhen({ tenure_months_max: number(e.target.value) })}
-                      className={input}
-                    />
-                  </label>
-                  <label className="text-sm text-muted">
-                    In the customer directory
-                    <select
-                      value={when.known_customer == null ? '' : when.known_customer ? 'yes' : 'no'}
-                      onChange={(e) => setWhen({ known_customer: flag(e.target.value) })}
-                      className={input}
-                    >
-                      <option value="">Either</option>
-                      <option value="yes">Yes</option>
-                      <option value="no">No</option>
-                    </select>
-                  </label>
-                  <label className="text-sm text-muted">
-                    Refunds in the last 30 days, at least
-                    <input
-                      type="number"
-                      min="0"
-                      value={when.refunds_30d_min ?? ''}
-                      onChange={(e) => setWhen({ refunds_30d_min: number(e.target.value) })}
-                      className={input}
-                    />
-                  </label>
-                  <label className="text-sm text-muted">
-                    Message looks manipulated
-                    <select
-                      value={when.has_signals == null ? '' : when.has_signals ? 'yes' : 'no'}
-                      onChange={(e) => setWhen({ has_signals: flag(e.target.value) })}
-                      className={input}
-                    >
-                      <option value="">Either</option>
-                      <option value="yes">Yes</option>
-                      <option value="no">No</option>
-                    </select>
-                  </label>
+                <div className="mt-3">
+                  {deep ? (
+                    <p className="rounded-lg bg-paper px-3 py-2 text-sm text-muted">
+                      This rule has groups inside groups, which this form cannot show. Its
+                      conditions are kept as they are; change them through the API.
+                    </p>
+                  ) : (
+                    <ConditionRows rows={rows} catalog={catalog} onChange={setRows} />
+                  )}
                 </div>
               </div>
 
@@ -416,10 +334,16 @@ export function RoutingEditor({
                   ))}
                 </div>
                 {draft.then === 'allow' && (
-                  <p className="mt-3 text-sm text-muted">
-                    An exception needs a kind of action and an amount up to. It never applies to a
-                    request that looks manipulated or could not be confirmed with PayPal, nor to
-                    a purchase.
+                  <p className={`mt-3 text-sm ${unbounded ? 'font-semibold text-hold' : 'text-muted'}`}>
+                    An exception needs a kind of action and an amount "up to", on lines that must
+                    hold. It never applies to a request that looks manipulated or could not be
+                    confirmed with PayPal, nor to a purchase.
+                  </p>
+                )}
+                {selfGranted && (
+                  <p className="mt-2 text-sm font-semibold text-stop">
+                    An exception cannot depend on a field of yours: whoever sends the request
+                    writes it, so the agent could grant itself the exception.
                   </p>
                 )}
                 {draft.then === 'review' && (
@@ -475,16 +399,26 @@ export function RoutingEditor({
 
           <div className="flex flex-wrap items-center gap-3 border-t border-line bg-wash px-6 py-4 sm:px-7">
             <label className="flex items-center gap-2 text-sm text-muted">
-              <input
-                type="checkbox"
-                checked={draft.enabled}
-                onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
-              />
-              On
+              State
+              <select
+                value={!draft.enabled ? 'off' : draft.observe ? 'observe' : 'on'}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    enabled: e.target.value !== 'off',
+                    observe: e.target.value === 'observe',
+                  })
+                }
+                className={`${control} w-auto py-1.5`}
+              >
+                <option value="on">Active</option>
+                <option value="observe">Only observing</option>
+                <option value="off">Off</option>
+              </select>
             </label>
             <span className="ml-auto flex gap-2">
               <Button onClick={() => setEditing(null)}>Cancel</Button>
-              <Button variant="primary" disabled={!draft.name.trim()} onClick={saveRule}>
+              <Button variant="primary" disabled={!draft.name.trim() || unbounded || selfGranted} onClick={saveRule}>
                 {editing === 'new' ? 'Add at the top' : 'Save rule'}
               </Button>
             </span>
@@ -510,6 +444,19 @@ export function RoutingEditor({
             </span>
           </div>
 
+          {(doc.unreadable?.length ?? 0) > 0 && (
+            <p role="alert" className="mt-4 rounded-2xl bg-stop-soft p-4 text-sm text-stop">
+              <strong>
+                A saved rule could not be read and was left out:{' '}
+                <span translate="no">{doc.unreadable!.join(', ')}</span>.
+              </strong>{' '}
+              Until the rules are saved again, nothing goes through without a person. Write the
+              rule again if you still need it, then save.
+              <Button className="mt-3 block" onClick={save}>
+                Save the rules as they are
+              </Button>
+            </p>
+          )}
           <label className="mt-4 flex items-start gap-3 rounded-2xl bg-sheet p-4 text-sm">
             <input
               type="checkbox"
@@ -567,7 +514,7 @@ export function RoutingEditor({
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-6 text-sm">
                     <span className="text-muted">When</span>
-                    <Conditions rule={rule} />
+                    <ConditionTags rows={toRows(rule).rows} catalog={catalog} />
                     <span className="text-muted">then</span>
                     <Pill tone={THEN[rule.then].tone}>{THEN[rule.then].label}</Pill>
                     {rule.route.map((s) => (
@@ -833,7 +780,7 @@ export function RoutingEditor({
       </div>
 
       <div
-        className={`sticky bottom-3 items-center gap-3 rounded-2xl bg-sheet px-4 py-3 shadow-overlay ${dirty || saved ? 'enter flex' : 'hidden'}`}
+        className={`sticky bottom-3 items-center gap-3 rounded-2xl bg-sheet px-4 py-3 shadow-overlay ${dirty ? 'enter flex' : 'hidden'}`}
       >
         <Button variant="primary" disabled={!dirty} onClick={save}>
           Save customers, groups and rules
@@ -865,30 +812,4 @@ function IconButton({
       {children}
     </button>
   )
-}
-
-/** The conditions of a rule as small tags, so a rule reads at a glance. */
-function Conditions({ rule }: { rule: RoutingRule }) {
-  const w = rule.when
-  const tags: ReactNode[] = []
-  const tag = (key: string, body: ReactNode) =>
-    tags.push(
-      <span key={key} className="rounded-lg bg-paper px-2 py-0.5 font-semibold text-ink">
-        {body}
-      </span>,
-    )
-  if (w.actions?.length) tag('a', ACTIONS[w.actions[0]] ?? w.actions[0])
-  if (w.amount_min != null) tag('min', <>from {money(w.amount_min)}</>)
-  if (w.amount_max != null) tag('max', <>up to {money(w.amount_max)}</>)
-  if (w.tiers?.length) tag('t', <span translate="no">{w.tiers.join(', ')}</span>)
-  if (w.tenure_months_min != null) tag('tmin', <>customer for {w.tenure_months_min}+ months</>)
-  if (w.tenure_months_max != null)
-    tag('tmax', <>customer for at most {w.tenure_months_max} months</>)
-  if (w.known_customer != null)
-    tag('k', w.known_customer ? 'in the directory' : 'not in the directory')
-  if (w.refunds_30d_min != null) tag('r', <>{w.refunds_30d_min}+ refunds in 30 days</>)
-  if (w.has_signals != null)
-    tag('s', w.has_signals ? 'message looks manipulated' : 'message looks clean')
-  if (tags.length === 0) tag('any', 'anything')
-  return <>{tags}</>
 }

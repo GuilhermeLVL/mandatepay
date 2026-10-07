@@ -230,7 +230,7 @@ def test_rules_are_validated_saved_and_logged(client):
         "then": "deny",
     }
     saved = client.put("/routing", json=doc | {"rules": [never, *doc["rules"]]})
-    assert saved.status_code == 200 and len(saved.json()["rules"]) == 4
+    assert saved.status_code == 200 and len(saved.json()["rules"]) == 5
     assert "routing_changed" in [e["type"] for e in client.get("/audit").json()]
 
     run = settle(client, case(client, "stranger@nowhere.example", "60"))
@@ -329,7 +329,7 @@ def test_starting_over_puts_the_demo_rules_back(client):
     doc = client.get("/routing").json()
     client.put("/routing", json=doc | {"rules": []})
     assert client.post("/demo/reset", headers={"X-Confirm": "restart-demo"}).status_code == 200
-    assert len(client.get("/routing").json()["rules"]) == 3
+    assert len(client.get("/routing").json()["rules"]) == 4
 
 
 # -- preview ------------------------------------------------------------------------------------

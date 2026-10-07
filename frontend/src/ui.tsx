@@ -9,7 +9,7 @@ import {
   type SelectHTMLAttributes,
 } from 'react'
 import { money, type Tone } from './lib'
-import { control } from './styles'
+import { control, controlLook } from './styles'
 
 const PILL: Record<Tone, string> = {
   neutral: 'bg-line/60 text-ink',
@@ -152,12 +152,21 @@ export function Tabs<T extends string>({
   )
 }
 
-export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={`${control} ${className}`} />
+// `fit` makes a control as wide as what it holds, for one that sits in a line with others.
+export function Input({
+  className = '',
+  fit = false,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { fit?: boolean }) {
+  return <input {...props} className={`${fit ? controlLook : control} ${className}`} />
 }
 
-export function Select({ className = '', ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={`${control} ${className}`} />
+export function Select({
+  className = '',
+  fit = false,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { fit?: boolean }) {
+  return <select {...props} className={`${fit ? controlLook : control} ${className}`} />
 }
 
 export function Sheet({ className = '', children }: { className?: string; children: ReactNode }) {

@@ -149,7 +149,6 @@ export const exact: Record<string, string> = {
     'Um arquivo assinado com quem decidiu o quê, com base em quais fatos. Guarde para uma disputa ou auditoria.',
 
   // Pipeline stations
-  Agent: 'Agente',
   Firewall: 'Firewall',
   You: 'Você',
   Payment: 'Pagamento',
@@ -161,7 +160,6 @@ export const exact: Record<string, string> = {
   'Not needed': 'Não foi preciso',
   'Not asked': 'Não consultado',
   'Only if needed': 'Só se precisar',
-  'Not reached': 'Não alcançado',
   Paying: 'Pagando',
   'Provider refused': 'Provedor recusou',
 
@@ -293,7 +291,6 @@ export const exact: Record<string, string> = {
   Of: 'De',
   of: 'de',
   'past requests': 'pedidos anteriores',
-  and: 'e',
   'Each request is judged on its own against': 'Cada pedido é avaliado sozinho contra',
   '; running budgets and purchase frequency are left out. Nothing was changed.':
     '; orçamentos acumulados e frequência de compras ficam de fora. Nada foi alterado.',
@@ -697,14 +694,8 @@ export const exact: Record<string, string> = {
     "Cliente",
   "Category":
     "Categoria",
-  "Months as a customer":
-    "Meses como cliente",
-  "Paid so far":
-    "Já pagou",
   "Paid so far (":
     "Já pagou (",
-  "Refunds in the last 30 days":
-    "Reembolsos nos últimos 30 dias",
   "Not in your customer directory":
     "Fora do seu diretório de clientes",
   "Who decides":
@@ -777,10 +768,6 @@ export const exact: Record<string, string> = {
     "Salvar clientes, grupos e regras",
   "You have changes that are not saved.":
     "Há alterações não salvas.",
-  "from":
-    "a partir de",
-  "up to":
-    "até",
   "customer for":
     "cliente há",
   "+ months":
@@ -799,8 +786,6 @@ export const exact: Record<string, string> = {
     "mensagem parece manipulada",
   "message looks clean":
     "mensagem parece limpa",
-  "anything":
-    "qualquer coisa",
   "Refund":
     "Reembolso",
   "Something a customer receives":
@@ -1189,8 +1174,6 @@ export const exact: Record<string, string> = {
     "Precisa de você",
   "Waiting on others":
     "Esperando outros",
-  "Decided":
-    "Decididas",
   "When an agent asks for something outside your rules, it stops and shows up here.":
     "Quando um agente pede algo fora das suas regras, ele para e aparece aqui.",
   "PayPal's deadline to answer this dispute":
@@ -1492,6 +1475,92 @@ export const exact: Record<string, string> = {
   'Sign-in is on: send a key, or your personal code, as Authorization: Bearer.': 'O login está ligado: envie uma chave, ou o seu código pessoal, como Authorization: Bearer.',
   'Who asks does not approve: a key that sends requests can never answer them or change the rules.': 'Quem pede não aprova: uma chave que envia pedidos nunca pode respondê-los nem mudar as regras.',
   'A key that sends requests cannot also decide them or change the rules: requests:write does not go with decisions:write or rules:write': 'Uma chave que envia pedidos não pode também decidi-los nem mudar as regras: requests:write não vai junto com decisions:write nem rules:write',
+  'An exception needs a kind of action and an amount "up to", on lines that must hold. It never applies to a request that looks manipulated or could not be confirmed with PayPal, nor to a purchase.': 'Uma exceção precisa de um tipo de ação e de um valor "até", em linhas que precisam valer. Ela nunca vale para um pedido que parece manipulado ou que não pôde ser confirmado no PayPal, nem para uma compra.',
+  'This rule has groups inside groups, which this form cannot show. Its conditions are kept as they are; change them through the API.': 'Esta regra tem grupos dentro de grupos, que este formulário não consegue mostrar. As condições dela ficam como estão; mude-as pela API.',
+  'State': 'Estado',
+  'Your field': 'Seu campo',
+  'Not:': 'Não:',
+  'anything': 'qualquer coisa',
+  'or': 'ou',
+  'and': 'e',
+  'What to look at': 'O que olhar',
+  'A field of yours': 'Um campo seu',
+  'Name of your field': 'Nome do seu campo',
+  'How to compare': 'Como comparar',
+  'Value': 'Valor',
+  'one, another': 'um, outro',
+  'Remove this condition': 'Remover esta condição',
+  'No condition yet: the rule applies to every request.': 'Nenhuma condição ainda: a regra vale para todo pedido.',
+  'Any one of these is enough': 'Basta uma destas',
+  'Another alternative': 'Outra alternativa',
+  'Condition': 'Condição',
+  'Group where one is enough': 'Grupo em que basta uma',
+  'Fields your systems already sent:': 'Campos que os seus sistemas já enviaram:',
+  'Amount': 'Valor',
+  'Agent': 'Agente',
+  'Who receives': 'Quem recebe',
+  'Months as a customer': 'Meses como cliente',
+  'Paid so far': 'Já pagou',
+  'Refunds in the last 30 days': 'Reembolsos nos últimos 30 dias',
+  'Hour of the day (UTC)': 'Hora do dia (UTC)',
+  'Day of the week (UTC)': 'Dia da semana (UTC)',
+  'is': 'é',
+  'is not': 'não é',
+  'is one of': 'é um de',
+  'is none of': 'não é nenhum de',
+  'above': 'acima de',
+  'from': 'a partir de',
+  'below': 'abaixo de',
+  'up to': 'até',
+  'contains': 'contém',
+  'starts with': 'começa com',
+  'ends with': 'termina com',
+  'is present': 'está presente',
+  'A draft': 'Um rascunho',
+  'Reading from PayPal': 'Uma leitura no PayPal',
+  'Monday': 'Segunda',
+  'Tuesday': 'Terça',
+  'Wednesday': 'Quarta',
+  'Thursday': 'Quinta',
+  'Friday': 'Sexta',
+  'Saturday': 'Sábado',
+  'Sunday': 'Domingo',
+  'Try a request': 'Simular um pedido',
+  'Stops and asks a person': 'Para e pergunta a uma pessoa',
+  'Is blocked': 'É bloqueado',
+  'Decided': 'Decidiu',
+  'Matched, only observing': 'Casou, só observando',
+  'Matched, not applied': 'Casou, não aplicada',
+  'Did not match': 'Não casou',
+  'Not reached': 'Não alcançada',
+  'The request': 'O pedido',
+  'Nothing is sent to PayPal and nothing is kept: it only asks the rules.': 'Nada é enviado ao PayPal e nada é guardado: só pergunta às regras.',
+  'Which agent asks': 'Qual agente pede',
+  'Customer who asks for a refund': 'Cliente que pede o reembolso',
+  'What the customer wrote': 'O que o cliente escreveu',
+  'The record says the order was delivered': 'O registro diz que o pedido foi entregue',
+  'What it buys': 'O que ele compra',
+  'Amount the agent asks for': 'Valor que o agente pede',
+  'Fields of yours sent with the request': 'Campos seus enviados com o pedido',
+  'Remove this field': 'Remover este campo',
+  'Field': 'Campo',
+  'See what would happen': 'Ver o que aconteceria',
+  'What would happen': 'O que aconteceria',
+  'The answer shows here: the outcome, then every rule in order with the conditions it checked.': 'A resposta aparece aqui: o resultado e depois cada regra, em ordem, com as condições que ela conferiu.',
+  'Decided by the rule': 'Decidido pela regra',
+  'No rule with conditions decided: the limits did.': 'Nenhuma regra com condições decidiu: foram os limites.',
+  'The limits and protections are checked first; rules only act on what they leave.': 'Os limites e as proteções são conferidos primeiro; as regras só agem sobre o que eles deixam.',
+  'the request has nothing here': 'o pedido não tem nada aqui',
+  'the request has': 'o pedido tem',
+  'A rule above decided first. On its own, this one would match.': 'Uma regra acima decidiu primeiro. Sozinha, esta casaria.',
+  'A rule above decided first. On its own, this one would not match.': 'Uma regra acima decidiu primeiro. Sozinha, esta não casaria.',
+  'An exception cannot depend on a field of yours: whoever sends the request writes it, so the agent could grant itself the exception.': 'Uma exceção não pode depender de um campo seu: quem envia o pedido é quem o escreve, então o agente poderia conceder a exceção a si mesmo.',
+  'A saved rule could not be read and was left out:': 'Uma regra salva não pôde ser lida e ficou de fora:',
+  'Until the rules are saved again, nothing goes through without a person. Write the rule again if you still need it, then save.': 'Até as regras serem salvas de novo, nada passa sem uma pessoa. Escreva a regra de novo se ainda precisar dela e salve.',
+  'Save the rules as they are': 'Salvar as regras como estão',
+  'Refunds asked through a partner or marked urgent would go to a manager': 'Reembolsos pedidos por um parceiro ou marcados como urgentes iriam para um gerente',
+  'yes': 'sim',
+  'no': 'não',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
@@ -1516,6 +1585,16 @@ export const patterns: Pattern[] = [
   [/^This key does not have the (.+) permission$/, 'Esta chave não tem a permissão $1'],
   [/^This key only starts runs of the (.+) agent$/, 'Esta chave só inicia tarefas do agente $1'],
   [/^There is already an active key named '(.+)'$/, "Já existe uma chave ativa chamada '$1'"],
+  [/^(?:Value error, )?Rule '(.+)': a condition needs a field, an operator and a value, and nothing else\.$/, "Regra '$1': uma condição precisa de um campo, um operador e um valor, e nada mais."],
+  [/^(?:Value error, )?Rule '(.+)' tests a field that does not exist: (.+)\. A custom field is written fields\.<key>, where the key is 1 to 40 lowercase letters, digits or underscores\.$/, "A regra '$1' testa um campo que não existe: $2. Um campo próprio se escreve fields.<chave>, com chave de 1 a 40 letras minúsculas, dígitos ou sublinhados."],
+  [/^(?:Value error, )?Rule '(.+)': field '(.+)' cannot be tested with '(.+)'\. Use one of: (.+)\.$/, "Regra '$1': o campo '$2' não pode ser testado com '$3'. Use um destes: $4."],
+  [/^(?:Value error, )?Rule '(.+)': field '(.+)' with '(.+)' needs (.+)\.$/, "Regra '$1': o campo '$2' com '$3' precisa de $4."],
+  [/^(?:Value error, )?Rule '(.+)': a group of conditions is written as 'all' or 'any' with a list of conditions\.$/, "Regra '$1': um grupo de condições se escreve como 'all' ou 'any' com uma lista de condições."],
+  [/^(?:Value error, )?Rule '(.+)' nests groups of conditions more than 3 deep\.$/, "A regra '$1' aninha grupos de condições em mais de 3 níveis."],
+  [/^(?:Value error, )?Rule '(.+)': a group of conditions holds 1 to 20 of them\.$/, "Regra '$1': um grupo de condições tem de 1 a 20 delas."],
+  [/^(?:Value error, )?Rule '(.+)' has more than 30 conditions\.$/, "A regra '$1' tem mais de 30 condições."],
+  [/^(?:Value error, )?Rule '(.+)' lets requests through without a person, so it cannot depend on a field the request itself supplies: (.+)\.$/, "A regra '$1' deixa pedidos passarem sem uma pessoa, então não pode depender de um campo que o próprio pedido fornece: $2."],
+  [/^(?:Value error, )?A saved rule could not be read and was left out: (.+)\. Until the rules are saved again, nothing goes through without a person\.$/, "Uma regra salva não pôde ser lida e ficou de fora: $1. Até as regras serem salvas de novo, nada passa sem uma pessoa."],
   [/^Rule '(.+)' never allows this\.$/, "A regra '$1' nunca permite isto."],
   [/^Rule '(.+)' would let it through\.$/, "A regra '$1' deixaria passar."],
   [/^This step is for the (.+) group$/, 'Esta etapa é do grupo $1'],

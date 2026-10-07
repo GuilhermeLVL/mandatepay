@@ -156,3 +156,56 @@ def test_a_waiting_purchase_reports_its_route_and_only_the_rules_it_failed(api):
         asyncio.run(asyncio.sleep(0.05))
     assert waiting[0]["route"] == [{"group": "Finance", "approvals": 1}]
     assert waiting[0]["reasons"] and all(isinstance(r, str) for r in waiting[0]["reasons"])
+
+
+def test_open_conditions_can_be_written_tried_and_explained_through_the_tools(api):
+    names = {tool.name for tool in asyncio.run(mcp.server.list_tools())}
+    assert "list_fields" in names
+    catalog = mcp.list_fields()["fields"]
+    assert catalog[0]["name"] == "agent" and "fields.channel" not in [f["name"] for f in catalog]
+
+    night = {
+        "all": [
+            {"field": "action", "op": "is", "value": "money_out"},
+            {"field": "fields.channel", "op": "in", "value": ["partner", "marketplace"]},
+        ]
+    }
+    rules = mcp.save_rule(
+        name="Partner refunds would go to Finance",
+        then="review",
+        route=[{"group": "Finance", "approvals": 1}],
+        match=night,
+        observe=True,
+    )
+    assert rules["rules"][0]["match"] == night and rules["rules"][0]["observe"] is True
+    with pytest.raises(RuntimeError, match="tests a field that does not exist: channel"):
+        mcp.save_rule(name="x", then="deny", match={"field": "channel", "op": "is", "value": "a"})
+    # An exception may take its bounds from the top of the tree.
+    bounded = {
+        "all": [
+            {"field": "action", "op": "is", "value": "money_out"},
+            {"field": "amount", "op": "lte", "value": 30},
+        ]
+    }
+    mcp.save_rule(name="Small refunds", then="allow", match=bounded, position=1)
+
+    sent = {"channel": "partner"}
+    preview = mcp.preview_dispute_case("Please refund my order.", 60, fields=sent)
+    assert preview["verdict"] == "REVIEW" and preview["rule"] is None
+    assert [t["state"] for t in preview["trace"]][:2] == ["observing", "no_match"]
+    assert preview["trace"][0]["tests"][1]["actual"] == "partner"
+    bought = mcp.preview_purchase("api-credits-10k", fields={"cost_centre": "ops"})
+    assert bought["verdict"] == "ALLOW" and bought["trace"][0]["state"] == "no_match"
+
+    assert mcp.run_dispute_case("Please refund my order.", 60, fields=sent)["fields"] == sent
+    assert mcp.run_purchase("api-credits-10k", fields={"cost_centre": "ops"})["fields"] == {
+        "cost_centre": "ops"
+    }
+    for _ in range(100):
+        if mcp.observed_report()["total"]:
+            break
+        asyncio.run(asyncio.sleep(0.05))
+    assert mcp.observed_report()["by_rule"][0]["rule"] == "Partner refunds would go to Finance"
+    seen = {f["name"]: f for f in mcp.list_fields()["fields"] if f["custom"]}
+    assert seen["fields.channel"]["seen"] == 1 and seen["fields.channel"]["samples"] == ["partner"]
+    assert seen["fields.cost_centre"]["seen"] == 1

@@ -4,18 +4,25 @@ Sits on top of the guard's verdict for the support agent: a rule can send a requ
 ask for more than one person, refuse it, or let it through as an exception. It can never lift a
 denial by the base policy, and an exception does not apply to a request that could not be
 confirmed with PayPal or whose message shows signs of manipulation. No model is involved.
+
+A rule says when it applies in two ways that both have to hold: `when`, nine fixed conditions,
+and `match`, a tree of tests over the fields listed in `FIELDS` and over the custom fields a
+caller sends with a request.
 """
 
 import json
 import logging
-from datetime import date, datetime, timedelta
+import re
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from app import dossier
-from app.schemas import AuditEvent, new_id, utcnow
+from app.catalog import MERCHANTS
+from app.schemas import FIELD_KEY, AuditEvent, new_id, utcnow
 from mandatepay_guard import Risk
 
 log = logging.getLogger(__name__)
@@ -23,6 +30,206 @@ log = logging.getLogger(__name__)
 Tier = Literal["standard", "premium", "enterprise"]
 # What a rule's `actions` may name: the guard's classes, and purchases by the buying agent.
 ACTIONS = (*(risk.value for risk in Risk), "payment")
+
+# -- what a test can read ---------------------------------------------------------------------
+
+FieldType = Literal["money", "number", "text", "choice", "bool"]
+_COMPARE = ("is", "is_not", "gt", "gte", "lt", "lte")
+OPS: dict[str, tuple[str, ...]] = {
+    "money": _COMPARE,
+    "number": _COMPARE,
+    "text": ("is", "is_not", "in", "not_in", "contains", "starts_with", "ends_with", "exists"),
+    "choice": ("is", "is_not", "in", "not_in"),
+    "bool": ("is",),
+}
+AGENTS = ("support", "buyer")
+TIERS = ("standard", "premium", "enterprise")
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+# A custom field is read as `fields.<key>`.
+CUSTOM = "fields."
+
+MAX_DEPTH, MAX_TESTS, MAX_CHILDREN, MAX_TEXT, MAX_LIST = 3, 30, 20, 200, 50
+
+
+@dataclass(frozen=True)
+class FieldSpec:
+    name: str
+    type: FieldType
+    choices: tuple[str, ...] | None = None
+    # Lowest and highest value of a number that has them.
+    span: tuple[int, int] | None = None
+
+
+# The one list of fields: what a rule may test, how a test is evaluated, what the catalog shows.
+FIELDS: tuple[FieldSpec, ...] = (
+    FieldSpec("agent", "choice", AGENTS),
+    FieldSpec("action", "choice", ACTIONS),
+    FieldSpec("amount", "money"),
+    FieldSpec("recipient", "text"),
+    FieldSpec("customer.known", "bool"),
+    FieldSpec("customer.tier", "choice", TIERS),
+    FieldSpec("customer.months", "number"),
+    FieldSpec("customer.lifetime_value", "money"),
+    FieldSpec("refunds_30d", "number"),
+    FieldSpec("signals", "bool"),
+    FieldSpec("time.hour", "number", span=(0, 23)),
+    FieldSpec("time.weekday", "choice", WEEKDAYS),
+)
+_BUILT_IN = {spec.name: spec for spec in FIELDS}
+
+
+def field_spec(name: Any) -> FieldSpec | None:
+    """The field a test names: a built-in one, a custom one, or None when there is no such."""
+    if not isinstance(name, str):
+        return None
+    if name in _BUILT_IN:
+        return _BUILT_IN[name]
+    if name.startswith(CUSTOM) and re.fullmatch(FIELD_KEY, name[len(CUSTOM) :]):
+        return FieldSpec(name, "text")
+    return None
+
+
+def _amount(value: Any) -> Decimal | None:
+    try:
+        return Decimal(str(value))
+    except (InvalidOperation, TypeError):
+        return None
+
+
+def _number(value: Any) -> Decimal | None:
+    """A number a test may compare with, written as a number or as text."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    number = _amount(value.strip() if isinstance(value, str) else value)
+    return number if number is not None and number.is_finite() else None
+
+
+def _text(value: Any) -> bool:
+    return isinstance(value, str) and 0 < len(value) <= MAX_TEXT
+
+
+def _texts(value: Any) -> bool:
+    return isinstance(value, list) and 0 < len(value) <= MAX_LIST and all(map(_text, value))
+
+
+def _value_needed(spec: FieldSpec, op: str, value: Any) -> str | None:
+    """What the value of a test has to be when the one given does not fit, else None."""
+    many = op in ("in", "not_in")
+    if op == "exists" or spec.type == "bool":
+        return None if isinstance(value, bool) else "true or false"
+    if spec.type in ("money", "number"):
+        number = _number(value)
+        if spec.span:
+            low, high = spec.span
+            fits = number is not None and low <= number <= high
+            return None if fits else f"a number from {low} to {high}"
+        return None if number is not None else "a number"
+    if spec.type == "choice":
+        options = ", ".join(spec.choices or ())
+        if many:
+            fits = _texts(value) and all(v in (spec.choices or ()) for v in value)
+            return None if fits else f"a list of: {options}"
+        return (
+            None
+            if isinstance(value, str) and value in (spec.choices or ())
+            else (f"one of: {options}")
+        )
+    if many:
+        fits = _texts(value)
+        return (
+            None
+            if fits
+            else (f"a list of 1 to {MAX_LIST} texts of up to {MAX_TEXT} characters each")
+        )
+    return None if _text(value) else f"text of 1 to {MAX_TEXT} characters"
+
+
+def _check_node(rule: str, node: Any, depth: int) -> None:
+    """Refuse a tree that is not one, in words that say which rule and which field."""
+    if not isinstance(node, dict) or "field" in node or "op" in node:
+        shaped = (
+            isinstance(node, dict)
+            and set(node) == {"field", "op", "value"}
+            and isinstance(node["field"], str)
+            and isinstance(node["op"], str)
+        )
+        if not shaped:
+            raise ValueError(
+                f"Rule '{rule}': a condition needs a field, an operator and a value, "
+                "and nothing else."
+            )
+        name, op = node["field"], node["op"]
+        spec = field_spec(name)
+        if spec is None:
+            raise ValueError(
+                f"Rule '{rule}' tests a field that does not exist: {name[:80]}. "
+                "A custom field is written fields.<key>, where the key is 1 to 40 lowercase "
+                "letters, digits or underscores."
+            )
+        if op not in OPS[spec.type]:
+            raise ValueError(
+                f"Rule '{rule}': field '{name}' cannot be tested with '{op[:40]}'. "
+                f"Use one of: {', '.join(OPS[spec.type])}."
+            )
+        needed = _value_needed(spec, op, node["value"])
+        if needed:
+            raise ValueError(f"Rule '{rule}': field '{name}' with '{op}' needs {needed}.")
+        return
+    children = node.get("all", node.get("any"))
+    if set(node) not in ({"all"}, {"any"}) or not isinstance(children, list):
+        raise ValueError(
+            f"Rule '{rule}': a group of conditions is written as 'all' or 'any' "
+            "with a list of conditions."
+        )
+    if depth > MAX_DEPTH:
+        raise ValueError(f"Rule '{rule}' nests groups of conditions more than {MAX_DEPTH} deep.")
+    if not 1 <= len(children) <= MAX_CHILDREN:
+        raise ValueError(f"Rule '{rule}': a group of conditions holds 1 to {MAX_CHILDREN} of them.")
+    for child in children:
+        _check_node(rule, child, depth + 1)
+
+
+def _self_supplied(field: Any) -> bool:
+    """Whether a field holds what the sender of the request wrote, unchecked."""
+    return isinstance(field, str) and field.startswith("fields.")
+
+
+def _held(outcome: dict[str, Any], routing: "Routing") -> dict[str, Any]:
+    """Nothing goes through alone while a saved rule that stops or refuses cannot be read."""
+    if routing.unreadable and outcome["verdict"] == "ALLOW":
+        names = ", ".join(routing.unreadable)
+        outcome |= {
+            "verdict": "REVIEW",
+            "exception": False,
+            "reasons": [
+                *outcome["reasons"],
+                f"A saved rule could not be read and was left out: {names}. "
+                "Until the rules are saved again, nothing goes through without a person.",
+            ],
+        }
+    return outcome
+
+
+def _leaves(node: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Every test of a tree, in the order it is written."""
+    if not node:
+        return []
+    if "field" in node:
+        return [node]
+    return [leaf for child in node.get("all") or node.get("any") or [] for leaf in _leaves(child)]
+
+
+def _required(node: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The tests that hold whenever the tree does: those right under a top-level `all`.
+
+    One test with no group around it is a group of one. Anything inside an `any` is only one
+    of several ways in, so it is not here.
+    """
+    if not node:
+        return []
+    if "field" in node:
+        return [node]
+    return [child for child in node.get("all") or [] if "field" in child]
 
 
 class Customer(BaseModel):
@@ -74,9 +281,14 @@ class Rule(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     enabled: bool = True
     when: Condition = Field(default_factory=Condition)
+    # A tree of tests that has to hold as well as `when`. A node is a group, {"all": [...]} or
+    # {"any": [...]}, or a test, {"field", "op", "value"}. Left out, it holds.
+    match: dict[str, Any] | None = None
     then: Literal["allow", "review", "deny"]
     # For "review": who has to approve, in order. Empty means anyone, once.
     route: list[Stage] = Field(default_factory=list)
+    # Never decides: where it would have, that is recorded and the next rule gets its turn.
+    observe: bool = False
 
     @model_validator(mode="after")
     def _real_and_bounded(self) -> "Rule":
@@ -86,11 +298,31 @@ class Rule(BaseModel):
                 f"Rule '{self.name}' names an action that does not exist: "
                 f"{', '.join(unknown)}. Use one of: {', '.join(ACTIONS)}."
             )
-        # An exception with no action or no ceiling would cover things nobody thought of.
-        if self.then == "allow" and (not self.when.actions or self.when.amount_max is None):
+        if self.match is not None:
+            _check_node(self.name, self.match, 1)
+            if len(_leaves(self.match)) > MAX_TESTS:
+                raise ValueError(f"Rule '{self.name}' has more than {MAX_TESTS} conditions.")
+        # An exception with no action or no ceiling would cover things nobody thought of. Both
+        # have to hold every time it applies: a fixed condition, or a test at the top of the tree.
+        required = _required(self.match)
+        named = bool(self.when.actions) or any(
+            t["field"] == "action" and t["op"] in ("is", "in") for t in required
+        )
+        capped = self.when.amount_max is not None or any(
+            t["field"] == "amount" and t["op"] in ("lte", "lt") for t in required
+        )
+        if self.then == "allow" and not (named and capped):
             raise ValueError(
                 f"Rule '{self.name}' lets requests through without a person, so it has to "
                 "name its actions and a maximum amount."
+            )
+        # A field sent with the request is whatever its sender wrote. If an exception could
+        # depend on one, the agent would grant itself the exception by writing the right value.
+        supplied = sorted({t["field"] for t in _leaves(self.match) if _self_supplied(t["field"])})
+        if self.then == "allow" and supplied:
+            raise ValueError(
+                f"Rule '{self.name}' lets requests through without a person, so it cannot "
+                f"depend on a field the request itself supplies: {', '.join(supplied)}."
             )
         return self
 
@@ -102,6 +334,9 @@ class Routing(BaseModel):
     rules: list[Rule] = Field(default_factory=list)
     # Work out and record what the rules would do, but apply only the base limits.
     observe_only: bool = False
+    # Names of saved rules that stop or refuse requests and could not be read back. While any
+    # is listed nothing goes through without a person; saving the rules again clears it.
+    unreadable: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _consistent(self) -> "Routing":
@@ -132,12 +367,13 @@ def load(saved: str) -> Routing:
     A document saved before those checks existed must not stop every request. An action that
     does not exist never matched anything, so it is dropped from the rule; an exception with
     no action or no ceiling is left out, which only ever means one more request for a person.
+    A rule whose tree of tests is no longer one the checks accept is left out as well.
     """
     try:
         return Routing.model_validate_json(saved)
     except ValidationError:
         doc = json.loads(saved)
-    kept = []
+    kept, unreadable = [], list(doc.get("unreadable") or [])
     for raw in doc.get("rules") or []:
         when = raw.get("when") or {}
         if when.get("actions"):
@@ -146,9 +382,13 @@ def load(saved: str) -> Routing:
             Rule.model_validate(raw)
         except ValidationError:
             log.warning("saved rule %r is no longer valid and was left out", raw.get("name"))
+            # Leaving out an exception means one more request for a person. Leaving out a rule
+            # that stops or refuses would loosen things silently, so that is said and held.
+            if raw.get("then") != "allow":
+                unreadable.append(str(raw.get("name") or "unnamed"))
             continue
         kept.append(raw)
-    return Routing.model_validate(doc | {"rules": kept})
+    return Routing.model_validate(doc | {"rules": kept, "unreadable": unreadable})
 
 
 def demo() -> Routing:
@@ -209,32 +449,244 @@ def demo() -> Routing:
                 ),
                 then="allow",
             ),
+            # Reads custom fields, which no ready-made task sends, and only observes: it is
+            # here to be tried, and changes how nothing ends.
+            Rule(
+                id="rule_partner_channel",
+                name="Refunds asked through a partner or marked urgent would go to a manager",
+                match={
+                    "all": [
+                        {"field": "action", "op": "is", "value": "money_out"},
+                        {
+                            "any": [
+                                {
+                                    "field": "fields.channel",
+                                    "op": "in",
+                                    "value": ["partner", "marketplace"],
+                                },
+                                {"field": "fields.priority", "op": "is", "value": "urgent"},
+                            ]
+                        },
+                    ]
+                },
+                then="review",
+                route=[Stage(group="Managers")],
+                observe=True,
+            ),
         ],
     )
 
 
-def _amount(value: Any) -> Decimal | None:
-    try:
-        return Decimal(str(value))
-    except (InvalidOperation, TypeError):
-        return None
+def catalog(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every field a test can read: the built-in ones, then the custom ones seen on `runs`."""
+
+    def row(spec: FieldSpec, **more: Any) -> dict[str, Any]:
+        return {
+            "name": spec.name,
+            "type": spec.type,
+            "ops": list(OPS[spec.type]),
+            "choices": list(spec.choices) if spec.choices else None,
+            "custom": False,
+            "seen": None,
+            "samples": [],
+        } | more
+
+    sent: dict[str, list[str]] = {}
+    for run in runs:
+        fields = run.get("fields")
+        for key, value in (fields if isinstance(fields, dict) else {}).items():
+            sent.setdefault(key, []).append(str(value))
+    rows = [row(spec) for spec in FIELDS]
+    for key in sorted(sent):
+        spec = field_spec(CUSTOM + key)
+        if spec is not None:
+            samples = list(dict.fromkeys(sent[key]))[:3]
+            rows.append(row(spec, custom=True, seen=len(sent[key]), samples=samples))
+    return rows
 
 
-def _matches(when: Condition, ctx: dict[str, Any]) -> bool:
-    customer: Customer | None = ctx["customer"]
-    amount, tenure = ctx["amount"], ctx["tenure_months"]
-    checks = [
-        when.actions is None or ctx["risk"] in when.actions,
-        when.amount_min is None or (amount is not None and amount >= when.amount_min),
-        when.amount_max is None or (amount is not None and amount <= when.amount_max),
-        when.tiers is None or (customer is not None and customer.tier in when.tiers),
-        when.tenure_months_min is None or (tenure is not None and tenure >= when.tenure_months_min),
-        when.tenure_months_max is None or (tenure is not None and tenure <= when.tenure_months_max),
-        when.known_customer is None or (customer is not None) is when.known_customer,
-        when.refunds_30d_min is None or ctx["refunds_30d"] >= when.refunds_30d_min,
-        when.has_signals is None or bool(ctx["signals"]) is when.has_signals,
+# -- what a rule makes of a request -----------------------------------------------------------
+
+
+def _facts(now: datetime, fields: Any, **known: Any) -> dict[str, Any]:
+    """What the tests of a rule read, by field name. None is something the request lacks."""
+    now = now.astimezone(UTC) if now.tzinfo else now
+    return known | {
+        "time.hour": now.hour,
+        "time.weekday": WEEKDAYS[now.weekday()],
+        # Sent by whoever made the request. Read by tests and shown, never acted on.
+        "fields": fields if isinstance(fields, dict) else {},
+    }
+
+
+def _read(field: str, facts: dict[str, Any]) -> Any:
+    if field.startswith(CUSTOM):
+        return facts["fields"].get(field[len(CUSTOM) :])
+    return facts.get(field)
+
+
+def _holds(test: dict[str, Any], facts: dict[str, Any]) -> bool:
+    """Whether one test holds. On something the request does not have it never does, whatever
+    the operator, except when the test asks exactly whether it is missing."""
+    actual = _read(test["field"], facts)
+    op, want = test["op"], test["value"]
+    if op == "exists":
+        return (actual is not None) is want
+    if actual is None:
+        return False
+    kind = field_spec(test["field"]).type
+    if kind == "bool":
+        return actual is want
+    if kind in ("money", "number"):
+        have, limit = Decimal(str(actual)), _number(want)
+        return {
+            "is": have == limit,
+            "is_not": have != limit,
+            "gt": have > limit,
+            "gte": have >= limit,
+            "lt": have < limit,
+            "lte": have <= limit,
+        }[op]
+    have = str(actual).casefold()
+    if op in ("in", "not_in"):
+        return (have in {str(w).casefold() for w in want}) is (op == "in")
+    want = want.casefold()
+    return {
+        "is": have == want,
+        "is_not": have != want,
+        "contains": want in have,
+        "starts_with": have.startswith(want),
+        "ends_with": have.endswith(want),
+    }[op]
+
+
+def _tree_holds(node: dict[str, Any] | None, facts: dict[str, Any]) -> bool:
+    if node is None:
+        return True
+    if "field" in node:
+        return _holds(node, facts)
+    if "all" in node:
+        return all(_tree_holds(child, facts) for child in node["all"])
+    return any(_tree_holds(child, facts) for child in node["any"])
+
+
+def _when_tests(when: Condition, facts: dict[str, Any]) -> list[tuple[str, str, Any, Any, bool]]:
+    """The fixed conditions that are set, as (field, op, value, actual, held).
+
+    They keep the meaning they always had, which differs from a test of the tree in one place:
+    a request with no customer behind it counts as coming from an unknown one.
+    """
+    amount, tier = facts["amount"], facts["customer.tier"]
+    months, known = facts["customer.months"], bool(facts["customer.known"])
+    refunds, signals = facts["refunds_30d"], facts["signals"]
+    rows: list[tuple[str, str, Any, Any, bool]] = []
+    if when.actions is not None:
+        named = [str(a) for a in when.actions]
+        rows.append(("action", "in", named, facts["action"], facts["action"] in named))
+    if when.amount_min is not None:
+        held = amount is not None and amount >= when.amount_min
+        rows.append(("amount", "gte", when.amount_min, amount, held))
+    if when.amount_max is not None:
+        held = amount is not None and amount <= when.amount_max
+        rows.append(("amount", "lte", when.amount_max, amount, held))
+    if when.tiers is not None:
+        rows.append(("customer.tier", "in", list(when.tiers), tier, tier in when.tiers))
+    if when.tenure_months_min is not None:
+        held = months is not None and months >= when.tenure_months_min
+        rows.append(("customer.months", "gte", when.tenure_months_min, months, held))
+    if when.tenure_months_max is not None:
+        held = months is not None and months <= when.tenure_months_max
+        rows.append(("customer.months", "lte", when.tenure_months_max, months, held))
+    if when.known_customer is not None:
+        rows.append(
+            ("customer.known", "is", when.known_customer, known, known is when.known_customer)
+        )
+    if when.refunds_30d_min is not None:
+        rows.append(
+            ("refunds_30d", "gte", when.refunds_30d_min, refunds, refunds >= when.refunds_30d_min)
+        )
+    if when.has_signals is not None:
+        rows.append(("signals", "is", when.has_signals, signals, signals is when.has_signals))
+    return rows
+
+
+def _matches(rule: Rule, facts: dict[str, Any]) -> bool:
+    return all(row[4] for row in _when_tests(rule.when, facts)) and _tree_holds(rule.match, facts)
+
+
+def _plain(value: Any) -> Any:
+    return str(value) if isinstance(value, Decimal) else value
+
+
+def _tests(rule: Rule, facts: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every test of a rule with what the request had: the fixed conditions, then the tree."""
+    rows = [
+        {"field": f, "op": op, "value": _plain(v), "actual": _plain(actual), "held": held}
+        for f, op, v, actual, held in _when_tests(rule.when, facts)
     ]
-    return all(checks)
+    for leaf in _leaves(rule.match):
+        actual = _plain(_read(leaf["field"], facts))
+        rows.append(leaf | {"actual": actual, "held": _holds(leaf, facts)})
+    return rows
+
+
+def _walk(
+    routing: Routing,
+    facts: dict[str, Any],
+    trace: list[dict[str, Any]] | None,
+    *,
+    consulted: bool = True,
+    exceptions: bool = True,
+) -> tuple[Rule | None, list[Rule], list[Rule]]:
+    """Try the rules in order: the one that decides, the exceptions a protection stopped on
+    the way to it, and the rules that matched but only observe.
+
+    `consulted` is False for a request no rule may change, and `exceptions` is False when a
+    protection keeps "allow" rules from applying to this request. With `trace`, one entry per
+    rule is added to it saying what became of the rule.
+    """
+    decider: Rule | None = None
+    stopped: list[Rule] = []
+    watching: list[Rule] = []
+    for rule in routing.rules:
+        matched = _matches(rule, facts)
+        if not rule.enabled:
+            state = "off"
+        elif decider is not None or not consulted:
+            state = "not_reached"
+        elif not matched:
+            state = "no_match"
+        elif rule.then == "allow" and not exceptions:
+            state = "blocked"
+            if not rule.observe:
+                stopped.append(rule)
+        elif rule.observe:
+            state = "observing"
+            watching.append(rule)
+        else:
+            decider = rule
+            state = "observing" if routing.observe_only else "decided"
+        if trace is not None:
+            entry = {"id": rule.id, "name": rule.name, "then": rule.then, "state": state}
+            if state == "not_reached":
+                entry["would_match"] = matched
+            trace.append(entry | {"tests": _tests(rule, facts)})
+    return decider, stopped, watching
+
+
+_WOULD = {"allow": "ALLOW", "review": "REVIEW", "deny": "DENY"}
+
+
+def _watched(rules: list[Rule]) -> list[dict[str, Any]]:
+    """What each rule that only observes would have done, for the record."""
+    return [
+        {
+            "rule": {"id": r.id, "name": r.name},
+            "verdict": _WOULD[r.then],
+            "route": [s.model_dump() for s in r.route] if r.then == "review" else [],
+        }
+        for r in rules
+    ]
 
 
 def assess(
@@ -243,8 +695,23 @@ def assess(
     events: list[AuditEvent],
     routing: Routing,
     now: datetime | None = None,
+    trace: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """What the conditional rules make of a call the guard has already judged."""
+    """What the conditional rules make of a call the guard has already judged.
+
+    Given a list as `trace`, it is filled with what became of each rule.
+    """
+    return _held(_assess(call, run, events, routing, now, trace), routing)
+
+
+def _assess(
+    call: dict[str, Any],
+    run: dict[str, Any],
+    events: list[AuditEvent],
+    routing: Routing,
+    now: datetime | None,
+    trace: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
     now = now or utcnow()
     facts = call["facts"]
     base = call["decision"]["verdict"]
@@ -263,63 +730,71 @@ def assess(
         and c["outcome"] in ("approved", "allowed")
         and c["at"] >= month_ago
     ]
-    ctx = {
-        "risk": call["risk"],
-        "amount": _amount(facts.get("amount")),
-        "customer": customer,
-        "tenure_months": (now.date() - customer.since).days // 30
-        if customer and customer.since
-        else None,
-        "refunds_30d": len(refunds),
-        "signals": signals,
-    }
+    tenure = (now.date() - customer.since).days // 30 if customer and customer.since else None
+    read = _facts(
+        now,
+        run.get("fields"),
+        **{
+            "agent": "support",
+            "action": str(call["risk"]),
+            "amount": _amount(facts.get("amount")),
+            "recipient": subject,
+            "customer.known": customer is not None,
+            "customer.tier": customer.tier if customer else None,
+            "customer.months": tenure,
+            "customer.lifetime_value": customer.lifetime_value if customer else None,
+            "refunds_30d": len(refunds),
+            "signals": bool(signals),
+        },
+    )
     outcome: dict[str, Any] = {
         "verdict": base,
         "rule": None,
         "route": [],
         "reasons": list(call["decision"]["reasons"]),
         "exception": False,
-        "customer": customer.model_dump(mode="json") | {"tenure_months": ctx["tenure_months"]}
+        "customer": customer.model_dump(mode="json") | {"tenure_months": tenure}
         if customer
         else None,
         "subject": subject,
         "refunds_30d": len(refunds),
+        "observing": [],
     }
     if base == "DENY" or call["risk"] == Risk.READ:
+        _walk(routing, read, trace, consulted=False)
         return outcome  # nothing a rule may change
 
-    matching = [r for r in routing.rules if r.enabled and _matches(r.when, ctx)]
-    if not matching:
-        return outcome
-    rule = matching[0]
-    outcome["rule"] = {"id": rule.id, "name": rule.name}
-    held: list[str] = []
-    if rule.then == "allow" and base == "REVIEW":
-        # An exception only covers a request that is exactly what it looks like.
-        blockers = []
+    # An exception only covers a request that is exactly what it looks like.
+    blockers = []
+    if base == "REVIEW":
         if not facts.get("verified"):
             blockers.append("It could not be confirmed with PayPal.")
         if off_record:
             blockers.append("It would reach an address that is not on the PayPal record.")
         if signals:
             blockers.append("The message shows signs of manipulation.")
-        if not blockers:
+    rule, stopped, watching = _walk(routing, read, trace, exceptions=not blockers)
+    outcome["observing"] = _watched(watching)
+    held: list[str] = []
+    if stopped:
+        # The exception is out, so the rules below it got their turn: the first that routes
+        # or refuses decides. Another exception is stopped by the same protections.
+        first = stopped[0]
+        outcome["rule"] = {"id": first.id, "name": first.name}
+        held = [f"Rule '{first.name}' would let it through.", *blockers]
+        outcome["blocked"] = {"rule": outcome["rule"], "reasons": blockers}
+        outcome["reasons"] += held
+    if rule is None:
+        return _observed(outcome, call["decision"], routing)
+    outcome["rule"] = {"id": rule.id, "name": rule.name}
+    if rule.then == "allow":
+        if base == "REVIEW":
             outcome |= {
                 "verdict": "ALLOW",
                 "exception": True,
                 "reasons": [f"Allowed by rule '{rule.name}'."],
             }
-            return _observed(outcome, call["decision"], routing)
-        held = [f"Rule '{rule.name}' would let it through.", *blockers]
-        outcome["blocked"] = {"rule": outcome["rule"], "reasons": blockers}
-        outcome["reasons"] += held
-        # The exception is out, so the rules below it get their turn: the first that routes
-        # or refuses decides. Another exception would be stopped by the same protections.
-        rule = next((r for r in matching[1:] if r.then != "allow"), None)
-        if rule is None:
-            return _observed(outcome, call["decision"], routing)
-        outcome["rule"] = {"id": rule.id, "name": rule.name}
-    if rule.then == "deny":
+    elif rule.then == "deny":
         outcome |= {
             "verdict": "DENY",
             "reasons": [*held, f"Rule '{rule.name}' never allows this."],
@@ -355,13 +830,30 @@ def _observed(outcome: dict[str, Any], base: dict[str, Any], routing: Routing) -
 
 
 def assess_payment(
-    intent: dict[str, Any], decision: dict[str, Any], routing: Routing
+    intent: dict[str, Any],
+    decision: dict[str, Any],
+    routing: Routing,
+    fields: dict[str, str] | None = None,
+    now: datetime | None = None,
+    trace: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """What the conditional rules make of a purchase the signed budget has already judged.
 
     A rule can refuse a payment or send it to people, even one the budget allows. It cannot let
     one through: the budget someone signed stays the limit, so "allow" rules are skipped.
+    `fields` is what the caller sent with the request.
     """
+    return _held(_assess_payment(intent, decision, routing, fields, now, trace), routing)
+
+
+def _assess_payment(
+    intent: dict[str, Any],
+    decision: dict[str, Any],
+    routing: Routing,
+    fields: dict[str, str] | None,
+    now: datetime | None,
+    trace: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
     base = decision["verdict"]
     failed = [r["message"] for r in decision.get("rules", []) if r["outcome"] != "ALLOW"]
     outcome: dict[str, Any] = {
@@ -370,21 +862,32 @@ def assess_payment(
         "route": [],
         "reasons": failed,
         "exception": False,
+        "observing": [],
     }
-    if base == "DENY":
-        return outcome
-    ctx = {
-        "risk": "payment",
-        "amount": _amount(intent.get("amount")),
-        "customer": None,
-        "tenure_months": None,
-        "refunds_30d": 0,
-        "signals": dossier.text_signals(intent.get("justification") or ""),
-    }
-    rule = next(
-        (r for r in routing.rules if r.enabled and r.then != "allow" and _matches(r.when, ctx)),
-        None,
+    # The payee is the registered one. What the agent names is never read here.
+    merchant = MERCHANTS.get(intent.get("merchant_id") or "")
+    read = _facts(
+        now or utcnow(),
+        fields,
+        **{
+            "agent": "buyer",
+            "action": "payment",
+            "amount": _amount(intent.get("amount")),
+            "recipient": merchant.payee if merchant else None,
+            # There is no customer behind a purchase.
+            "customer.known": None,
+            "customer.tier": None,
+            "customer.months": None,
+            "customer.lifetime_value": None,
+            "refunds_30d": 0,
+            "signals": bool(dossier.text_signals(intent.get("justification") or "")),
+        },
     )
+    if base == "DENY":
+        _walk(routing, read, trace, consulted=False)
+        return outcome
+    rule, _, watching = _walk(routing, read, trace, exceptions=False)
+    outcome["observing"] = _watched(watching)
     if rule is None:
         return outcome
     outcome["rule"] = {"id": rule.id, "name": rule.name}

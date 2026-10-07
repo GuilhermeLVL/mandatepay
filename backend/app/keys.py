@@ -57,6 +57,7 @@ ROUTE_SCOPES: dict[tuple[str, str], str] = {
     # Read the rules and what the server is set up with.
     ("GET", "/routing"): "rules:read",
     ("GET", "/routing/observed"): "rules:read",
+    ("GET", "/routing/fields"): "rules:read",
     ("GET", "/toolkit"): "rules:read",
     ("GET", "/mandates"): "rules:read",
     ("GET", "/catalog"): "rules:read",

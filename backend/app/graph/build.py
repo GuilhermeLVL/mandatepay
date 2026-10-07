@@ -25,6 +25,8 @@ class RunState(TypedDict, total=False):
     mandate_id: str
     scenario: str | None
     custom: dict[str, Any] | None
+    # Sent with the request by whoever made it. Read by conditional rules, nothing else.
+    fields: dict[str, str]
     intent: dict[str, Any]
     # What the conditional rules made of the decision, and the answers collected so far.
     routing: dict[str, Any]
@@ -43,8 +45,10 @@ class Deps:
     gateway: PaymentGateway
     scripted_planner: Planner
     llm_planner: Planner | None = None
-    # Conditional rules on top of the mandate: (intent, decision) -> routing outcome.
-    route_payment: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]] | None = None
+    # Conditional rules on top of the mandate: (intent, decision, fields) -> routing outcome.
+    route_payment: (
+        Callable[[dict[str, Any], dict[str, Any], dict[str, str]], dict[str, Any]] | None
+    ) = None
     # One payment at a time per mandate, so two runs cannot both spend the same budget.
     mandate_locks: defaultdict[str, asyncio.Lock] = field(
         default_factory=lambda: defaultdict(asyncio.Lock)
@@ -137,7 +141,11 @@ def build_graph(deps: Deps, checkpointer=None):
         store.emit("risk_decision", payload, state["run_id"])
         routed = {"verdict": payload["verdict"], "rule": None, "route": [], "reasons": []}
         if deps.route_payment:
-            routed = deps.route_payment(state["intent"], payload)
+            routed = deps.route_payment(state["intent"], payload, state.get("fields") or {})
+            # Rules that only observe: what each would have done, and nothing done.
+            for watched in routed.get("observing") or []:
+                seen = {"action": "pay", "base": payload["verdict"], "would": watched["verdict"]}
+                store.emit("rule_observed", seen | {"rule": watched["rule"]}, state["run_id"])
             would = routed.get("observed")
             if would and (would["verdict"] != payload["verdict"] or would["route"]):
                 seen = {"action": "pay", "base": payload["verdict"], "would": would["verdict"]}

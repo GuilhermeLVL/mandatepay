@@ -17,6 +17,18 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid4().hex[:12]}"
 
 
+# Key of a custom field: what a caller sends with a request and a rule reads as `fields.<key>`.
+FIELD_KEY = r"[a-z0-9_]{1,40}"
+# Data the caller supplied about a request. Untrusted: only ever shown, or tested by a rule.
+RunFields = Annotated[
+    dict[
+        Annotated[str, StringConstraints(pattern=rf"^{FIELD_KEY}$")],
+        Annotated[str, StringConstraints(max_length=200)],
+    ],
+    Field(max_length=20),
+]
+
+
 class Verdict(StrEnum):
     ALLOW = "ALLOW"
     REVIEW = "REVIEW"
@@ -167,6 +179,7 @@ class RunCreate(BaseModel):
     scenario: str | None = None
     # A hand-built case, instead of a scenario or a model.
     custom: CustomPurchase | None = None
+    fields: RunFields = Field(default_factory=dict)
 
 
 class ApprovalRequest(BaseModel):
@@ -234,6 +247,7 @@ class ToolkitRunCreate(BaseModel):
     scenario: str | None = None
     # A hand-built case, instead of a scenario or a model. `task` is the customer's message.
     custom: "CustomSupportCase | None" = None
+    fields: RunFields = Field(default_factory=dict)
 
 
 class CustomSupportCase(BaseModel):

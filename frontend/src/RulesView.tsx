@@ -6,6 +6,7 @@ import { budgetUsage } from './lib'
 import { MandatesView } from './MandatesView'
 import { RoutingEditor, type RulesPart } from './RoutingEditor'
 import { SelfTest } from './SelfTest'
+import { Simulate } from './Simulate'
 import type { AuditEvent, Catalog, Mandate, Run, ToolkitInfo } from './types'
 import { Button, Meter, PageHeader, Sheet, Tabs } from './ui'
 
@@ -63,6 +64,7 @@ export function RulesView({
           { id: 'rules', label: 'Rules' },
           { id: 'people', label: 'Lists and people' },
           { id: 'templates', label: 'Templates' },
+          { id: 'simulate', label: 'Try a request' },
           { id: 'changes', label: 'Changes' },
         ]}
       />
@@ -75,6 +77,7 @@ export function RulesView({
         onError={onError}
       />
 
+      {tab === 'simulate' && <Simulate mandates={mandates} catalog={catalog} onError={onError} />}
       {tab === 'changes' && <ChangesList events={events} />}
 
       {tab === 'rules' && !editing && (

@@ -96,12 +96,12 @@ read at every check. `GET /routing` returns it and `PUT /routing` replaces it.
 | :-- | :-- | :-- | :-- |
 | `groups` | list of [Group](#group) | empty | Who may answer for what. |
 | `customers` | list of [Customer](#customer) | empty | The customer directory. |
-| `rules` | list of [Rule](#rule) | empty | Tried in order. The first enabled rule that matches decides. |
+| `rules` | list of [Rule](#rule) | empty | Tried in order. The first enabled rule that matches and does not only observe decides. |
 | `observe_only` | boolean | `false` | Work out and record what the rules would do, but apply only the base answer. |
 
 The document is validated as a whole. It is refused with `422` when two groups share a name,
-when a rule names a group that does not exist, or when a stage asks for more people than the
-group has distinct members.
+when a rule names a group that does not exist, when a stage asks for more people than the
+group has distinct members, or when a rule's [condition tree](#condition-tree) is not valid.
 
 ### Customer
 
@@ -111,7 +111,7 @@ group has distinct members.
 | `name` | string | `""` | Display name. |
 | `tier` | `"standard"`, `"premium"` or `"enterprise"` | `"standard"` | Customer category. |
 | `since` | date or null | `null` | Customer-since date, `YYYY-MM-DD`. Tenure is counted from it. |
-| `lifetime_value` | decimal | `0` | Amount paid so far. Stored and shown; no condition reads it. |
+| `lifetime_value` | decimal | `0` | Amount paid so far. A test on `customer.lifetime_value` reads it. |
 
 The customer of a request is looked up by the request's **subject**: the buyer on the dispute
 record PayPal returns, when there is one. For a call with no buyer on its record, the subject is
@@ -131,9 +131,14 @@ the first recipient in alphabetical order, which can be an address the call itse
 | `id` | string | generated (`rule_…`) | Identifier. |
 | `name` | string, 1 to 120 characters | required | Shown in reasons and reports. |
 | `enabled` | boolean | `true` | A disabled rule is skipped. |
-| `when` | [Condition](#condition) | no conditions | When the rule applies. A rule with no conditions matches everything. |
+| `when` | [Condition](#condition) | no conditions | Fixed conditions. |
+| `match` | [condition tree](#condition-tree) or null | `null` | Tests over any field, combined with "all" and "any". |
 | `then` | `"allow"`, `"review"` or `"deny"` | required | What the rule does. |
 | `route` | list of [Stage](#stage) | empty | For `review`: who has to approve, in order. Empty means anyone, once. |
+| `observe` | boolean | `false` | The rule [only observes](#a-rule-that-only-observes): it is recorded where it would have decided, and never decides. |
+
+A rule applies when both `when` and `match` hold. A `when` with nothing set holds, and so does
+a `match` that is left out or `null`: a rule with neither matches everything.
 
 ### Stage
 
@@ -162,9 +167,134 @@ A month of tenure is 30 days. The manipulation signals are fixed text patterns: 
 or invisible characters, text addressed to the agent, urgency, claimed authority, and the name
 of a toolkit tool.
 
-A `review` or `deny` rule with no `actions` applies to every action of both agents, including
-payments. An `allow` rule must name its `actions` and an `amount_max`; without both it is
-refused with `422`, enabled or not.
+A `review` or `deny` rule that names no action applies to every action of both agents,
+including payments. An `allow` rule must name its actions and a maximum amount; without both
+it is refused with `422`, enabled or not, observing or not. See
+[what bounds an `allow` rule](#what-bounds-an-allow-rule).
+
+### Condition tree
+
+`match` holds what the fixed conditions cannot say. It is a tree of two kinds of node:
+
+```text
+Node  = Group | Test
+Group = {"all": [Node, ...]}  or  {"any": [Node, ...]}
+Test  = {"field": "<name>", "op": "<operator>", "value": <value>}
+```
+
+An `all` group holds when every node in it holds. An `any` group holds when at least one
+does. A test with no group around it is a tree too.
+
+```json
+{
+  "name": "Large refunds at night or from a partner go to Finance",
+  "match": {"all": [
+    {"field": "action", "op": "is", "value": "money_out"},
+    {"field": "amount", "op": "gte", "value": "1000.00"},
+    {"any": [
+      {"field": "time.hour", "op": "lt", "value": 6},
+      {"field": "fields.channel", "op": "in", "value": ["partner", "marketplace"]}
+    ]}
+  ]},
+  "then": "review",
+  "route": [{"group": "Finance", "approvals": 2}]
+}
+```
+
+Limits, each refused with `422` and a message that names the rule:
+
+- a group has exactly one of the keys `all` and `any`, with 1 to 20 nodes;
+- groups nest at most 3 deep;
+- a rule has at most 30 tests;
+- a text value has 1 to 200 characters, and a list 1 to 50 items;
+- a test has `field`, `op` and `value`, and nothing else.
+
+#### Fields
+
+`GET /routing/fields` returns this table, plus the custom fields that requests carried.
+
+| Field | Type | What it reads |
+| :-- | :-- | :-- |
+| `agent` | choice: `support`, `buyer` | Which agent made the request. |
+| `action` | choice: `read`, `draft`, `ledger`, `customer_facing`, `money_in`, `money_out`, `destructive`, `payment` | The call's [risk class](#risk-classes), or `payment` for a payment of the buying agent. |
+| `amount` | money | The amount of the call or the payment. The same one `amount_min` and `amount_max` read. |
+| `recipient` | text | Support agent: the [subject](#customer) of the call, which is the buyer on the dispute record, else the first recipient in alphabetical order. Buying agent: the payee registered for the merchant, never the one the agent names. |
+| `customer.known` | bool | The subject is in the customer directory. |
+| `customer.tier` | choice: `standard`, `premium`, `enterprise` | The customer's tier. |
+| `customer.months` | number | Months since the customer's `since` date, 30 days each. The same count `tenure_months_min` reads. |
+| `customer.lifetime_value` | money | The customer's `lifetime_value`. |
+| `refunds_30d` | number | Dispute claims the same subject had accepted in other runs in the last 30 days. Always `0` for a payment. |
+| `signals` | bool | The text shows at least one manipulation signal. The same check `has_signals` makes. |
+| `time.hour` | number, 0 to 23 | Hour of the day in UTC, when the request is assessed. |
+| `time.weekday` | choice: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` | Day of the week in UTC, when the request is assessed. |
+| `fields.<key>` | text | A [custom field](#custom-fields) sent with the request. The key is 1 to 40 lowercase letters, digits or underscores. |
+
+#### Operators
+
+| Type | Operators | Value |
+| :-- | :-- | :-- |
+| money, number | `is`, `is_not`, `gt`, `gte`, `lt`, `lte` | A number, or a number written as text (`"1000.00"`). For `time.hour`, from 0 to 23. |
+| text | `is`, `is_not`, `contains`, `starts_with`, `ends_with` | Text. |
+| text | `in`, `not_in` | A list of texts. |
+| text | `exists` | `true` or `false`. |
+| choice | `is`, `is_not` | One of the field's choices. |
+| choice | `in`, `not_in` | A list of the field's choices. |
+| bool | `is` | `true` or `false`. |
+
+Text is compared without regard to case. A rule that names a field that does not exist, uses
+an operator the field's type does not have, or gives a value of the wrong shape is refused
+with `422`. The message names the rule and the field.
+
+#### A test on something the request does not have
+
+**A test on something the request does not have is false, whatever the operator.** That
+includes `is_not` and `not_in`: `{"field": "fields.region", "op": "is_not", "value": "eu"}` is
+false for a request sent with no `region` field. The one exception is `exists` with the value
+`false`, which is true exactly when the request does not have the field.
+
+What a request can lack:
+
+- a custom field that was not sent with it;
+- `amount`, for a call that carries none or whose amount could not be worked out;
+- `recipient`, for a call that reaches nobody;
+- `customer.tier`, `customer.months` and `customer.lifetime_value`, when the subject is not in
+  the directory, and `customer.months` when the customer has no `since` date;
+- every `customer.*` field for a payment: there is no customer behind a purchase, so
+  `customer.known` is neither true nor false and a test on it is false either way.
+
+For a support agent call, `customer.known` always has a value: `false` when the subject is not
+in the directory.
+
+The fixed conditions of `when` keep the meaning they had before trees existed. They differ from
+a test in one place: `known_customer: false` matches a payment, and a test
+`customer.known is false` does not.
+
+#### Custom fields
+
+A caller can send up to 20 fields of its own with a request, as `fields` on
+[`POST /agent/runs`](api.md#post-agentruns), [`POST /toolkit/runs`](api.md#post-toolkitruns)
+and the two preview endpoints: a cost centre, a sales channel, a region, anything a rule should
+be able to read. A key is 1 to 40 lowercase letters, digits or underscores; a value is text of
+at most 200 characters. A rule reads one as `fields.<key>`, for both agents.
+
+Custom fields are stored on the run, written to the `run_started` log entry and shown. They
+are never used for anything but rule tests. They are what the caller says, and nothing checks
+them against PayPal: whoever can start a request can set them. Use them to route a request to
+people or to refuse it. An `allow` rule that depends on one trusts the caller for it; the
+[protections](#protections-a-rule-cannot-lift) and the bounds below still apply to that rule.
+
+#### What bounds an `allow` rule
+
+An `allow` rule is accepted when its conditions name the actions it covers and cap the amount,
+in a way that holds every time the rule applies:
+
+- the actions: `when.actions`, or a test on `action` with `is` or `in`;
+- the cap: `when.amount_max`, or a test on `amount` with `lte` or `lt`.
+
+A test counts only when it sits directly in the top-level `all` group of `match`, or is the
+whole of `match`. A test inside an `any` group does not count: it is one of several ways in.
+Neither does one inside a nested `all` group. The two bounds may come from different places,
+for example `when.actions` and a test on `amount`.
 
 ### What a rule does to a support agent call
 
@@ -190,8 +320,10 @@ The rules below the blocked one are then tried: the first enabled `review` or `d
 matches decides, and its reasons are added to the blocker's. Later `allow` rules are skipped.
 With no such rule the request stays in REVIEW with an empty route.
 
-Otherwise the first matching rule is the only one applied, even when it changes nothing. Rules
-after it are not tried.
+Otherwise the first matching rule that does not only observe is the only one applied, even
+when it changes nothing. Rules after it are not tried.
+
+All of this holds the same for a rule whose conditions are in `match`, in `when`, or in both.
 
 ### What a rule does to a payment
 
@@ -205,14 +337,83 @@ For the buying agent the rule receives the answer of the [mandate limits](#manda
 - There is no customer behind a payment. `tiers`, `tenure_months_min`, `tenure_months_max` and
   `known_customer: true` never match one, and `known_customer: false` always does.
   `refunds_30d_min` only matches at `0`. `has_signals` looks at the agent's justification.
+- In a condition tree, every test on a `customer.*` field is
+  [false for a payment](#a-test-on-something-the-request-does-not-have). `agent` is `buyer`,
+  `action` is `payment`, `recipient` is the merchant's registered payee, `refunds_30d` is `0`
+  and `signals` looks at the agent's justification.
 
 `POST /agent/preview` applies the same rules, so a preview and a real run get the same answer.
+
+### What an exception may not depend on
+
+An `allow` rule is refused when any test in its tree reads a custom field (`fields.<key>`).
+Whoever sends the request writes those fields, so an exception that depended on one could be
+granted by the agent to itself. A custom field may be used freely in rules that send a request
+to people or refuse it: those can only tighten.
+
+### A saved rule that cannot be read
+
+When a stored rule no longer passes the checks, it is left out. If it was an exception, that
+only means one more request for a person. If it sent requests to people or refused them,
+leaving it out would loosen things silently, so its name is kept in `unreadable` on the
+document and, while that list is not empty, nothing goes through alone: every request the
+limits and rules would allow becomes REVIEW, with a reason that names the rule. Saving the
+rules again (`PUT /routing`) clears the list.
 
 ### Observe-only mode
 
 With `observe_only: true`, a matching rule is worked out and recorded but not applied. The base
 answer decides. When the rule would have changed the answer or added a route, a `rule_observed`
 entry is written to the audit log. `GET /routing/observed` counts those entries per rule.
+
+### A rule that only observes
+
+`observe: true` on one rule does for that rule what observe-only mode does for all of them. The
+rule never decides. When it is reached and matches, a `rule_observed` entry is written to the
+audit log with what it would have given (`ALLOW`, `REVIEW` or `DENY`), and the next rule gets
+its turn. `GET /routing/observed` counts these entries together with those of observe-only
+mode. The run's `routing` lists them under `observing`.
+
+- A rule below the one that decided is not reached, so it is not recorded. Where a rule sits in
+  the list matters while it observes, as it will once it decides.
+- An entry is written on every match, also when the rule would have changed nothing.
+- An observing `allow` rule that a protection would have stopped, and any `allow` rule on a
+  payment, is not recorded: it would have done nothing.
+- No rule is recorded for a request the rules are not consulted on: a base DENY, or a `read`
+  call.
+- An observing `allow` rule still has to be [bounded](#what-bounds-an-allow-rule).
+
+Observe-only mode keeps working with such rules in the list: the rule that would have decided
+is recorded as before, and each observing rule above it is recorded as well.
+
+### The trace of a preview
+
+[`POST /toolkit/preview`](api.md#post-toolkitpreview) and
+[`POST /agent/preview`](api.md#post-agentpreview) say why, not only what. Their answer carries
+`trace`: one entry per rule, in the order the rules are tried.
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `id`, `name`, `then` | strings | The rule. |
+| `state` | string | What became of the rule (below). |
+| `would_match` | boolean | Only with `not_reached`: whether the rule's conditions hold for this request. |
+| `tests[]` | list | Every test of the rule, flat and in order: the conditions set in `when`, then the leaves of `match`. |
+| `tests[].field`, `op`, `value` | | The test. A fixed condition is written the same way: `amount_min` as `amount gte`, `tiers` as `customer.tier in`, and so on. |
+| `tests[].actual` | any or null | What the request had. `null` when it had nothing. |
+| `tests[].held` | boolean | Whether the test held. |
+
+| `state` | Meaning |
+| :-- | :-- |
+| `decided` | The rule matched and decided. |
+| `observing` | The rule matched and only observes: it has `observe: true`, or observe-only mode is on and it is the rule that would have decided. |
+| `blocked` | An `allow` rule matched and a protection stopped it. For a payment, every `allow` rule that matches. |
+| `no_match` | The rule was tried and its conditions do not hold. |
+| `not_reached` | A rule above already decided, or the rules were not consulted at all (a base DENY, or a `read` call). |
+| `off` | The rule is disabled. |
+
+`tests` is flat. For a rule with an `any` group, a test with `held: false` does not by itself
+mean the rule did not match; `state` says that. For `known_customer` on a payment, `actual` is
+`false`, as that condition reads it.
 
 ### Answering a route
 
@@ -274,8 +475,9 @@ Every rule is evaluated on every request. The answer is the most severe outcome.
 1. The guard classifies the tool and, for a call on an existing object, reads PayPal's copy.
 2. The [support agent policy](#order-of-evaluation-for-one-call) gives the base answer.
 3. The first enabled [conditional rule](#what-a-rule-does-to-a-support-agent-call) that matches
-   may change it, unless observe-only mode is on. A blocked `allow` rule hands over to the
-   next `review` or `deny` rule that matches.
+   may change it, unless observe-only mode is on. A rule that only observes is recorded and
+   passed over. A blocked `allow` rule hands over to the next `review` or `deny` rule that
+   matches.
 4. On REVIEW the run pauses until the route is answered.
 5. At execution the guard evaluates the call again on current facts and checks the approval.
 
@@ -283,7 +485,8 @@ Every rule is evaluated on every request. The answer is the most severe outcome.
 
 1. The [rules of the budget](#rules-of-the-budget) give the base answer.
 2. The first enabled `deny` or `review` [conditional rule](#what-a-rule-does-to-a-payment) that
-   matches may tighten it, unless observe-only mode is on.
+   matches may tighten it, unless observe-only mode is on. A rule that only observes is
+   recorded and passed over.
 3. On REVIEW the run pauses until the route is answered.
 4. Before paying, the rules of the budget are evaluated again. A DENY blocks the payment even
    after an approval. A REVIEW blocks it when no person approved. Conditional rules are not
@@ -299,6 +502,9 @@ Every rule is evaluated on every request. The answer is the most severe outcome.
 - An `allow` rule never applies to a request that is unconfirmed with PayPal, reaches an
   off-record address, or follows a message with manipulation signals.
 - An `allow` rule never applies to a payment.
+- An `allow` rule is not saved unless it names its actions and caps the amount.
+- None of the above depends on how a rule writes its conditions: a condition tree and custom
+  fields cannot lift any of them.
 - An approval holds only for the call id and facts fingerprint the person was shown. If either
   changed, the call does not run and has to be reviewed again.
 - Each step of a route is answered by a member of its group, once per person.
@@ -306,7 +512,9 @@ Every rule is evaluated on every request. The answer is the most severe outcome.
 
 ## Proposed
 
-[audit/06-conceito-regras.md](audit/06-conceito-regras.md) describes a concept for open rules:
-one list of rules for both agents, conditions over any field including fields you send with a
-request, reusable lists, and extra actions such as notifications. It is a proposal. None of it
-is implemented, and this page does not describe it.
+[audit/06-conceito-regras.md](audit/06-conceito-regras.md) describes a concept for open rules.
+Its "open the conditions" step is implemented and described above: conditions over any field
+with "all" and "any", fields you send with a request, rules that only observe, and a preview
+that explains itself. The rest is still a proposal and is not implemented: reusable named
+lists, free customer columns, the mandate limits as rules in the same list, extra actions such
+as notifications and webhooks, a deadline per rule, and a history of rule changes.

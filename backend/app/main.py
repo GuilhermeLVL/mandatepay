@@ -503,6 +503,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             entry["would"][would] = entry["would"].get(would, 0) + 1
         return {"total": len(rows), "by_rule": list(counts.values())}
 
+    @app.get("/routing/fields")
+    def routing_fields(request: Request) -> dict:
+        """What a rule can test: the built-in fields, then the custom ones requests carried."""
+        return {"fields": routing.catalog(rt(request).store.list_runs())}
+
     @app.get("/export/runs.csv")
     def export_runs(request: Request) -> Response:
         """Every task as a spreadsheet row: what was asked, for whom, how it ended, who decided."""
@@ -555,13 +560,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         try:
             guard = Guard(api, runtime.toolkit.policy)
-            run = {"task": data.task, "scenario": None}
+            run = {"task": data.task, "scenario": None, "fields": data.fields}
             steps = []
             for planned in custom_calls(case):
                 call = guard.check(planned["tool"], planned["params"], untrusted=[data.task])
                 dump = call.model_dump(mode="json")
-                outcome = routing.assess(dump, run, runtime.store.events(), runtime.get_routing())
-                steps.append({"tool": call.tool} | outcome)
+                # What became of each rule, so the answer can say why and not only what.
+                trace: list[dict[str, Any]] = []
+                outcome = routing.assess(
+                    dump, run, runtime.store.events(), runtime.get_routing(), trace=trace
+                )
+                steps.append({"tool": call.tool} | outcome | {"trace": trace})
         finally:
             api.drop_dispute(case["dispute_id"])
         # The step that decides the case: the first that stops it, else the last one.
@@ -580,10 +589,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         intent = custom_intent(mandate, data.custom.model_dump())
         decision = assess(runtime.deps, intent)
         # The same second look a real purchase gets: a conditional rule can stop or route it.
+        trace: list[dict[str, Any]] = []
         routed = routing.assess_payment(
-            intent.model_dump(mode="json"), decision.model_dump(mode="json"), runtime.get_routing()
+            intent.model_dump(mode="json"),
+            decision.model_dump(mode="json"),
+            runtime.get_routing(),
+            data.fields,
+            trace=trace,
         )
-        return {key: routed[key] for key in ("verdict", "reasons", "route", "rule")}
+        return {key: routed[key] for key in ("verdict", "reasons", "route", "rule")} | {
+            "trace": trace
+        }
 
     @app.post("/toolkit/runs", status_code=202)
     async def start_toolkit_run(data: ToolkitRunCreate, request: Request) -> dict:

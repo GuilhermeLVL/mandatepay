@@ -285,7 +285,7 @@ The list is in `backend/app/keys.py`, and a test fails when an endpoint is in no
 | `requests:write` | `POST /agent/runs`, `POST /agent/preview`, `POST /toolkit/runs`, `POST /toolkit/preview` |
 | `requests:read` | `GET /runs`, `GET /runs/{run_id}`, `GET /runs/{run_id}/evidence`, `GET /runs/{run_id}/dossier`, `GET /approvals`, `GET /approvals/insights`, `GET /export/runs.csv`, `GET /audit`, `GET /audit/verify`, `GET /audit/stream`, `POST /evidence/verify` |
 | `decisions:write` | `POST /approvals/{run_id}` |
-| `rules:read` | `GET /routing`, `GET /routing/observed`, `GET /toolkit`, `GET /mandates`, `GET /catalog`, `GET /setup` |
+| `rules:read` | `GET /routing`, `GET /routing/observed`, `GET /routing/fields`, `GET /toolkit`, `GET /mandates`, `GET /catalog`, `GET /setup` |
 | `rules:write` | `PUT /routing`, `PUT /toolkit/policy`, `POST /routing/customers/import`, `POST /mandates`, `POST /mandates/{mandate_id}/revoke`, `POST /mandates/{mandate_id}/simulate`, `POST /toolkit/selftest` |
 
 A key without the scope of the endpoint it calls answers `403`.
@@ -529,6 +529,7 @@ Who plans the purchase depends on the body:
 | `custom.offer_id` | string | yes, inside `custom` | Offer id from `GET /catalog`. |
 | `custom.amount` | decimal > 0, at most 1000000 | no | Amount the agent asks to pay. Left out: the listed price. |
 | `custom.payee` | string | no | Payee the agent names. Left out: the merchant's registered payee. |
+| `fields` | object of string to string | no, default `{}` | [Custom fields](#custom-fields-on-a-request) for the rules to read. |
 
 **Response `202`** the new run: `id`, `status` (`"running"`), `created_at`, and the body fields.
 
@@ -540,9 +541,24 @@ With a PayPal Sandbox connected, an allowed or approved run sends a real sandbox
 curl -X POST $BASE/agent/runs -H "Content-Type: application/json" -d '{
   "task": "Top up 10k API credits on DataFeed.",
   "mandate_id": "<mandate-id>",
-  "scenario": "auto_approve"
+  "scenario": "auto_approve",
+  "fields": {"cost_centre": "ops-12", "requested_by": "nightly-job"}
 }'
 ```
+
+#### Custom fields on a request
+
+`POST /agent/runs`, `POST /toolkit/runs`, `POST /agent/preview` and `POST /toolkit/preview`
+accept `fields`: data of your own about the request, which a conditional rule reads as
+`fields.<key>` ([Rules: custom fields](rules.md#custom-fields)).
+
+- At most 20 keys.
+- A key is 1 to 40 characters out of lowercase letters, digits and underscores.
+- A value is a string of at most 200 characters. Numbers and lists are refused: send text.
+
+Anything else answers `422`. The fields are stored on the run, written to the `run_started`
+entry of the audit log and returned by `GET /runs`. The server treats them as untrusted: they
+are shown and tested by rules, and used for nothing else.
 
 ### `POST /agent/preview`
 
@@ -559,11 +575,70 @@ is paid or stored.
 | `reasons` | list of strings | Message of each limit that did not pass, and of the rule that applied. |
 | `route` | list | Who has to approve, in order, when a rule routes the payment. Empty otherwise. |
 | `rule` | object or null | `id` and `name` of the conditional rule that applied. |
+| `trace[]` | list | What became of each rule, in order. See [the trace](#the-trace). |
 
 The answer is the one a real run would get: the mandate limits first, then the
 [conditional rules](rules.md#what-a-rule-does-to-a-payment).
 
-**Errors** `404` mandate not found; `422` no `custom`, or an unknown offer.
+**Errors** `404` mandate not found; `422` no `custom`, an unknown offer, or validation.
+
+#### The trace
+
+Both preview endpoints return `trace`: one entry per conditional rule, in the order the rules
+are tried.
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `id` | string | Id of the rule. |
+| `name` | string | Name of the rule. |
+| `then` | `allow`, `review` or `deny` | What the rule does. |
+| `state` | string | `decided`, `observing`, `blocked`, `no_match`, `not_reached` or `off`. |
+| `would_match` | boolean | Present only with `not_reached`: whether the rule's conditions hold for this request. |
+| `tests[]` | list | The rule's tests, flat and in order: the conditions set in `when`, then the leaves of `match`. |
+| `tests[].field` | string | Field the test reads. |
+| `tests[].op` | string | Operator. |
+| `tests[].value` | string, number, boolean or list of strings | What the rule compares with. |
+| `tests[].actual` | string, number, boolean or null | What the request had. `null` when it had nothing. Amounts are strings. |
+| `tests[].held` | boolean | Whether the test held. |
+
+The states are described in [Rules: the trace of a preview](rules.md#the-trace-of-a-preview).
+
+```json
+{
+  "verdict": "REVIEW",
+  "reasons": ["Rule 'Cloud purchases go to Finance' sends it to Finance."],
+  "route": [{"group": "Finance", "approvals": 1}],
+  "rule": {"id": "rule_cloud", "name": "Cloud purchases go to Finance"},
+  "trace": [
+    {
+      "id": "rule_lab",
+      "name": "Nothing is bought for the lab",
+      "then": "deny",
+      "state": "no_match",
+      "tests": [
+        {"field": "fields.cost_centre", "op": "starts_with", "value": "lab", "actual": null, "held": false}
+      ]
+    },
+    {
+      "id": "rule_cloud",
+      "name": "Cloud purchases go to Finance",
+      "then": "review",
+      "state": "decided",
+      "tests": [
+        {"field": "recipient", "op": "ends_with", "value": "@cloudhost.example", "actual": "payments@cloudhost.example", "held": true}
+      ]
+    },
+    {
+      "id": "rule_rest",
+      "name": "Everything else is refused",
+      "then": "deny",
+      "state": "not_reached",
+      "would_match": true,
+      "tests": []
+    }
+  ]
+}
+```
 
 ```bash
 curl -X POST $BASE/agent/preview -H "Content-Type: application/json" -d '{
@@ -653,6 +728,7 @@ Who plans depends on the body:
 | `custom.customer_email` | string or null | no | Who opened the dispute. Left out: the demo customer. |
 | `custom.accept_dispute` | boolean | no, default `true` | The agent accepts the claim, which refunds the amount. |
 | `custom.send_invoice_to` | string or null | no | The agent emails the demo invoice to this address. |
+| `fields` | object of string to string | no, default `{}` | [Custom fields](#custom-fields-on-a-request) for the rules to read. |
 
 At least one of `accept_dispute` and `send_invoice_to` must be set.
 
@@ -690,14 +766,20 @@ one), plus every step under `steps`.
 | `subject` | string or null | Who the request is about. |
 | `refunds_30d` | integer | Refunds this subject got in the last 30 days. |
 | `observed` | object | Present in observe-only mode when a rule matched: what it would have done. |
-| `steps[]` | list | The same fields for every call of the case. |
+| `observing[]` | list | Each [rule that only observes](rules.md#a-rule-that-only-observes) and matched: its `rule` (`id`, `name`), the `verdict` it would have given and its `route`. |
+| `trace[]` | list | What became of each rule for this step, in order. See [the trace](#the-trace). |
+| `steps[]` | list | The same fields for every call of the case, each with its own `trace`. |
+
+A call that only reads is never put to the rules, so in the `trace` of such a step every
+enabled rule is `not_reached`.
 
 **Errors** `422` no `custom`, or validation.
 
 ```bash
 curl -X POST $BASE/toolkit/preview -H "Content-Type: application/json" -d '{
   "task": "Please refund my order.",
-  "custom": {"dispute_amount": "80", "customer_email": "dana@bigcorp.example"}
+  "custom": {"dispute_amount": "80", "customer_email": "dana@bigcorp.example"},
+  "fields": {"channel": "partner"}
 }'
 ```
 
@@ -747,7 +829,7 @@ Returns the document.
 | :-- | :-- |
 | `groups[]` | `name`, `members` |
 | `customers[]` | `email`, `name`, `tier`, `since`, `lifetime_value` |
-| `rules[]` | `id`, `name`, `enabled`, `when`, `then`, `route` |
+| `rules[]` | `id`, `name`, `enabled`, `when`, `match`, `then`, `route`, `observe` |
 | `observe_only` | boolean |
 
 ```bash
@@ -768,7 +850,10 @@ becomes empty.
 
 **Errors** `401`; `422` two groups share a name, a rule names a group that does not exist, a
 stage asks for more people than its group has, a rule names an action that does not exist, an
-`allow` rule has no `actions` or no `amount_max`, or validation.
+`allow` rule does not [name its actions and cap the amount](rules.md#what-bounds-an-allow-rule),
+a rule's [condition tree](rules.md#condition-tree) names a field that does not exist, uses an
+operator the field does not have, gives a value of the wrong shape or goes over a limit, or
+validation. The message of a refused rule names the rule, and the field when there is one.
 
 ```bash
 curl -X PUT $BASE/routing -H "Content-Type: application/json" -d '{
@@ -779,6 +864,18 @@ curl -X PUT $BASE/routing -H "Content-Type: application/json" -d '{
     "when": {"actions": ["money_out"], "amount_min": "1000"},
     "then": "review",
     "route": [{"group": "Finance", "approvals": 2}]
+  }, {
+    "name": "Partner refunds at night would go to Finance",
+    "match": {"all": [
+      {"field": "action", "op": "is", "value": "money_out"},
+      {"any": [
+        {"field": "time.hour", "op": "lt", "value": 6},
+        {"field": "fields.channel", "op": "is", "value": "partner"}
+      ]}
+    ]},
+    "then": "review",
+    "route": [{"group": "Finance", "approvals": 1}],
+    "observe": true
   }],
   "observe_only": false
 }'
@@ -813,8 +910,10 @@ curl -X POST $BASE/routing/customers/import -H "Content-Type: application/json" 
 
 ### `GET /routing/observed`
 
-What the conditional rules would have changed while in
-[observe-only mode](rules.md#observe-only-mode). Counted from `rule_observed` log entries.
+What the conditional rules would have done while in
+[observe-only mode](rules.md#observe-only-mode), and what each
+[rule that only observes](rules.md#a-rule-that-only-observes) would have done. Counted from
+`rule_observed` log entries.
 
 **Response `200`** fields:
 
@@ -825,6 +924,45 @@ What the conditional rules would have changed while in
 
 ```bash
 curl $BASE/routing/observed
+```
+
+### `GET /routing/fields`
+
+The catalog of what a rule's [condition tree](rules.md#condition-tree) can test: the built-in
+fields, in a fixed order, then every custom field found on stored runs, by name.
+
+**Response `200`** `{"fields": [...]}`, each with:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `name` | string | What a test puts in `field`. A custom field is `fields.<key>`. |
+| `type` | `money`, `number`, `text`, `choice` or `bool` | Decides the operators and the shape of the value. |
+| `ops` | list of strings | The operators a test on this field may use. |
+| `choices` | list of strings or null | For a `choice` field, its values. `null` otherwise. |
+| `custom` | boolean | `true` for a field that came with requests, `false` for a built-in one. |
+| `seen` | integer or null | For a custom field, how many stored runs carried it. `null` for a built-in one. |
+| `samples` | list of strings | For a custom field, up to three different values, newest first. Empty for a built-in one. |
+
+A custom field appears once a run that carried it is stored; previews store nothing. A rule
+may test a custom field that is not in the catalog yet. `samples` are text a caller sent:
+display them as data.
+
+```bash
+curl $BASE/routing/fields
+```
+
+```json
+{
+  "fields": [
+    {"name": "agent", "type": "choice", "ops": ["is", "is_not", "in", "not_in"],
+     "choices": ["support", "buyer"], "custom": false, "seen": null, "samples": []},
+    {"name": "amount", "type": "money", "ops": ["is", "is_not", "gt", "gte", "lt", "lte"],
+     "choices": null, "custom": false, "seen": null, "samples": []},
+    {"name": "fields.channel", "type": "text",
+     "ops": ["is", "is_not", "in", "not_in", "contains", "starts_with", "ends_with", "exists"],
+     "choices": null, "custom": true, "seen": 14, "samples": ["partner", "chat", "phone"]}
+  ]
+}
 ```
 
 ---
@@ -866,6 +1004,7 @@ document. Fields common to both agents:
 | `task` | string | |
 | `scenario` | string or null | |
 | `custom` | object or null | |
+| `fields` | object of string to string | The [custom fields](#custom-fields-on-a-request) sent with the request. Empty when none were. Absent on runs stored before they existed. |
 | `approvals` | list | Answers collected so far for the step that is waiting. |
 | `approval` | object or null | The last answer. |
 | `reason` | string | Why it was denied or failed. |
@@ -878,7 +1017,7 @@ Buying agent runs also carry:
 | `mandate_id` | string | |
 | `intent` | object | The proposal: `id`, `merchant_id`, `offer_id`, `description`, `amount`, `currency`, `payee`, `justification`, `created_at`. |
 | `decision` | object | `verdict`, `rules[]` (`rule`, `outcome`, `message`), `quoted_amount`, `spent_today`, `spent_total`, `merchant_purchases_last_hour`, `decided_at`. |
-| `routing` | object | What the conditional rules made of it: `verdict`, `rule`, `route`, `reasons`, `exception`. |
+| `routing` | object | What the conditional rules made of it: `verdict`, `rule`, `route`, `reasons`, `exception`, and `observing` (each rule that only observes and matched: `rule`, `verdict`, `route`). |
 | `receipt` | object | The signed receipt, once paid. |
 
 Support agent runs have `kind: "toolkit"` and also carry:

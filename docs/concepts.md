@@ -49,6 +49,8 @@ Step by step:
    from a model, a script or a hand-built case, and both are treated as untrusted.
 2. **Fixed rules answer.** The rules compare the proposal with facts the agent did not supply:
    the signed budget, the merchant registry, the payment history, and the record PayPal holds.
+   A conditional rule can also read fields the caller sent with the request; those are the
+   caller's word, and no protection rests on them.
 3. **A person decides a REVIEW.** The run pauses. The pause is stored on disk, so it survives a
    restart. A request nobody answers within `APPROVAL_TTL_HOURS` (24 by default) is refused.
 4. **The check runs again before execution.** An approval covers what the person was shown. If
@@ -164,7 +166,7 @@ Entry types you will see:
 | `agent_planning`, `spend_intent`, `risk_decision` | Buying agent: planning, the proposal, the rules' answer. |
 | `agent_plan` | Support agent: the list of tool calls it wants to make. |
 | `tool_call_read`, `tool_call_decided`, `tool_call_reviewed`, `tool_call_executed`, `tool_call_blocked`, `tool_call_replayed`, `tool_call_failed`, `tool_call_unknown` | Support agent: one per read, decision, answer, execution, block, repeat, refusal by PayPal, and call whose outcome is not known. |
-| `rule_applied`, `rule_observed` | A conditional rule changed the outcome, or would have in observe-only mode. |
+| `rule_applied`, `rule_observed` | A conditional rule changed the outcome, or would have: in observe-only mode, or because the rule itself only observes. |
 | `rule_blocked` | An `allow` rule matched but a protection stopped it. The entry names the rule and the reasons. |
 | `audit_head_started` | A log that had entries and no signed head got its first head. The entry records the length and last hash it found; those entries are reported as `unsigned_before` from then on. |
 | `approval_requested`, `approval_recorded`, `approval_expired`, `human_decision` | A run pauses, one step of a route is answered, a request times out, a person answers a payment. |
