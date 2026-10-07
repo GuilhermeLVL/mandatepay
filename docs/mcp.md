@@ -138,10 +138,10 @@ first match decides, so `position` matters.
 | `refunds_30d_min` | integer | none | Refunds the customer already got in the last 30 days. |
 | `has_signals` | boolean | none | Whether the message shows signs of manipulation. |
 | `rule_id` | string | none | Id of the rule to replace. Left out: a new rule. |
-| `position` | integer | `0` | Where to put the rule in the list. `0` is first. |
-| `enabled` | boolean | `true` | A disabled rule is skipped. |
+| `position` | integer or null | none | Where to put the rule in the list. `0` is first. Left out: a new rule goes first, and a rule that is replaced keeps its place. |
+| `enabled` | boolean or null | none | A disabled rule is skipped. Left out: a new rule is enabled, and a rule that is replaced stays as it was. |
 | `match` | object or null | none | A [condition tree](rules.md#condition-tree): tests `{"field", "op", "value"}` combined with `{"all": [...]}` and `{"any": [...]}`. It has to hold as well as the conditions above. |
-| `observe` | boolean | `false` | The rule [only observes](rules.md#a-rule-that-only-observes): where it would have decided, that is recorded and the next rule gets its turn. |
+| `observe` | boolean or null | none | Left out: a new rule decides, and a rule that is replaced stays as it was. The rule [only observes](rules.md#a-rule-that-only-observes): where it would have decided, that is recorded and the next rule gets its turn. |
 
 Every condition you give must hold. One you leave out is not checked. The conditions are
 described in [Rules: condition](rules.md#condition).

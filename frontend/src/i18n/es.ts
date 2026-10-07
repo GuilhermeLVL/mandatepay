@@ -2034,11 +2034,20 @@ export const exact: Record<string, string> = {
   'Why it went through alone': 'Por qué pasó solo',
   'Why it was blocked': 'Por qué fue bloqueado',
   'is absent': 'está ausente',
+  'The server came back and picked the request up again': 'El servidor volvió y retomó la petición',
+  'The server stopped while this run was working.': 'El servidor se detuvo mientras esta petición estaba en curso.',
+  'The run this request says it follows does not exist': 'La petición que esta dice seguir no existe',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
 
 export const patterns: Pattern[] = [
+  // Refusals of the server that name a count or a request
+  [/^1 request is waiting for the (.+) group, which would no longer exist\. Answer or forward what waits first\.$/, 'Hay 1 petición esperando al grupo $1, que dejaría de existir. Responde o pasa a otro grupo lo que espera antes.'],
+  [/^(\d+) requests are waiting for the (.+) group, which would no longer exist\. Answer or forward what waits first\.$/, 'Hay $1 peticiones esperando al grupo $2, que dejaría de existir. Responde o pasa a otro grupo lo que espera antes.'],
+  [/^1 request is waiting for the (.+) group, which would have (\d+) of the (\d+) people it still needs\. Answer or forward what waits first\.$/, 'Hay 1 petición esperando al grupo $1, que se quedaría con $2 de las $3 personas que aún necesita. Responde o pasa a otro grupo lo que espera antes.'],
+  [/^(\d+) requests are waiting for the (.+) group, which would have (\d+) of the (\d+) people it still needs\. Answer or forward what waits first\.$/, 'Hay $1 peticiones esperando al grupo $2, que se quedaría con $3 de las $4 personas que aún necesita. Responde o pasa a otro grupo lo que espera antes.'],
+  [/^This request was already replaced by (.+)\. Send that one again instead\.$/, 'Esta petición ya fue sustituida por $1. Vuelve a enviar aquella.'],
   // Checks of the server, said with the name of the field (problems.ts)
   [/^Field '(.+)' (is .+|has .+|must .+)$/, (m, tr) => `El campo '${m[1]}' ${tr(m[2])}`],
   [/^(.+) (is missing\.|is too large\.|must be a number\.|is not valid\.|is not one of the values accepted\.)$/, (m, tr) => `${tr(m[1])} ${tr(m[2])}`],

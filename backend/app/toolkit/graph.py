@@ -307,6 +307,10 @@ def build_toolkit_graph(deps: ToolkitDeps, checkpointer=None):
         return "human_approval"
 
     def after_execute(state: ToolkitState) -> Literal["guard_check", "finish"]:
+        # A person said no, or sent it back: the run ends there. The calls planned after it
+        # are neither asked about nor carried out.
+        if state["results"][-1]["outcome"] == "rejected":
+            return "finish"
         return "guard_check" if state["index"] < len(state["calls"]) else "finish"
 
     graph = StateGraph(ToolkitState)

@@ -266,12 +266,17 @@ def test_only_who_may_answer_a_waiting_request_sends_it_again(locked):  # noqa: 
     old = run_of(locked, run_id, GUI)
     assert old["status"] == "denied" and old["decided_by"] == "leo"
     assert say(locked, new["id"], GUI, action="approve").status_code == 403
+    # The one that was replaced is not sent again: its copy is the request now.
+    for other in (decider, GUI):
+        replaced = again(locked, run_id, other)
+        assert replaced.status_code == 409 and new["id"] in replaced.json()["detail"]
     # One that has finished is nobody's step: who may decide may send it again, and the copy
     # needs the same people whoever sent it.
-    done = copy(locked, run_id, decider)
+    assert say(locked, new["id"], LEO, action="reject").status_code == 202
+    done = copy(locked, new["id"], decider)
     assert done["rerun_by"] == "key:decider" and done["routing"]["route"] == TWO_THEN_ONE
     assert done["status"] == "awaiting_approval"
-    assert copy(locked, run_id, GUI)["routing"]["route"] == TWO_THEN_ONE
+    assert copy(locked, new["id"], GUI)["routing"]["route"] == TWO_THEN_ONE
     for other in (asker, reader):
         assert again(locked, run_id, other).status_code == 403
 
@@ -436,9 +441,12 @@ def test_a_request_is_sent_again_as_another_agent(client):  # noqa: F811
     for nobody in ("nobody", "support", "buyer"):
         resp = again(client, first["id"], agent=nobody)
         assert resp.status_code == 404 and "Register it first" in resp.json()["detail"]
+    kept = sent(client, amount="900.00")
     client.delete("/agents/payables")
-    assert again(client, first["id"]).status_code == 404
-    assert again(client, first["id"], agent="bulk").status_code == 201
+    assert again(client, kept["id"]).status_code == 404
+    assert again(client, kept["id"], agent="bulk").status_code == 201
+    # The first one was replaced, and is not sent again as any agent.
+    assert again(client, first["id"], agent="bulk").status_code == 409
 
 
 @pytest.mark.parametrize(

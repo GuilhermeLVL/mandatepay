@@ -103,6 +103,15 @@ The document is validated as a whole. It is refused with `422` when two groups s
 when a rule names a group that does not exist, when a stage asks for more people than the
 group has distinct members, or when a rule's [condition tree](#condition-tree) is not valid.
 
+A change to the groups is refused with `409` while a request is waiting on it: a group that a
+waiting step is for cannot be removed or renamed, nor left with fewer members than the step
+still needs (people who already approved the request do not count again). The message says
+how many requests wait and for which group, for example `1 request is waiting for the Finance
+group, which would no longer exist. Answer or forward what waits first.` To rename a group,
+answer what waits for it or [hand it to another group](api.md#post-approvalsrun_id), then
+save. Only what the change itself makes worse is refused: a request that already had too few
+people to answer it does not stand in the way of other edits.
+
 ### Customer
 
 | Field | Type | Default | Meaning |
@@ -217,7 +226,8 @@ Limits, each refused with `422` and a message that names the rule:
 | :-- | :-- | :-- |
 | `agent` | choice: `support`, `buyer`, or the id of a [registered agent](api.md#registered-agents) | Which agent made the request. Any id of 1 to 40 lowercase letters, digits or underscores is accepted, so a rule can name an agent that is registered later. |
 | `action` | choice: `read`, `draft`, `ledger`, `customer_facing`, `money_in`, `money_out`, `destructive`, `payment` | The call's [risk class](#risk-classes), or `payment` for a payment of the buying agent. |
-| `amount` | money | The amount of the call or the payment. The same one `amount_min` and `amount_max` read. |
+| `amount` | money | The amount of the call or the payment. The same one `amount_min` and `amount_max` read. It is the number alone: `4999` is below `5000` whatever the currency. |
+| `currency` | text | The currency of that amount, as three capital letters: the one PayPal's record gives for a support call, the mandate's for a payment, and for a registered agent the one it wrote or, left out, the one of its limit. Nothing is converted, so a rule that sets an amount should say which currency it means, or send every other one to a person: `{"field": "currency", "op": "is_not", "value": "USD"}`. |
 | `recipient` | text | Support agent: the [subject](#customer) of the call, which is the buyer on the dispute record, else the first recipient in alphabetical order. Buying agent: the payee registered for the merchant, never the one the agent names. |
 | `customer.known` | bool | The subject is in the customer directory. |
 | `customer.tier` | choice: `standard`, `premium`, `enterprise` | The customer's tier. |
@@ -266,7 +276,8 @@ the value `false`.
 What a request can lack:
 
 - a custom field that was not sent with it;
-- `amount`, for a call that carries none or whose amount could not be worked out;
+- `amount`, for a call that carries none or whose amount could not be worked out, and
+  `currency` for a support call whose record names none;
 - `recipient`, for a call that reaches nobody, and with it every `recipient.*` field;
 - `customer.tier`, `customer.months` and `customer.lifetime_value`, when the subject is not in
   the directory, and `customer.months` when the customer has no `since` date;
@@ -549,7 +560,10 @@ mean the rule did not match; `state` says that. For `known_customer` on a paymen
 - The person answering must be a member of the group of the current slot. Otherwise the answer
   is refused with `403`.
 - A person who already approved the request cannot answer it again.
-- One rejection ends the request.
+- One rejection ends the request. For the support agent it ends the run: the calls planned
+  after the one a person refused or sent back are neither asked about nor carried out.
+- Each step gets the whole time to answer: the clock of `APPROVAL_TTL_HOURS` starts again
+  when a step is approved and the next one begins, as it does when a step is handed on.
 - A request with an empty route is answered once, by anyone who may approve.
 - A request that expires is refused by the system with approver `timeout`.
 

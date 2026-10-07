@@ -87,6 +87,7 @@ export const BUILT_IN: FieldInfo[] = [
     'payment',
   ]),
   field('amount', 'money'),
+  field('currency', 'text'),
   field('agent', 'choice', ['support', 'buyer']),
   field('recipient', 'text'),
   field('customer.known', 'bool'),
@@ -108,6 +109,7 @@ export const BUILT_IN: FieldInfo[] = [
 export const FIELD_LABEL: Record<string, string> = {
   action: 'Kind of action',
   amount: 'Amount',
+  currency: 'Currency',
   agent: 'Agent',
   recipient: 'Who receives',
   'customer.known': 'In the customer directory',

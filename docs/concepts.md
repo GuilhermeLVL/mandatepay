@@ -206,6 +206,7 @@ Entry types you will see:
 | `mandate_created`, `mandate_revoked` | A budget is signed or revoked. |
 | `guard_policy_changed`, `routing_changed` | The support agent policy, or customers, groups and rules, are saved. |
 | `run_started`, `run_finished`, `run_failed` | A run starts, ends, or crashes. |
+| `run_recovered` | At startup: a run whose answer had been claimed when the server stopped waits again. |
 | `agent_planning`, `spend_intent`, `risk_decision` | Buying agent: planning, the proposal, the rules' answer. |
 | `agent_plan` | Support agent: the list of tool calls it wants to make. |
 | `tool_call_read`, `tool_call_decided`, `tool_call_reviewed`, `tool_call_executed`, `tool_call_blocked`, `tool_call_replayed`, `tool_call_failed`, `tool_call_unknown` | Support agent: one per read, decision, answer, execution, block, repeat, refusal by PayPal, and call whose outcome is not known. |

@@ -35,6 +35,8 @@ log = logging.getLogger(__name__)
 _RESUMING = "resuming"
 # How often one request may be sent again.
 RERUNS = 5
+# Why a run ended that was in the middle of its work when the server went down.
+STOPPED = "The server stopped while this run was working."
 
 
 class RunConflict(Exception):
@@ -164,7 +166,54 @@ class Runtime:
         saved = self.store.get_config("routing")
         return routing.load(saved) if saved else routing.Routing()
 
+    def _stranded(self, doc: routing.Routing) -> str | None:
+        """Why saving `doc` would leave a waiting request with nobody to answer it, if so.
+
+        A step is answered by members of its group, read when the answer comes. A group that
+        is renamed or removed, or left with fewer people than a waiting step still needs,
+        would leave the request to time out. Only what the change makes worse is refused: a
+        request that was already short of people does not stand in the way of other edits.
+        """
+        old = {g.name: set(g.members) for g in self.get_routing().groups}
+        new = {g.name: set(g.members) for g in doc.groups}
+        found: dict[str, tuple[int, str]] = {}
+        for run in self.store.list_runs(RunStatus.AWAITING_APPROVAL):
+            route, approvals = _waiting(run)
+            at = routing.waiting_stage(route, len(approvals))
+            if at is None:
+                continue
+            index, before = at
+            given = {a["approver"] for a in approvals}
+            # What each group still owes: the rest of the step that waits, and later steps.
+            needed: dict[str, int] = {}
+            for stage in route[index:]:
+                needed[stage["group"]] = needed.get(stage["group"], 0) + stage["approvals"]
+            needed[route[index]["group"]] -= len(approvals) - before
+            for group, people in needed.items():
+                if group not in old:
+                    continue
+                left = len(new.get(group, set()) - given)
+                if group not in new:
+                    why = "which would no longer exist"
+                elif left < people and left < len(old[group] - given):
+                    why = f"which would have {left} of the {people} people it still needs"
+                else:
+                    continue
+                count, said = found.get(group, (0, why))
+                found[group] = (count + 1, said)
+                break
+        if not found:
+            return None
+        group, (count, why) = next(iter(found.items()))
+        waiting = "1 request is" if count == 1 else f"{count} requests are"
+        return (
+            f"{waiting} waiting for the {group} group, {why}. Answer or forward what waits first."
+        )
+
     def save_routing(self, doc: routing.Routing, by: str) -> routing.Routing:
+        stranded = self._stranded(doc)
+        if stranded:
+            raise RunConflict(stranded)
         # What is saved was just read and checked whole: nothing in it is unreadable any more.
         doc = doc.model_copy(update={"unreadable": []})
         self.store.set_config("routing", doc.model_dump_json())
@@ -465,14 +514,16 @@ class Runtime:
         alone, and never with fewer people than the first one was waiting for: sending a
         request again as an agent with a wider limit would otherwise be a way past its route.
         """
-        if routed["verdict"] == Verdict.DENY:
-            return routed
-        reasons = list(routed["reasons"])
-        if routed["verdict"] == Verdict.ALLOW:
-            reasons.append(f"Sent again by {by}: it waits for a person.")
         # The route the first one had when it was copied, a forwarded step included.
         before = (first.get("routing") or {}).get("route") or []
         route = routing.at_least(before, routed.get("route") or [])
+        if routed["verdict"] == Verdict.DENY:
+            # Refused, and nobody is asked. It still carries the route, so that a copy of
+            # this copy is held to it: a refusal in the middle of a chain sheds nothing.
+            return routed | {"route": route}
+        reasons = list(routed["reasons"])
+        if routed["verdict"] == Verdict.ALLOW:
+            reasons.append(f"Sent again by {by}: it waits for a person.")
         if before and route != (routed.get("route") or []):
             groups = ", then ".join(s["group"] for s in before)
             reasons.append(f"It keeps the approvals the first request needed: {groups}.")
@@ -531,7 +582,9 @@ class Runtime:
             step |= {"amount": str(answer.amount)} if answer.amount is not None else {}
             self.store.emit("approval_recorded", step | {"of": len(needed)}, run_id)
         if len(approvals) < len(needed):
-            self.store.update_run(run_id, RunStatus.AWAITING_APPROVAL, approvals=approvals, **lower)
+            # Whoever answers next gets the whole time to answer, as after a hand-over.
+            waiting = {"approvals": approvals, "waiting_since": utcnow().isoformat()} | lower
+            self.store.update_run(run_id, RunStatus.AWAITING_APPROVAL, **waiting)
             self.store.emit("approval_requested", {"action": run["action"]}, run_id)
             return
         people = ", ".join(a["approver"] for a in approvals)
@@ -731,6 +784,12 @@ class Runtime:
         """
         if run.get("kind") != "request":
             raise RunConflict("Only a request of a registered agent can be sent again")
+        if run.get("superseded_by"):
+            # It was closed by its own copy. A second copy would be two of one request.
+            raise RunConflict(
+                f"This request was already replaced by {run['superseded_by']}. "
+                "Send that one again instead."
+            )
         made = [r for r in self.store.list_runs() if r.get("rerun_of") == run["id"]]
         if len(made) >= RERUNS:
             raise RunConflict(f"This request was already sent again {RERUNS} times")
@@ -842,12 +901,53 @@ class Runtime:
             if self.notifier and (handed or not state.get("approvals")):
                 self._spawn(self._announce(run_id))
             return
-        status = snapshot.values.get("status", RunStatus.FAILED)
+        self._record_end(run_id, snapshot.values.get("status", RunStatus.FAILED), state)
+
+    def _record_end(self, run_id: str, status: str, state: dict[str, Any]) -> None:
+        """Write how a graph run ended to the run table and the log."""
         self.store.update_run(run_id, status, **state)
         self.store.emit("run_finished", {"status": status, "reason": state.get("reason")}, run_id)
         receipt = state.get("receipt")
         if receipt and receipt["provider_status"] not in SETTLED:
             self._spawn(self.settle(run_id, receipt["intent_id"]))
+
+    async def recover(self) -> None:
+        """Put right, at startup, the runs a stop of the server left in the middle.
+
+        An answer first claims a run (`resuming`) and only then resumes it. Stopped in
+        between, the run would stay claimed: no longer waiting, so nobody could answer it and
+        it would never time out. Where the checkpoint still holds the pause the answer never
+        arrived, and the run waits again. A run that was `running` has no task behind it any
+        more and is marked failed. Each leaves an entry in the log.
+        """
+        for run in self.store.list_runs(_RESUMING):
+            run_id = run["id"]
+            if run.get("kind") == "request":
+                # No graph: the request is as it was before the answer.
+                paused, values = True, {}
+            else:
+                graph = self.toolkit_graph if run.get("kind") == "toolkit" else self.graph
+                snapshot = await graph.aget_state({"configurable": {"thread_id": run_id}})
+                paused = any(task.interrupts for task in snapshot.tasks)
+                values = {} if snapshot.next else snapshot.values
+            if paused:
+                self.store.claim_run(run_id, _RESUMING, RunStatus.AWAITING_APPROVAL)
+                recovered = {"status": RunStatus.AWAITING_APPROVAL}
+                self.store.emit("run_recovered", recovered, run_id)
+            elif values.get("status"):
+                # The graph got to its end and only the run table was not told.
+                inner = ("run_id", "status", "forwarded")
+                state = {k: v for k, v in values.items() if k not in inner}
+                self.store.emit("run_recovered", {"status": values["status"]}, run_id)
+                self._record_end(run_id, values["status"], state)
+            else:
+                self._stopped(run_id)
+        for run in self.store.list_runs(RunStatus.RUNNING):
+            self._stopped(run["id"])
+
+    def _stopped(self, run_id: str) -> None:
+        self.store.update_run(run_id, RunStatus.FAILED, reason=STOPPED)
+        self.store.emit("run_failed", {"error": STOPPED}, run_id)
 
     async def _announce(self, run_id: str) -> None:
         payload = notify.notice(self.store.get_run(run_id), self.console_url)

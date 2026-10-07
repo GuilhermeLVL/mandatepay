@@ -45,6 +45,9 @@ These hold for requests that go through MandatePay. Each one names where the cod
 | No model takes part in a decision. | `backend/app/policy/engine.py`, `backend/mandatepay_guard/policy.py`, `backend/app/routing.py` |
 | A DENY cannot be approved by anyone. | Graphs in `backend/app/graph/build.py` and `backend/app/toolkit/graph.py` route DENY to the end. |
 | A paused request survives a restart and resumes without repeating earlier steps. | LangGraph checkpoints in `checkpoints.db`; guard state in `guard.db`. |
+| A run the server was stopped in the middle of is not left hanging. One whose answer had been claimed and not yet applied waits again (`run_recovered` in the log); one that was working is marked `failed`, with the reason `The server stopped while this run was working.` | `Runtime.recover`, at startup |
+| Once a person refuses a support call or sends it back, the run ends: no later call of it is asked about or executed. | `after_execute` in `backend/app/toolkit/graph.py` |
+| A group that a waiting step is for is not removed, renamed or left with too few members under it: the change is refused with `409`. | `Runtime._stranded` |
 | An answer is accepted once. A second answer to the same pause gets `409`. | `Store.claim_run` |
 | A request nobody answers is refused after `APPROVAL_TTL_HOURS`. | `Runtime.expire_stale` |
 | Every decision, answer and execution is appended to the hash-chained log. | `Store.emit` |
@@ -90,8 +93,8 @@ then held to four more rules, none of which a setting turns off:
 
 1. It never completes alone: ALLOW becomes REVIEW.
 2. Its route contains every step of the route of the request it copies, with at least as
-   many approvals each, plus whatever the new judging adds. A chain of copies therefore
-   cannot shed a step.
+   many approvals each, plus whatever the new judging adds. A copy a rule refuses keeps
+   that route too, so a chain of copies cannot shed a step, not even through a refusal.
 3. Closing a request that is still waiting takes someone who may answer its current step.
 4. The person who sent it again never approves the copy, at any step and whatever its
    route, with their code or with a key they created. They may reject it, send it back or
@@ -411,6 +414,12 @@ because a packet holds the entries of one run only.
   alphabetical order**, which can be an address the call adds. Tier and tenure conditions then
   look at that address.
 - **With `max_amount` set to null**, amounts in other currencies are not sent to a person.
+- **A rule on `amount` compares the number, whatever the currency.** Nothing is converted.
+  `amount > 5000` does not match a request for 4999 KWD, which is worth about three times
+  5000 USD. For a registered agent the base verdict already sends an amount in another
+  currency than its limit to a person, but to anyone, once, and not down the route a rule on
+  the amount would have given it. Write a rule on the `currency` field next to the ones on
+  `amount`, such as "currency is not USD goes to Finance" or "is refused".
 - **Invoice totals ignore discounts.** This only overstates the amount.
 
 ### Operation

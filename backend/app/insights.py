@@ -66,11 +66,13 @@ def reviewed_requests(events: list[AuditEvent]) -> list[dict[str, Any]]:
         elif event.type == "request_reviewed" and event.run_id in asked:
             if event.payload.get("approver") == "timeout":
                 continue  # nobody looked at it
+            # A yes to less than was asked counts for the smaller amount.
+            amount = event.payload.get("approved_amount") or asked[event.run_id].get("amount")
             answers.append(
                 {
                     "agent": agent.get(event.run_id),
                     "action": asked[event.run_id].get("action"),
-                    "amount": _amount(asked[event.run_id].get("amount")),
+                    "amount": _amount(amount),
                     "approved": bool(event.payload.get("approved")),
                 }
             )

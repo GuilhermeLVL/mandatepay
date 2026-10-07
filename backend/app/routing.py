@@ -90,6 +90,8 @@ FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("agent", "choice", AGENTS, pattern=AGENT_ID),
     FieldSpec("action", "choice", ACTIONS),
     FieldSpec("amount", "money"),
+    # A test on `amount` compares the number, whatever the currency. This says which it is.
+    FieldSpec("currency", "text"),
     FieldSpec("recipient", "text"),
     FieldSpec("customer.known", "bool"),
     FieldSpec("customer.tier", "choice", TIERS),
@@ -966,6 +968,7 @@ def _assess(
             "agent": "support",
             "action": str(call["risk"]),
             "amount": _amount(facts.get("amount")),
+            "currency": facts.get("currency"),
             "recipient": subject,
             "customer.known": customer is not None,
             "customer.tier": customer.tier if customer else None,
@@ -1114,6 +1117,7 @@ def _assess_payment(
             "agent": "buyer",
             "action": "payment",
             "amount": _amount(intent.get("amount")),
+            "currency": intent.get("currency"),
             "recipient": payee,
             # There is no customer behind a purchase.
             "customer.known": None,
@@ -1192,6 +1196,7 @@ def _assess_request(
             "agent": request["agent"],
             "action": str(request["action"]),
             "amount": _amount(request.get("amount")),
+            "currency": request.get("currency"),
             "recipient": recipient,
             "customer.known": customer is not None,
             "customer.tier": customer.tier if customer else None,
@@ -1250,14 +1255,24 @@ def at_least(first: list[dict[str, Any]], second: list[dict[str, Any]]) -> list[
     """A route that asks for everyone `first` did and everyone `second` does.
 
     The steps of `first` stay, in order, each with the larger number of people where `second`
-    names the same group. Steps of `second` for a group `first` did not name come after.
+    names the same group. Steps of `second` for a group `first` did not name come after, and
+    so does a step for a group `second` names more often than `first` does.
     """
     asked: dict[str, int] = {}
     for stage in second:
         asked[stage["group"]] = max(asked.get(stage["group"], 0), stage["approvals"])
     kept = [s | {"approvals": max(s["approvals"], asked.get(s["group"], 0))} for s in first]
-    named = {s["group"] for s in first}
-    return [*kept, *(s for s in second if s["group"] not in named)]
+    # How many steps of each group `first` already has. `second` adds the ones beyond that.
+    have: dict[str, int] = {}
+    for stage in first:
+        have[stage["group"]] = have.get(stage["group"], 0) + 1
+    more = []
+    for stage in second:
+        if have.get(stage["group"], 0):
+            have[stage["group"]] -= 1
+        else:
+            more.append(stage)
+    return [*kept, *more]
 
 
 # How often one step may be handed on, so a request cannot be passed around forever.

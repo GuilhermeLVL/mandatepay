@@ -116,8 +116,13 @@ def _toolkit_subject(facts: dict[str, Any]) -> str | None:
     return recipients[0] if recipients else None
 
 
+def _said_yes_to(row: dict[str, Any]) -> Decimal | None:
+    """The amount an approval was for: the smaller one a person named, else what was asked."""
+    return _amount(row.get("approved_amount") or row["amount"])
+
+
 def _summary(subject, same_action, same_subject, signals, related) -> dict[str, Any]:
-    approved = [_amount(c["amount"]) for c in same_action if c["outcome"] == "approved"]
+    approved = [_said_yes_to(c) for c in same_action if c["outcome"] == "approved"]
     approved = [a for a in approved if a is not None]
     count = lambda rows, outcome: sum(r["outcome"] == outcome for r in rows)  # noqa: E731
     return {
@@ -254,6 +259,8 @@ def _for_request(run: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, A
             "agent": other.get("agent"),
             "action": other.get("action"),
             "amount": other.get("amount"),
+            # A yes to less than was asked: what was approved is the smaller amount.
+            "approved_amount": other.get("approved_amount") if done else None,
             "subject": other.get("counterparty"),
             "note": answers[-1].get("note") or "",
             "outcome": outcome,
@@ -279,7 +286,7 @@ def _for_request(run: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, A
     signals = text_signals(run.get("message") or "")
     amount = _amount(run.get("amount"))
     largest = max(
-        (a for c in same_action if c["outcome"] == "approved" and (a := _amount(c["amount"]))),
+        (a for c in same_action if c["outcome"] == "approved" and (a := _said_yes_to(c))),
         default=None,
     )
     if not same_action:

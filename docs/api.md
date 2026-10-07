@@ -1065,7 +1065,9 @@ becomes empty.
 
 **Response `200`** the saved document.
 
-**Errors** `401`; `422` two groups share a name, a rule names a group that does not exist, a
+**Errors** `401`; `409` a request is waiting for a group the change would remove, rename or
+leave with fewer members than the step still needs ([Rules: routing](rules.md#routing));
+`422` two groups share a name, a rule names a group that does not exist, a
 stage asks for more people than its group has, a rule names an action that does not exist, an
 `allow` rule does not [name its actions and cap the amount](rules.md#what-bounds-an-allow-rule),
 a rule's [condition tree](rules.md#condition-tree) names a field that does not exist, uses an
@@ -1184,6 +1186,10 @@ curl $BASE/routing/fields
      "choices": ["support", "buyer"], "custom": false, "seen": null, "samples": []},
     {"name": "amount", "type": "money", "ops": ["is", "is_not", "gt", "gte", "lt", "lte"],
      "choices": null, "custom": false, "seen": null, "samples": []},
+    {"name": "currency", "type": "text",
+     "ops": ["is", "is_not", "in", "not_in", "contains", "starts_with", "ends_with", "exists",
+             "gt", "gte", "lt", "lte"],
+     "choices": null, "custom": false, "seen": null, "samples": []},
     {"name": "recipient.first_time", "type": "bool", "ops": ["is"],
      "choices": null, "custom": false, "seen": null, "samples": []},
     {"name": "recipient.sum_7d", "type": "money", "ops": ["is", "is_not", "gt", "gte", "lt", "lte"],
@@ -1261,7 +1267,7 @@ Support agent runs have `kind: "toolkit"` and also carry:
 | `calls[]` | list | The plan: `tool`, `params`, `why`. |
 | `index` | integer | Position of the next call. |
 | `current` | object or null | The call being judged or waiting: `id`, `tool`, `params`, `risk`, `facts`, `facts_id`, `decision`, `routing`. |
-| `results[]` | list | Per finished call: `tool`, `why`, `outcome` (`executed`, `denied`, `rejected`, `failed`, `unknown`, `in_progress`), `reasons`, `result`. |
+| `results[]` | list | Per finished call: `tool`, `why`, `outcome` (`executed`, `denied`, `rejected`, `failed`, `unknown`, `in_progress`), `reasons`, `result`. A call a person rejected or sent back is the last one: the run ends there, and the calls planned after it are neither asked about nor carried out. |
 | `decided_by` | string | Who or what decided the last action: names of people, or `rules`. |
 | `amount` | string or null | Amount of the last action. |
 | `counterparty` | string or null | Subject of the last action. |
@@ -1356,7 +1362,7 @@ deciding. It is counted from the run table and the log; no model is involved.
 | Field | Type | Meaning |
 | :-- | :-- | :-- |
 | `subject` | object or null | `kind` (`customer`, `recipient` or `merchant`) and `id`. For a request of a registered agent, its `recipient`. |
-| `same_action` | object | Earlier answers on the same action: `asked`, `approved`, `rejected`, `largest_approved`. |
+| `same_action` | object | Earlier answers on the same action: `asked`, `approved`, `rejected`, `largest_approved`. A yes to less than was asked counts for the smaller amount. |
 | `same_subject` | object | Earlier requests about the same subject: `requests`, `approved`, `rejected`, `blocked`. |
 | `signals` | list of strings | See below. |
 | `related[]` | list | Up to five related past requests: `run_id`, `at`, `action`, `amount`, `subject`, `note`, `outcome`; a support agent call also has `currency` and `risk`. |
@@ -1462,7 +1468,8 @@ goes to the group `forward_to`; the run stays `awaiting_approval`.
   or send it back.
 - A step is handed on at most 3 times per run; after that the answer is `409`.
 - A run with no route (anyone, once) can be handed to a group too, as one step of one person.
-- The time allowed for an answer starts again, and the request is announced again.
+- The time allowed for an answer starts again, and the request is announced again. It
+  starts again as well each time a step of a route is approved and the next one begins.
 
 Log entries: `approval_forwarded` (`from`, `to`, `by`, `note`, `discarded`), then
 `approval_requested`. The run lists each hand-over under `forwards`.
@@ -1521,8 +1528,9 @@ the agent, it is held to more:
 2. **It never needs fewer people than the request it copies.** Its route is the route that
    request had when it was copied (a forwarded step included), each step with the larger
    number of people where the new judging names the same group, followed by any step of the
-   newly judged route for a group the first did not name. Nothing is dropped or shortened.
-   A copy of a copy starts from the copy's route, so a chain sheds nothing.
+   newly judged route for a group the first did not name, or names fewer times. Nothing is
+   dropped or shortened. A copy of a copy starts from the copy's route, and a copy a rule
+   refused keeps the route on its `routing`, so a chain sheds nothing.
 3. **Whoever sent it again never approves it.** An approval of the copy by the person or
    key in `rerun_by` answers `403`, at any step and whatever the route, also when they are
    in the group the step is for: one member of a group could otherwise bring back a request
@@ -1538,7 +1546,8 @@ the agent, it is held to more:
    `denied` with `superseded_by` and the reason `Replaced by a new request (<id>).`; the
    approvals it had collected do not carry over. A request that had finished is left as it
    was, and still counts as history: sending a completed payment again is what a
-   `seen_before` rule catches.
+   `seen_before` rule catches. The request that was closed this way is not sent again
+   itself (`409`, naming its replacement): its copy is the request now.
 
 At most 5 copies of one request.
 
@@ -1546,8 +1555,8 @@ At most 5 copies of one request.
 
 **Errors** `401`; `403` the key lacks `decisions:write`, or the caller may not answer the
 step the request is waiting on; `404` run not found, or no agent registered under `agent`;
-`409` the run is not a request of a registered agent, or was already sent again 5 times;
-`422` validation.
+`409` the run is not a request of a registered agent, was already sent again 5 times, or
+was replaced by a copy (`superseded_by`); `422` validation.
 
 Log entries: on the request that was waiting, `request_superseded` (`superseded_by`, `by`,
 `note`) and `run_finished`; then the copy's own, starting with `run_started`, which carries

@@ -58,6 +58,7 @@ const LABEL: Record<string, [string, Level]> = {
   request_outcome: ['The agent reported what it did', 'info'],
   run_finished: ['The request ended', 'info'],
   run_failed: ['The request failed', 'error'],
+  run_recovered: ['The server came back and picked the request up again', 'info'],
 }
 
 const text = (value: unknown): string | null =>

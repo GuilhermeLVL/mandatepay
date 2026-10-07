@@ -176,6 +176,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if settings.seed_demo:
                 runtime.seed_demo()
             app.state.runtime = runtime
+            # Before anything is answered: what a stop of the server left half done.
+            await runtime.recover()
             sweeper = asyncio.create_task(runtime.expire_loop())
             yield
             sweeper.cancel()
@@ -374,6 +376,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(
                 404, "There is no agent with this id. Register it first, with PUT /agents/<id>."
             )
+        # Checked here so that a preview refuses what the request itself would.
+        if data.follows and rt(request).store.get_run(data.follows) is None:
+            raise HTTPException(422, "The run this request says it follows does not exist")
         return agent
 
     @app.post("/requests", status_code=201)
@@ -381,8 +386,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Ask whether an action may go ahead. It is judged and recorded here, and done elsewhere:
         the caller acts only once the run it gets back, or reads later, says `completed`."""
         agent = sender(data, request)
-        if data.follows and rt(request).store.get_run(data.follows) is None:
-            raise HTTPException(422, "The run this request says it follows does not exist")
         return rt(request).start_request(agent, data, key_name(request))
 
     # The two routes below read a run and then change it. They are `async` so that nothing
@@ -570,7 +573,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def put_routing(doc: routing.Routing, request: Request) -> routing.Routing:
         """Replace customers, groups and conditional rules. Applies to checks from now on."""
         name = require_approver(request)
-        return rt(request).save_routing(doc, name or "console")
+        try:
+            return rt(request).save_routing(doc, name or "console")
+        except RunConflict as exc:
+            # A group that a waiting request still needs is not renamed or emptied under it.
+            raise HTTPException(409, str(exc)) from exc
 
     @app.post("/routing/customers/import")
     def import_customers(data: CustomerImport, request: Request) -> dict:
