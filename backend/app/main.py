@@ -411,7 +411,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         runtime = rt(request)
         # The code or key that was presented says who asks; the body does only where nobody
         # signs in, as for an approval.
-        name = require_approver(request) or data.approver
+        signed = require_approver(request)
+        name = signed or data.approver
         run = runtime.store.get_run(run_id)
         if run is None:
             raise HTTPException(404, "Run not found")
@@ -423,7 +424,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 404, "There is no agent with this id. Register it first, with PUT /agents/<id>."
             )
         try:
-            return runtime.run_again(run, agent, name, data.note)
+            return runtime.run_again(run, agent, name, data.note, identified=signed is not None)
         except NotYourDecision as exc:
             raise HTTPException(403, str(exc)) from exc
         except RunConflict as exc:

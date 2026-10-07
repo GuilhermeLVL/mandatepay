@@ -372,6 +372,7 @@ class Runtime:
         run_id: str | None = None,
         again: dict[str, Any] | None = None,
         note: str = "",
+        identified: bool = True,
     ) -> dict[str, Any]:
         """Judge and record a request. Runs in one go, with no await: two copies of a request
         are therefore judged one after the other, and the second sees the first."""
@@ -402,7 +403,7 @@ class Runtime:
             self.store.emit("run_failed", {"error": str(exc)}, run_id)
             return self.store.get_run(run_id)
         if again:
-            routed = self._held_to(routed, again, started_by)
+            routed = self._held_to(routed, again, started_by, identified)
         action, verdict = sent["action"], routed["verdict"]
         decided = {
             "verdict": verdict,
@@ -449,8 +450,9 @@ class Runtime:
                 self._spawn(self._announce(run_id))
         return self.store.get_run(run_id)
 
-    @staticmethod
-    def _held_to(routed: dict[str, Any], first: dict[str, Any], by: str | None) -> dict[str, Any]:
+    def _held_to(
+        self, routed: dict[str, Any], first: dict[str, Any], by: str | None, identified: bool
+    ) -> dict[str, Any]:
         """What judging made of a copy, held to what the request it copies needed.
 
         A copy is sent by a person, as any agent they pick. It therefore never goes through
@@ -468,6 +470,19 @@ class Runtime:
         if before and route != (routed.get("route") or []):
             groups = ", then ".join(s["group"] for s in before)
             reasons.append(f"It keeps the approvals the first request needed: {groups}.")
+        if identified:
+            # Whoever sent it again does not approve it, which can leave a group short. The
+            # copy is made all the same: it can be handed to another group, or refused.
+            doc, asked = self.get_routing(), {}
+            for stage in route:
+                asked[stage["group"]] = asked.get(stage["group"], 0) + stage["approvals"]
+            for group, people in asked.items():
+                left = [m for m in set(doc.members(group)) if not self._same_person(m, by)]
+                if len(left) < people:
+                    reasons.append(
+                        f"The {group} group has too few people left to approve this; "
+                        "hand it to another group."
+                    )
         return routed | {"verdict": Verdict.REVIEW.value, "reasons": reasons, "route": route}
 
     def _finish_request(self, run_id: str, status: RunStatus, state: dict[str, Any]) -> None:
@@ -566,15 +581,17 @@ class Runtime:
         what holds for a yes only. `identified` is False where nobody signs in and the name
         is whatever the caller wrote.
         """
+        # Whoever sent a request again never approves the copy, at any step and whatever its
+        # route: one member of a group could otherwise bring back what a colleague refused
+        # and let it through. Without sign-in there is no telling who is who.
+        again_by = run.get("rerun_by")
+        if approving and identified and again_by and self._same_person(again_by, approver):
+            raise NotYourDecision(
+                "The person who sent a request again cannot be the one to approve it"
+            )
         route, approvals = _waiting(run)
         needed = routing.slots(route)
         if not needed:
-            # Anyone, once, would otherwise let one person send a request again and be the
-            # only one to look at the copy. Without sign-in there is no telling who is who.
-            if approving and identified and run.get("rerun_by") == approver:
-                raise NotYourDecision(
-                    "The person who sent a request again cannot be the one to approve it"
-                )
             return
         given = [a["approver"] for a in approvals]
         group = needed[min(len(given), len(needed) - 1)]
@@ -590,7 +607,21 @@ class Runtime:
             # answering as one of it would be picking who approves alongside oneself.
             raise NotYourDecision(f"{approver} handed this step on and cannot approve it")
 
-    def _check_forward(self, run: dict[str, Any], to: str, by: str) -> None:
+    def _person(self, name: str | None) -> str | None:
+        """Who stands behind a name in the log: for a key, the person who created it."""
+        if not name or not name.startswith("key:"):
+            return name
+        # Newest first, so a name used again after a revocation means the key that holds it.
+        key = next((k for k in self.store.list_keys() if f"key:{k.name}" == name), None)
+        return key.created_by if key else name
+
+    def _same_person(self, one: str | None, other: str | None) -> bool:
+        """Whether two names are one person: the same name, or a person and a key of theirs."""
+        return one == other or self._person(one) == self._person(other)
+
+    def _check_forward(
+        self, run: dict[str, Any], to: str, by: str, identified: bool = True
+    ) -> None:
         """Whether the step that is waiting may go to the group `to`. Changes nothing."""
         route, approvals = _waiting(run)
         at = routing.waiting_stage(route, len(approvals))
@@ -614,6 +645,9 @@ class Runtime:
         asked = sum(s["approvals"] for s in new[index:] if s["group"] == to)
         out = {a["approver"] for a in approvals[:before]} | {f.get("by") for f in handed} | {by}
         free = set(doc.members(to)) - out
+        if identified and run.get("rerun_by"):
+            # Nor is whoever sent the request again, who never approves the copy.
+            free = {m for m in free if not self._same_person(m, run["rerun_by"])}
         if len(free) < asked:
             raise BadAnswer(
                 f"The {to} group has {len(free)} people who can still approve this, "
@@ -649,7 +683,7 @@ class Runtime:
             # Checked whole before anything is touched: an answer that does not fit changes
             # nothing, and the request goes on waiting.
             if answer.action == "forward":
-                self._check_forward(run, answer.forward_to, answer.approver)
+                self._check_forward(run, answer.forward_to, answer.approver, identified)
             if answer.amount is not None:
                 self._check_amount(run, answer.amount)
         if not self.store.claim_run(run_id, RunStatus.AWAITING_APPROVAL, _RESUMING):
@@ -675,6 +709,8 @@ class Runtime:
         agent: agents.RegisteredAgent,
         by: str,
         note: str = "",
+        *,
+        identified: bool = True,
     ) -> dict[str, Any]:
         """Send a request again, as `agent`. `by` is who asks for it.
 
@@ -690,7 +726,7 @@ class Runtime:
             raise RunConflict(f"This request was already sent again {RERUNS} times")
         waiting = run["status"] == RunStatus.AWAITING_APPROVAL
         if waiting:
-            self.may_answer(run, by)
+            self.may_answer(run, by, identified=identified)
         data = agents.RequestCreate(
             agent=agent.id,
             action=run["action"],
@@ -716,7 +752,9 @@ class Runtime:
                 "reason": f"Replaced by a new request ({new}).",
             }
             self._finish_request(run["id"], RunStatus.DENIED, state)
-        return self.start_request(agent, data, by, run_id=new, again=run, note=note)
+        return self.start_request(
+            agent, data, by, run_id=new, again=run, note=note, identified=identified
+        )
 
     def report_outcome(
         self, run: dict[str, Any], data: agents.OutcomeReport, by: str | None

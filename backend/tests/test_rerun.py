@@ -37,6 +37,7 @@ COPIED = ("action", "summary", "amount", "currency", "counterparty", "message", 
 REPEAT = rule("Invoice already paid", "deny", cond("fields.invoice_number", "seen_before", True))
 FINANCE_TWICE = [{"group": "Finance", "approvals": 2}]
 CANNOT = "The person who sent a request again cannot be the one to approve it"
+TOO_FEW = "The {} group has too few people left to approve this; hand it to another group."
 
 
 def again(api, run_id, headers=None, **body):
@@ -142,9 +143,8 @@ def test_sent_again_as_an_agent_with_a_wider_limit_it_still_needs_the_same_peopl
     # Only payables is routed: on its own, a request of `bulk` would go through alone.
     routed(locked, FINANCE_TWICE)
     doc = locked.get("/routing", headers=GUI).json()
-    doc["rules"][0]["match"] = {
-        "all": [cond("amount", "gte", 1000), cond("agent", "is", "payables")]
-    }
+    both = [cond("amount", "gte", 1000), cond("agent", "is", "payables")]
+    doc["rules"][0]["match"] = {"all": both}
     assert locked.put("/routing", json=doc, headers=GUI).status_code == 200
     assert sent(locked, GUI, agent="bulk", amount="1840.00")["status"] == "completed"
 
@@ -154,19 +154,30 @@ def test_sent_again_as_an_agent_with_a_wider_limit_it_still_needs_the_same_peopl
     assert new["agent"] == "bulk" and new["decision"]["verdict"] == "ALLOW"
     assert new["status"] == "awaiting_approval" and new["approvals"] == []
     assert new["routing"]["route"] == FINANCE_TWICE and new["rerun_by"] == "leo"
+    # Two of Finance are still needed, and Leo, who sent it again, is not one of them: the
+    # copy is made and says that the group is now one short.
     assert new["routing"]["reasons"] == [
         "Within what 'bulk' may do alone.",
         "Sent again by leo: it waits for a person.",
         "It keeps the approvals the first request needed: Finance.",
+        TOO_FEW.format("Finance"),
     ]
-    # Both of Finance again, and nobody else.
+    assert new["reason"].endswith(TOO_FEW.format("Finance"))
     for other in (GUI, ANA):
         assert say(locked, new["id"], other, action="approve").status_code == 403
-    assert say(locked, new["id"], LEO, action="approve").status_code == 202
-    assert run_of(locked, new["id"], GUI)["status"] == "awaiting_approval"
+    mine = say(locked, new["id"], LEO, action="approve")
+    assert mine.status_code == 403 and mine.json()["detail"] == CANNOT
     assert say(locked, new["id"], BIA, action="approve").status_code == 202
+    assert run_of(locked, new["id"], GUI)["status"] == "awaiting_approval"
+    assert say(locked, new["id"], LEO, action="approve").status_code == 403
+    # He may hand the step on, to a group that has two people without him.
+    short = say(locked, new["id"], LEO, action="forward", forward_to="Solo")
+    assert short.status_code == 422
+    assert say(locked, new["id"], LEO, action="forward", forward_to="Treasury").status_code == 202
+    for person in (ANA, RUI):
+        assert say(locked, new["id"], person, action="approve").status_code == 202
     done = run_of(locked, new["id"], GUI)
-    assert done["status"] == "completed" and done["decided_by"] == "leo, bia"
+    assert done["status"] == "completed" and done["decided_by"] == "ana, rui"
     packet_verifies(locked, new["id"], GUI)
 
 
@@ -175,8 +186,8 @@ def test_the_copy_asks_for_everyone_either_route_names(locked):  # noqa: F811
     register(locked, "bulk", alone_below="100000", headers=GUI, name="Bulk payments")
     doc = locked.get("/routing", headers=GUI).json()
     doc["groups"] = [
-        {"name": "Finance", "members": ["bia", "leo"]},
-        {"name": "Treasury", "members": ["ana", "rui"]},
+        {"name": "Finance", "members": ["bia", "leo", "rui"]},
+        {"name": "Treasury", "members": ["ana"]},
         {"name": "Managers", "members": ["gui"]},
     ]
     one, two = {"group": "Finance", "approvals": 1}, {"group": "Finance", "approvals": 2}
@@ -201,9 +212,11 @@ def test_the_copy_asks_for_everyone_either_route_names(locked):  # noqa: F811
     third = copy(locked, new["id"], BIA, agent="payables")
     assert third["routing"]["route"] == [two, managers, treasury] and third["approvals"] == []
     assert third["rerun_of"] == new["id"]
-    for person in (BIA, LEO, GUI, ANA):
+    assert TOO_FEW.format("Finance") not in third["routing"]["reasons"]
+    assert say(locked, third["id"], BIA, action="approve").json()["detail"] == CANNOT
+    for person in (LEO, RUI, GUI, ANA):
         assert say(locked, third["id"], person, action="approve").status_code == 202
-    assert run_of(locked, third["id"], GUI)["decided_by"] == "bia, leo, gui, ana"
+    assert run_of(locked, third["id"], GUI)["decided_by"] == "leo, rui, gui, ana"
 
 
 def test_a_forwarded_step_stays_forwarded_in_the_copy(locked):  # noqa: F811
@@ -292,7 +305,9 @@ def test_who_sent_a_request_again_is_not_the_one_person_who_approves_it(locked):
     # A key that decides is held to the same.
     by_key = copy(locked, first["id"], decider)
     assert say(locked, by_key["id"], decider, action="approve").json()["detail"] == CANNOT
-    assert say(locked, by_key["id"], GUI, action="approve").status_code == 202
+    # Gui made that key, so it is not his to approve either.
+    assert say(locked, by_key["id"], GUI, action="approve").status_code == 403
+    assert say(locked, by_key["id"], BIA, action="approve").status_code == 202
     # Saying no to one's own copy, or sending it back, is not approving it.
     third = copy(locked, first["id"], GUI)
     assert say(locked, third["id"], GUI, action="return", note="not needed").status_code == 202
@@ -308,15 +323,59 @@ def test_who_sent_a_request_again_is_not_the_one_person_who_approves_it(locked):
     assert say(locked, fourth["id"], RUI, action="approve").status_code == 202
 
 
-def test_a_step_of_a_group_is_governed_by_the_group_even_for_who_sent_it_again(locked):  # noqa: F811
+def test_one_of_a_group_cannot_bring_back_what_a_colleague_refused_and_approve_it(locked):  # noqa: F811
     register(locked, headers=GUI)
-    routed(locked, FINANCE_TWICE)
+    routed(locked, [{"group": "Finance", "approvals": 1}])
     first = sent(locked, GUI, amount="1840.00")
+    assert (
+        say(locked, first["id"], LEO, action="reject", note="Not our supplier").status_code == 202
+    )
+    assert run_of(locked, first["id"], GUI)["status"] == "denied"
     new = copy(locked, first["id"], BIA)
-    assert say(locked, new["id"], BIA, action="approve").status_code == 202
+    assert new["status"] == "awaiting_approval" and new["rerun_by"] == "bia"
+    assert new["routing"]["route"] == [{"group": "Finance", "approvals": 1}]
+    assert TOO_FEW.format("Finance") not in new["routing"]["reasons"]
+    # In the group the step is for, and still not hers to approve: she sent it again.
+    mine = say(locked, new["id"], BIA, action="approve")
+    assert mine.status_code == 403 and mine.json()["detail"] == CANNOT
+    assert say(locked, new["id"], BIA, action="approve", amount="1").status_code == 403
     assert run_of(locked, new["id"], GUI)["status"] == "awaiting_approval"
+    # Nor by handing it to another group of hers.
+    assert say(locked, new["id"], BIA, action="forward", forward_to="OnlyBia").status_code == 422
     assert say(locked, new["id"], LEO, action="approve").status_code == 202
-    assert run_of(locked, new["id"], GUI)["status"] == "completed"
+    done = run_of(locked, new["id"], GUI)
+    assert done["status"] == "completed" and done["decided_by"] == "leo"
+    # She may still say no to her own copy.
+    other = copy(locked, first["id"], BIA)
+    assert say(locked, other["id"], BIA, action="reject").status_code == 202
+
+
+def test_a_key_of_the_person_who_sent_it_again_is_that_person(locked):  # noqa: F811
+    register(locked, headers=GUI)
+    rules(locked, headers=GUI)
+    first = sent(locked, GUI)
+    mine = key(locked, "gui-bot", ["decisions:write"], GUI)
+    theirs = key(locked, "bia-bot", ["decisions:write"], BIA)
+    # Sent again by the person, approved with a key that person made: one person all the same.
+    new = copy(locked, first["id"], GUI)
+    refused = say(locked, new["id"], mine, action="approve")
+    assert refused.status_code == 403 and refused.json()["detail"] == CANNOT
+    assert say(locked, new["id"], theirs, action="approve").status_code == 202
+    # And the other way round: sent again with the key, approved by who made it.
+    other = copy(locked, first["id"], mine)
+    assert other["rerun_by"] == "key:gui-bot"
+    assert say(locked, other["id"], GUI, action="approve").json()["detail"] == CANNOT
+    assert say(locked, other["id"], BIA, action="approve").status_code == 202
+
+
+def test_with_sign_in_off_nobody_is_told_apart_so_the_copy_is_not_held_to_who_sent_it(client):  # noqa: F811
+    register(client, alone_below="5000")
+    run_id = sent(client, amount="1840.00")["id"]
+    new = copy(client, run_id, approver="bia")
+    assert TOO_FEW.format("Finance") not in new["routing"]["reasons"]
+    assert say(client, new["id"], action="approve", approver="bia").status_code == 202
+    assert say(client, new["id"], action="approve", approver="leo").status_code == 202
+    assert run_of(client, new["id"])["status"] == "completed"
 
 
 def test_a_request_sent_again_is_judged_as_things_are_now(client):  # noqa: F811

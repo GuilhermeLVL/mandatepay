@@ -242,10 +242,12 @@ def test_an_agent_is_registered_and_asks_through_the_tools(api):
     assert mcp.list_agents() == {"agents": []}
 
 
-def test_an_outcome_is_reported_and_a_request_sent_again_through_the_tools(api):
+def test_an_outcome_is_reported_through_the_tools_and_nothing_is_sent_again(api):
     names = {tool.name for tool in asyncio.run(mcp.server.list_tools())}
-    assert {"report_outcome", "run_again"} <= names
-    assert not [n for n in names if "forward" in n or "return" in n]
+    assert "report_outcome" in names
+    # Sending a waiting request again closes it, which is deciding it: no tool does that.
+    assert not [n for n in names if "forward" in n or "return" in n or "again" in n]
+    assert not hasattr(mcp, "run_again")
     mcp.save_agent("payables", "Accounts payable", alone_below=500)
     order = mcp.send_request("payables", "Order chairs", amount=40, recipient="a@acme.example")
     paid = mcp.send_request(
@@ -270,11 +272,8 @@ def test_an_outcome_is_reported_and_a_request_sent_again_through_the_tools(api):
     with pytest.raises(RuntimeError, match="409"):
         mcp.report_outcome(paid["id"], executed=True)
 
-    # The copy waits for a person, whatever the first one did.
-    copy = mcp.run_again(paid["id"], note="Try the other account", approver="gui")
-    assert copy["rerun_of"] == paid["id"] and copy["status"] == "awaiting_approval"
+    # A copy a person made through the API shows up as one in what is waiting.
+    copy = api.post(f"/runs/{paid['id']}/again", json={"approver": "gui"}).json()
     [waiting] = mcp.list_waiting()
     assert waiting["run_id"] == copy["id"] and waiting["rerun_of"] == paid["id"]
     assert waiting["rerun_by"] == "gui" and waiting["forwards"] == []
-    with pytest.raises(RuntimeError, match="404"):
-        mcp.run_again(paid["id"], agent="nobody")

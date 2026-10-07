@@ -61,7 +61,7 @@ These hold for requests that go through MandatePay. Each one names where the cod
 | Nothing a request carries is executed, followed or sent anywhere: its texts are stored, shown and tested by rules, with fixed size limits. No network call is made for a request. | `RequestCreate` in `backend/app/agents.py` |
 | A waiting request survives a restart: its whole state is its row in the run table. | `Runtime.start_request` |
 | Two copies of a request arriving together are judged one after the other, and the second sees the first. | `send_request` in `backend/app/main.py` is `async` and `Runtime.start_request` has no `await` |
-| A request sent again never goes through alone, never needs fewer approvals than the one it copies, and is not approved by the person who sent it when anyone could. | `Runtime._held_to`, `Runtime.may_answer`, `routing.at_least` |
+| A request sent again never goes through alone, never needs fewer approvals than the one it copies, and is never approved by the person who sent it again. | `Runtime._held_to`, `Runtime.may_answer`, `routing.at_least` |
 | An outcome is reported once, only for a request that got a yes, and by a tied key only for its own agent. | `report_outcome` in `backend/app/main.py`, `Runtime.report_outcome` |
 
 ### Answers other than yes and no
@@ -93,8 +93,9 @@ then held to four more rules, none of which a setting turns off:
    many approvals each, plus whatever the new judging adds. A chain of copies therefore
    cannot shed a step.
 3. Closing a request that is still waiting takes someone who may answer its current step.
-4. When the copy can be answered by anyone, the person who sent it again cannot be the one
-   who approves it.
+4. The person who sent it again never approves the copy, at any step and whatever its
+   route, with their code or with a key they created. They may reject it, send it back or
+   hand a step on, to a group that has enough people without them.
 
 What remains: the approvals the first request had collected are gone (the route starts
 over), and a copy is a new request with the same content, sent by a person. Its
@@ -385,7 +386,13 @@ because a packet holds the entries of one run only.
 - **A note on a plain approval or rejection has no size limit**, unlike the notes of `return`
   and `forward`. It is stored in the log as sent.
 - **A key tied to no agent sends as any registered agent**, so it can pick the one with the
-  highest limit, and a rule on `agent` does not hold it. Tie each agent's key to its agent.
+  highest limit, and a rule on `agent` does not hold it. For the same reason it can report the
+  outcome of any agent's request, once, before that agent does. Tie each agent's key to its
+  agent.
+- **A key stands for the person who created it only where a request was sent again.** The
+  rule that who sent a request again does not approve the copy follows a key back to its
+  creator. Nothing else does: on a request anyone may answer, a key answers under its own
+  name.
 - **History counts what went through, not what is waiting.** Several requests to one
   recipient sent while none is decided each see the same counts and sums. Each still goes to
   a person if it would alone.

@@ -7,13 +7,12 @@ validated and logged the same way. Set MANDATEPAY_URL if the backend is not on
 http://127.0.0.1:8000, and MANDATEPAY_CODE to an API key or, when sign-in is on, to an approver
 code. A key is the better choice: the assistant can then do what the key's scopes allow and no
 more, where a code gives it everything its owner can do. The tools here need rules:read,
-rules:write, requests:read and requests:write between them; `run_again` alone needs
-decisions:write, which a key cannot hold together with requests:write.
+rules:write, requests:read and requests:write between them.
 
 One thing is left out on purpose: there is no tool to approve or reject a request. Deciding is
 the one act reserved for a person, and an assistant that could do it would undo the product.
-Nor is there one to hand a request to another group or send it back. `run_again` decides
-nothing: the copy it makes always waits for a person, for at least the people the first one did.
+Nor is there one to hand a request to another group, send it back or send it again: sending
+a waiting request again closes it, which is deciding it.
 """
 
 import os
@@ -570,23 +569,6 @@ def report_outcome(
     body = {"executed": executed, "reference": reference, "error": error}
     body |= {"usage": _usage(model, input_tokens, output_tokens, cost, duration_ms)}
     return _call("POST", f"/requests/{run_id}/outcome", body)
-
-
-@server.tool()
-def run_again(
-    run_id: str, agent: str | None = None, note: str = "", approver: str = "operator"
-) -> dict[str, Any]:
-    """Send a request of a registered agent again as it was, as the same agent or as `agent`.
-
-    The copy is judged like a new request and then always waits for a person, for at least
-    the people the first one needed, and whoever sent it again is not the one person who
-    approves it. A request that was still waiting is closed first (`denied`, with
-    `superseded_by`), which only someone who may answer its current step can do. Needs a
-    personal code or a key with decisions:write. `approver` names who asks where sign-in is
-    off; with sign-in on the code or key does.
-    """
-    body = {"agent": agent, "note": note, "approver": approver}
-    return _call("POST", f"/runs/{run_id}/again", body)
 
 
 @server.tool()

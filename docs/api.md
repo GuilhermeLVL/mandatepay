@@ -1486,7 +1486,7 @@ rules are evaluated again before execution. Read the run to see how it ended. A 
 
 **Errors** `401`; `403` the approver already approved this request, is not in the group the
 current step is for, handed this step on and is now approving it, or sent the request again
-and would be its only approver; `404` run not found; `409` the run is not awaiting approval,
+and is now approving the copy; `404` run not found; `409` the run is not awaiting approval,
 the step was already forwarded 3 times, or this kind of run cannot be approved for less;
 `422` validation, an `amount` above what was asked, or a `forward_to` that is no group, is
 the step's own group, or has too few people left to approve.
@@ -1523,10 +1523,15 @@ the agent, it is held to more:
    number of people where the new judging names the same group, followed by any step of the
    newly judged route for a group the first did not name. Nothing is dropped or shortened.
    A copy of a copy starts from the copy's route, so a chain sheds nothing.
-3. **Whoever sent it again is not its one approver.** When the copy's route is "anyone,
-   once", an approval by the person or key in `rerun_by` answers `403`. On a step of a named
-   group the group decides who may approve, as always. With sign-in off there are no
-   identities and this is not checked.
+3. **Whoever sent it again never approves it.** An approval of the copy by the person or
+   key in `rerun_by` answers `403`, at any step and whatever the route, also when they are
+   in the group the step is for: one member of a group could otherwise bring back a request
+   a colleague refused and let it through alone. A key counts as the person who created it,
+   and the other way round. They may still reject the copy, send it back or hand a step on,
+   and they are not counted among the people a group can supply for it. When that leaves a
+   group with too few people for one of the copy's steps, the copy is still made, with the
+   reason `The <group> group has too few people left to approve this; hand it to another
+   group.` With sign-in off there are no identities and none of this is applied.
 4. **A request that is still waiting is closed first, by who may answer it.** The caller has
    to be someone who may answer its current step (`403` otherwise; with sign-in off the
    `approver` of the body is held against the group, as for an approval). The request ends

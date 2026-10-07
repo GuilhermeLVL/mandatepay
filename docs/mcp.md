@@ -80,7 +80,7 @@ values.
 
 ## Tools
 
-The server registers 30 tools. A tool that the API refuses raises an error whose message
+The server registers 29 tools. A tool that the API refuses raises an error whose message
 carries the HTTP status and the API's `detail`.
 
 ### Reading
@@ -183,19 +183,17 @@ cleared, like every other condition.
 | `preview_request` | `agent` (string, required), `summary` (string, required), `action` (`draft`, `ledger`, `customer_facing`, `money_in`, `money_out` or `destructive`, default `money_out`), `amount` (number or null), `currency` (string or null), `recipient` (string or null), `message` (string, default `""`), `fields` (object of string to string, or null) | The body of [`POST /requests/preview`](api.md#post-requestspreview): `verdict`, `reasons`, `route`, `rule` and `trace`. Nothing is stored. |
 | `send_request` | the same as `preview_request`, plus `follows` (string or null: the id of the run this one comes after) and what it cost the agent: `model` (string), `input_tokens`, `output_tokens`, `duration_ms` (integers), `cost` (number, in USD), all optional | The [run](api.md#post-requests), already decided: `completed`, `awaiting_approval` or `denied`. Nothing is executed. Needs `requests:write`. |
 | `report_outcome` | `run_id` (string, required), `executed` (boolean, required), `reference` (string or null), `error` (string or null), and the cost parameters of `send_request` | The run with its [`outcome`](api.md#post-requestsrun_idoutcome). Once per request, and only for one that is `completed`. Needs `requests:write`. |
-| `run_again` | `run_id` (string, required), `agent` (string or null: left out, the same agent), `note` (string), `approver` (string, default `operator`: who asks, where sign-in is off) | The copy made by [`POST /runs/{run_id}/again`](api.md#post-runsrun_idagain): `awaiting_approval`, or `denied` by a rule. Needs an approver code or a key with `decisions:write`. |
 
 `send_request` records a real request, which a person may then have to answer in the console.
 A key cannot hold both `rules:write` and `requests:write`, so one key never serves both
-`save_agent` and `send_request`. Nor both `requests:write` and `decisions:write`: the key
-that sends requests and reports outcomes cannot call `run_again`.
+`save_agent` and `send_request`.
 
 What `send_request` and `report_outcome` say about cost is the caller's word. It is recorded
 and never checked.
 
-`run_again` approves nothing. The copy it makes always waits for a person, for at least the
-people the first request needed, and whoever sent it again is not the one who approves it
-when anyone could. There is still no tool to approve, reject, send back or forward. On a run
+There is no tool to approve, reject, send back, forward or send a request again
+([`POST /runs/{run_id}/again`](api.md#post-runsrun_idagain) closes a request that is waiting,
+which is deciding it): those are for a person, in the console or over the API. On a run
 read with `get_run`, `returned` on a `denied` request means a person sent it back with a note
 (in `reason`), and `approved_amount` on a `completed` one means the yes is for that amount.
 
