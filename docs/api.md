@@ -942,8 +942,9 @@ Recomputes the hash chain of the whole log and holds it against the signed head.
 | :-- | :-- | :-- |
 | `valid` | boolean | Every entry matches its hash, links to the one before, follows it in `seq` with no gap, and the head fits the log. |
 | `broken_at_seq` | integer or null | `seq` of the first entry that does not. When every entry does but the head disagrees: the first missing `seq` if entries were cut from the end, the last `seq` otherwise. |
-| `head` | object or null | `count` (entries in the log), `last_hash` (hash of the last entry, 64 zeros for an empty log) and `signature` (Ed25519, base64). See [Security: the audit log](security.md#the-audit-log). |
+| `head` | object or null | `count` (entries in the log), `last_hash` (hash of the last entry, 64 zeros for an empty log), `since` (entries the log already had when it got its first head) and `signature` (Ed25519, base64, over all three). See [Security: the audit log](security.md#the-audit-log). |
 | `head_valid` | boolean | The head's signature verifies and its `count` and `last_hash` are those of the log as it is now. |
+| `unsigned_before` | integer | How many entries, from the first, were in the log before it had a signed head. `0` for a log that was signed from its first entry. Above zero, those entries were never covered by a signature: either the database predates the head, or the head was removed and the server restarted. |
 | `public_key` | string | The server's Ed25519 public key, base64 of the 32 raw bytes. |
 
 ```bash

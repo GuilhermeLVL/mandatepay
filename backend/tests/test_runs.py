@@ -239,6 +239,9 @@ async def test_a_log_from_before_the_head_existed_is_adopted_not_reported(deps, 
     try:
         report = reopened.verify()
         assert report["valid"] is True and report["head"]["count"] == 3
+        # The two entries it found were never covered by a signature, and the answer says so:
+        # removing the head and restarting does not put a log back to "always signed".
+        assert report["unsigned_before"] == 2
         # Adopting a log is itself on the record, with what it found.
         adopted = reopened.events()[-1]
         assert adopted.type == "audit_head_started" and adopted.payload["entries"] == 2
@@ -254,6 +257,7 @@ def test_the_head_follows_a_log_that_is_started_over(deps):
         "valid": True,
         "broken_at_seq": None,
         "head_valid": True,
+        "unsigned_before": 0,
         "head": None,
     }
     assert deps.store.verify()["head"]["count"] == 0
@@ -337,3 +341,33 @@ async def test_pending_payment_is_followed_until_the_provider_settles_it(runtime
     ]
     assert updates == ["PROCESSING", "SUCCESS"]
     assert deps.store.verify_chain() == (True, None)
+
+
+def test_a_store_without_a_key_never_reports_the_log_as_intact(tmp_path):
+    keyless = Store(tmp_path / "keyless.db")
+    try:
+        keyless.emit("something", {})
+        report = keyless.verify()
+        assert report["head_valid"] is False and report["valid"] is False
+    finally:
+        keyless.close()
+
+
+def test_the_unsigned_count_cannot_be_set_back_without_the_key(deps, tmp_path):
+    deps.store.emit("something", {"a": 1})
+    db = sqlite3.connect(tmp_path / "app.db")
+    db.execute("DELETE FROM audit_head")
+    db.commit()
+    db.close()
+    reopened = Store(tmp_path / "app.db", deps.signer)
+    try:
+        assert reopened.verify()["unsigned_before"] == 1
+        db = sqlite3.connect(tmp_path / "app.db")
+        head = json.loads(db.execute("SELECT data FROM audit_head").fetchone()[0])
+        db.execute("UPDATE audit_head SET data = ?", (json.dumps(head | {"since": 0}),))
+        db.commit()
+        db.close()
+        report = reopened.verify()
+        assert report["head_valid"] is False and report["valid"] is False
+    finally:
+        reopened.close()

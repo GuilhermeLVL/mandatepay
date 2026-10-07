@@ -81,7 +81,15 @@ def test_approval_flow_over_http(client):
     head = report["head"]
     assert (head["count"], head["last_hash"]) == (len(log), log[-1]["hash"])
     # Anyone holding the public key can check the head without trusting this server.
-    signed = canonical({"kind": "audit_head", "count": head["count"], "last_hash": log[-1]["hash"]})
+    assert head["since"] == 0 and report["unsigned_before"] == 0
+    signed = canonical(
+        {
+            "kind": "audit_head",
+            "count": head["count"],
+            "last_hash": log[-1]["hash"],
+            "since": head["since"],
+        }
+    )
     key = Ed25519PublicKey.from_public_bytes(base64.b64decode(report["public_key"]))
     key.verify(base64.b64decode(head["signature"]), signed)
     types = [e["type"] for e in client.get("/audit", params={"run_id": run_id}).json()]

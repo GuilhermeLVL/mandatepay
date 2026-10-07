@@ -1420,6 +1420,7 @@ export const patterns: Pattern[] = [
   [/^Allowed by rule '(.+)'\.$/, "Permitido por la regla '$1'."],
   [/^(?:Value error, )?Rule '(.+)' names an action that does not exist: (.+)\. Use one of: (.+)\.$/, "La regla '$1' nombra una acción que no existe: $2. Usa una de estas: $3."],
   [/^(?:Value error, )?Rule '(.+)' lets requests through without a person, so it has to name its actions and a maximum amount\.$/, "La regla '$1' deja pasar peticiones sin una persona, así que debe indicar las acciones y un importe máximo."],
+  [/^The first (\d+) entries were written before this log was signed\. The signature does not cover them\.$/, 'Las primeras $1 entradas se escribieron antes de que este registro se firmara. La firma no las cubre.'],
   [/^Rule '(.+)' never allows this\.$/, "La regla '$1' nunca permite esto."],
   [/^Rule '(.+)' would let it through\.$/, "La regla '$1' lo dejaría pasar."],
   [/^This step is for the (.+) group$/, 'Este paso es del grupo $1'],

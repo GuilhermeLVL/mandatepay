@@ -167,6 +167,8 @@ export interface ChainStatus {
   public_key: string
   // Whether the signed count and last hash still match the log: catches a rewritten or cut log.
   head_valid?: boolean
+  // Entries that were in the log before it had a signed head; 0 when it was always signed.
+  unsigned_before?: number
 }
 
 export interface GuardPolicyData {

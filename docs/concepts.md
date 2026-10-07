@@ -166,7 +166,7 @@ Entry types you will see:
 | `tool_call_read`, `tool_call_decided`, `tool_call_reviewed`, `tool_call_executed`, `tool_call_blocked`, `tool_call_replayed`, `tool_call_failed`, `tool_call_unknown` | Support agent: one per read, decision, answer, execution, block, repeat, refusal by PayPal, and call whose outcome is not known. |
 | `rule_applied`, `rule_observed` | A conditional rule changed the outcome, or would have in observe-only mode. |
 | `rule_blocked` | An `allow` rule matched but a protection stopped it. The entry names the rule and the reasons. |
-| `audit_head_started` | A log from before the signed head existed got its first head. The entry records the length and last hash it found. |
+| `audit_head_started` | A log that had entries and no signed head got its first head. The entry records the length and last hash it found; those entries are reported as `unsigned_before` from then on. |
 | `approval_requested`, `approval_recorded`, `approval_expired`, `human_decision` | A run pauses, one step of a route is answered, a request times out, a person answers a payment. |
 | `payment_executed`, `payment_blocked`, `payment_failed`, `payment_status` | Buying agent: paid, blocked, provider error, later status from the provider. |
 | `notification_sent`, `notification_failed` | A notice was posted to `NOTIFY_WEBHOOK_URL`. |

@@ -22,10 +22,11 @@ def chain_hash(prev_hash: str, entry: dict[str, Any]) -> str:
     return hashlib.sha256(prev_hash.encode() + canonical(entry)).hexdigest()
 
 
-def head_payload(count: int, last_hash: str) -> bytes:
+def head_payload(count: int, last_hash: str, since: int) -> bytes:
     """What is signed for the head of the audit log. `kind` keeps it apart from anything else
-    this key signs."""
-    return canonical({"kind": "audit_head", "count": count, "last_hash": last_hash})
+    this key signs. `since` is how many entries the log already had when it got its first head:
+    those were never covered by a signature, and saying so is part of what is signed."""
+    return canonical({"kind": "audit_head", "count": count, "last_hash": last_hash, "since": since})
 
 
 class Signer:
@@ -77,12 +78,12 @@ class Signer:
             return False
         return True
 
-    def sign_head(self, count: int, last_hash: str) -> str:
-        """Signature over how long the audit log is and how it ends."""
-        return self.sign_bytes(head_payload(count, last_hash))
+    def sign_head(self, count: int, last_hash: str, since: int) -> str:
+        """Signature over how long the audit log is, how it ends and since when it is signed."""
+        return self.sign_bytes(head_payload(count, last_hash, since))
 
-    def verify_head(self, count: int, last_hash: str, signature: str | None) -> bool:
-        return self.verify_bytes(head_payload(count, last_hash), signature)
+    def verify_head(self, count: int, last_hash: str, since: int, signature: str | None) -> bool:
+        return self.verify_bytes(head_payload(count, last_hash, since), signature)
 
     def verify(self, model: BaseModel) -> bool:
         signature = getattr(model, "signature", None)

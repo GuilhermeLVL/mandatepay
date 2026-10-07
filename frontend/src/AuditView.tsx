@@ -21,6 +21,12 @@ export function AuditView({ events, chain }: { events: AuditEvent[]; chain: Chai
           </Pill>
         )}
       </PageHeader>
+      {/* Said out loud: a signature that started late does not vouch for what came before. */}
+      {chain && (chain.unsigned_before ?? 0) > 0 && (
+        <p className="rounded-2xl bg-hold-soft px-4 py-3 text-sm text-hold">
+          {`The first ${chain.unsigned_before} entries were written before this log was signed. The signature does not cover them.`}
+        </p>
+      )}
     <Sheet>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

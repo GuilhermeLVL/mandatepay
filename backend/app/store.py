@@ -36,7 +36,8 @@ class Store:
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._lock = threading.Lock()
-        # Signs the head of the audit log. Without one the head is kept but proves less.
+        # Signs the head of the audit log. Without one no head verifies, so the log never
+        # reports as intact: a store with no key cannot vouch for anything.
         self._signer = signer
         with self._lock, self._db:
             self._db.executescript(_SCHEMA)
@@ -50,7 +51,7 @@ class Store:
         with self._lock, self._db:
             for table in ("mandates", "runs", "payments", "events", "config"):
                 self._db.execute(f"DELETE FROM {table}")  # noqa: S608 - fixed table names
-            self._write_head(0, GENESIS_HASH)
+            self._write_head(0, GENESIS_HASH, since=0)
 
     # -- configuration ----------------------------------------------------------
     def get_config(self, key: str) -> str | None:
@@ -189,26 +190,35 @@ class Store:
         row = self._db.execute("SELECT data FROM audit_head WHERE id = 1").fetchone()
         return json.loads(row["data"]) if row else None
 
-    def _write_head(self, count: int, last_hash: str) -> None:
-        signature = self._signer.sign_head(count, last_hash) if self._signer else None
-        head = {"count": count, "last_hash": last_hash, "signature": signature}
+    def _write_head(self, count: int, last_hash: str, since: int) -> None:
+        signature = self._signer.sign_head(count, last_hash, since) if self._signer else None
+        head = {"count": count, "last_hash": last_hash, "since": since, "signature": signature}
         self._db.execute(
             "INSERT OR REPLACE INTO audit_head (id, data) VALUES (1, ?)", (json.dumps(head),)
         )
 
     def _head_signed(self, head: dict[str, Any]) -> bool:
-        if self._signer is None:
-            return True
-        return self._signer.verify_head(head["count"], head["last_hash"], head.get("signature"))
+        # Fails closed: no key, or a head written before `since` existed, is not a signed head.
+        if self._signer is None or "since" not in head:
+            return False
+        return self._signer.verify_head(
+            head["count"], head["last_hash"], head["since"], head.get("signature")
+        )
 
     def _adopt_log(self) -> None:
-        """Give a log from before the head existed its first head, and say so in the log."""
+        """Give a log that has no head its first one, and say so in the log and in the head.
+
+        A log with entries and no head is either from before heads existed or one whose head
+        was removed. The two cannot be told apart, so neither is taken on trust: the new head
+        records how many entries it found (`since`), and every later check reports that those
+        were never covered by a signature.
+        """
         with self._lock, self._db:
             if self._read_head() is not None:
                 return
             rows = self._db.execute("SELECT hash FROM events ORDER BY seq").fetchall()
             last_hash = rows[-1]["hash"] if rows else GENESIS_HASH
-            self._write_head(len(rows), last_hash)
+            self._write_head(len(rows), last_hash, since=len(rows))
         if rows:
             self.emit("audit_head_started", {"entries": len(rows), "last_hash": last_hash})
 
@@ -228,7 +238,7 @@ class Store:
             # log that was already altered would make the alteration look genuine.
             head = self._read_head()
             if head and head["last_hash"] == prev_hash and self._head_signed(head):
-                self._write_head(head["count"] + 1, digest)
+                self._write_head(head["count"] + 1, digest, head["since"])
         return AuditEvent(
             seq=cur.lastrowid,
             run_id=run_id,
@@ -276,6 +286,9 @@ class Store:
                 "broken_at_seq": broken_at,
                 "head": head,
                 "head_valid": head_valid,
+                # Entries 1 to this number were in the log before it had a signed head. A
+                # number above zero on a log that was always signed means the head was replaced.
+                "unsigned_before": head.get("since", 0) if head else 0,
             }
 
         prev_hash, prev_seq = GENESIS_HASH, None

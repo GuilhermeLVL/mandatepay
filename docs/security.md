@@ -126,9 +126,14 @@ log whose hashes were all recomputed after an edit, and a log that lost entries 
 Once the head and the log disagree, new entries no longer move the head, so the disagreement
 stays visible.
 
-A database from before the head existed gets one the first time the server starts on it, and
-an `audit_head_started` entry records the length and last hash it found. "Start over" signs a
-head for the empty log.
+A log with entries and no head gets one the first time the server starts on it. That log is
+either from before the head existed or one whose head was removed, and the two cannot be told
+apart, so neither is taken on trust: the new head records how many entries it found (`since`,
+part of what is signed), an `audit_head_started` entry records the same, and every check
+returns that number as `unsigned_before`. A log signed from its first entry reports `0`.
+"Start over" signs a head for the empty log.
+
+The check fails closed. A store with no signing key, or a head without `since`, never verifies.
 
 ## Verify it yourself
 
@@ -140,8 +145,8 @@ curl http://127.0.0.1:8000/audit/verify
 
 ```json
 {"valid": true, "broken_at_seq": null,
- "head": {"count": 42, "last_hash": "<64 hex characters>", "signature": "<base64>"},
- "head_valid": true, "public_key": "<base64-public-key>"}
+ "head": {"count": 42, "last_hash": "<64 hex characters>", "since": 0, "signature": "<base64>"},
+ "head_valid": true, "unsigned_before": 0, "public_key": "<base64-public-key>"}
 ```
 
 ### Recompute the chain
@@ -270,9 +275,12 @@ because a packet holds the entries of one run only.
 - **Nothing outside anchors the log.** Someone who can write to the database can rewrite
   entries and recompute every hash after them, or remove entries from the end; the signed head
   then no longer fits and the check fails. The head is only as safe as the key that signs it,
-  which is a file next to the database, and someone who also deletes the head and restarts the
-  server gets a new one, with an `audit_head_started` entry as the only trace. Keep copies of
-  the head, or of evidence packets, elsewhere.
+  which is a file next to the database. Someone who deletes the head and restarts the server
+  gets a new one, but it says so: `unsigned_before` is then the length of the log at that
+  moment, and it cannot be set back to zero without the key. What stays undetected is a whole
+  database put back to an older copy, head included: the copy is consistent with itself. Only
+  a head kept somewhere else catches that, so keep copies of the head, or of evidence packets,
+  outside the server.
 - **The private key is a file, not encrypted.** Whoever holds the server's key can produce a
   different history that verifies.
 - **A mandate's signature proves local integrity.** Nobody outside this system verifies it. It
