@@ -4,7 +4,10 @@
 
 It talks to a running backend over the same HTTP API the console uses, so every change is
 validated and logged the same way. Set MANDATEPAY_URL if the backend is not on
-http://127.0.0.1:8000, and MANDATEPAY_CODE to an approver code when sign-in is on.
+http://127.0.0.1:8000, and MANDATEPAY_CODE to an API key or, when sign-in is on, to an approver
+code. A key is the better choice: the assistant can then do what the key's scopes allow and no
+more, where a code gives it everything its owner can do. The tools here need rules:read,
+rules:write, requests:read and requests:write between them.
 
 One thing is left out on purpose: there is no tool to approve or reject a request. Deciding is
 the one act reserved for a person, and an assistant that could do it would undo the product.
@@ -25,6 +28,7 @@ server = MCPServer(
     ),
 )
 
+# An API key (mp_...) or an approver code: the backend tells them apart, the header is the same.
 _code = os.environ.get("MANDATEPAY_CODE", "")
 http = httpx.Client(
     base_url=os.environ.get("MANDATEPAY_URL", "http://127.0.0.1:8000"),

@@ -14,7 +14,7 @@ from paypal_agent_toolkit.shared.configuration import Context
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from app import dossier, evidence, insights, notify, routing, setup
+from app import dossier, evidence, insights, keys, notify, routing, setup
 from app.catalog import MERCHANTS, OFFERS, SCENARIOS
 from app.config import Settings
 from app.graph.build import Deps, assess
@@ -32,16 +32,19 @@ from app.planner import (
 )
 from app.policy.signing import Signer
 from app.schemas import (
+    ApiKey,
     ApprovalRequest,
     AuditEvent,
+    KeyCreate,
     Mandate,
     MandateChanges,
     MandateCreate,
     RunCreate,
     RunStatus,
     ToolkitRunCreate,
+    utcnow,
 )
-from app.service import NotYourDecision, RunConflict, Runtime
+from app.service import KeyNameTaken, NotYourDecision, RunConflict, Runtime
 from app.store import Store
 from app.toolkit import selftest
 from app.toolkit.demo import POLICY, DemoPayPalAPI, HybridAPI, custom_calls
@@ -179,32 +182,88 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     codes = settings.approver_codes
     policy_path = settings.data_dir / "guard_policy.json"
 
+    def bearer(request: Request) -> str:
+        """The token in the Authorization header, or an empty string."""
+        scheme, _, sent = request.headers.get("authorization", "").partition(" ")
+        return sent.strip() if scheme.lower() == "bearer" else ""
+
     def signed_in(request: Request) -> str | None:
         """Name of the approver whose code was sent, or None."""
-        scheme, _, sent = request.headers.get("authorization", "").partition(" ")
-        if scheme.lower() != "bearer":
+        sent = bearer(request)
+        if not sent:
             return None
-        return next((n for c, n in codes.items() if hmac.compare_digest(c, sent.strip())), None)
+        return next((n for c, n in codes.items() if hmac.compare_digest(c, sent)), None)
+
+    def presented_key(request: Request) -> ApiKey | None:
+        """The key that was sent, or None when the token is not a key.
+
+        A token that looks like a key and is not a good one is refused here, with sign-in on
+        or off: a caller who sends a key means to be held to it, and letting a revoked one
+        fall through to an open server would hide that it stopped working.
+        """
+        sent = bearer(request)
+        if not sent.startswith(keys.PREFIX):
+            return None
+        store = request.app.state.runtime.store
+        key = store.find_key(keys.digest(sent))
+        if key is None:
+            raise HTTPException(401, keys.UNKNOWN_MESSAGE)
+        now = utcnow()
+        status = key.status(now)
+        if status != "active":
+            sentence = keys.REVOKED_MESSAGE if status == "revoked" else keys.EXPIRED_MESSAGE
+            raise HTTPException(401, sentence)
+        # Often enough to tell a key in use from a forgotten one, without a write per call.
+        if key.last_used_at is None or now - key.last_used_at >= timedelta(minutes=1):
+            key = key.model_copy(update={"last_used_at": now})
+            store.save_key(key)
+        return key
+
+    def key_name(request: Request) -> str | None:
+        """How the log names the key behind this request, or None when there is none."""
+        key = getattr(request.state, "key", None)
+        return f"key:{key.name}" if key else None
 
     def require_approver(request: Request) -> str | None:
-        """Approver name when sign-in is on; None in demo mode, where the caller names itself."""
-        if not codes:
-            return None
+        """Who is acting: an approver's name, or `key:<name>` for a key the gate let through.
+
+        None in demo mode with no key, where the caller names itself.
+        """
+        name = key_name(request)
+        if name or not codes:
+            return name
         name = signed_in(request)
         if name is None:
             raise HTTPException(401, "Sign in with an approver code to do this")
         return name
 
-    # Enough to show a sign-in form and to tell that the server is up. Nothing else.
-    open_routes = {"/health", "/me"}
+    def require_person(request: Request) -> str | None:
+        """For what a key may never do. The gate already refuses; this is the second lock."""
+        if key_name(request):
+            raise HTTPException(403, keys.PEOPLE_ONLY_MESSAGE)
+        return require_approver(request)
 
     def gate(request: Request) -> None:
-        """With sign-in on, every route asks for a code unless it is listed as open.
+        """Decides who gets as far as a route. `app/keys.py` lists what each route asks for.
 
-        The code is only ever read from the Authorization header, the live feed included: an
-        address ends up in logs and browser history, and a code is long-lived.
+        A personal code opens everything. A key opens the routes of its scopes and nothing
+        else: a route nobody gave a scope to is closed to every key. With sign-in on, a
+        request with neither is refused unless the route is open; with sign-in off it passes.
+
+        A credential is only ever read from the Authorization header, the live feed included:
+        an address ends up in logs and browser history, and codes and keys are long-lived.
         """
-        if request.scope["route"].path not in open_routes:
+        route = (request.method, request.scope["route"].path)
+        request.state.key = None
+        if signed_in(request) is None:
+            key = presented_key(request)
+            if key is not None:
+                why = keys.refusal(*route, key.scopes, key.agent)
+                if why:
+                    raise HTTPException(403, why)
+                request.state.key = key
+                return
+        if route not in keys.OPEN:
             require_approver(request)
 
     app = FastAPI(
@@ -224,11 +283,40 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/me")
     def me(request: Request) -> dict:
+        key = request.state.key
         return {
             "sign_in_required": bool(codes),
             "approver": signed_in(request),
             "can_restart_demo": can_restart,
+            "key": {"name": key.name, "scopes": key.scopes} if key else None,
         }
+
+    @app.get("/keys")
+    def list_keys(request: Request) -> list[dict]:
+        """Every key, newest first. Never a secret or a hash."""
+        require_person(request)
+        return [key.public() for key in rt(request).store.list_keys()]
+
+    @app.post("/keys", status_code=201)
+    def create_key(data: KeyCreate, request: Request) -> dict:
+        """Create a key. The answer carries its secret, and nothing ever will again."""
+        by = require_person(request) or "console"
+        if {"requests:write", "decisions:write"} <= set(data.scopes):
+            raise HTTPException(422, keys.ASKS_AND_APPROVES)
+        try:
+            key, secret = rt(request).create_key(data, by)
+        except KeyNameTaken as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return key.public() | {"secret": secret}
+
+    @app.delete("/keys/{key_id}")
+    def revoke_key(key_id: str, request: Request) -> dict:
+        """Revoke a key. Its row stays, so the log's mentions of it keep meaning something."""
+        by = require_person(request) or "console"
+        key = rt(request).revoke_key(key_id, by)
+        if key is None:
+            raise HTTPException(404, "Key not found")
+        return key.public()
 
     @app.get("/health")
     def health(request: Request) -> dict:
@@ -245,7 +333,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/setup/check")
     async def setup_check(data: SetupCheck, request: Request) -> dict:
         """Try a connection with the credentials this server already has."""
-        require_approver(request)
+        require_person(request)
         if data.target == "payments":
             return await setup.check_payments(settings)
         if data.target not in setup.PROVIDERS:
@@ -260,6 +348,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         console itself: a custom header, which a page on another site cannot send without the
         browser asking this server first, and no foreign Origin.
         """
+        require_person(request)
         if not can_restart:
             raise HTTPException(403, "Restarting the demo is switched off on this server")
         origin = request.headers.get("origin")
@@ -321,7 +410,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(422, f"Unknown scenario '{data.scenario}'")
         if data.custom is not None and data.custom.offer_id not in OFFERS:
             raise HTTPException(422, f"Unknown offer '{data.custom.offer_id}'")
-        return runtime.start_run(data)
+        return runtime.start_run(data, key_name(request))
 
     @app.get("/toolkit")
     def toolkit_info(request: Request) -> dict:
@@ -494,7 +583,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def start_toolkit_run(data: ToolkitRunCreate, request: Request) -> dict:
         if data.scenario is not None and data.scenario not in TOOLKIT_SCENARIOS:
             raise HTTPException(422, f"Unknown scenario '{data.scenario}'")
-        return rt(request).start_toolkit_run(data)
+        return rt(request).start_toolkit_run(data, key_name(request))
 
     @app.get("/runs")
     def list_runs(request: Request) -> list[dict]:
@@ -542,7 +631,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         runtime = rt(request)
         name = require_approver(request)
         if name:
-            # The identity comes from the code that was presented, never from the request body.
+            # The identity comes from the code or key that was presented, never from the body.
             answer = answer.model_copy(update={"approver": name})
         if runtime.store.get_run(run_id) is None:
             raise HTTPException(404, "Run not found")

@@ -87,8 +87,8 @@ export function Integrate({ signIn }: { signIn: boolean }) {
         </Button>
         <span className="text-xs text-muted">
           {signIn
-            ? 'Sign-in is on: send your personal code as Authorization: Bearer.'
-            : 'This server has no keys and no sign-in: anyone who reaches it can call it.'}
+            ? 'Sign-in is on: send a key, or your personal code, as Authorization: Bearer.'
+            : 'Sign-in is off: anyone who reaches this server can call it. A key limits what its holder may do; it does not close the server.'}
         </span>
       </div>
     </Sheet>

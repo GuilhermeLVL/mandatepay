@@ -51,6 +51,15 @@ class Deps:
     )
 
 
+def _authorized_by(approval: dict[str, Any] | None) -> str:
+    """Who let a payment through, for the receipt: the rules, a person, or a key."""
+    if not approval:
+        return "policy"
+    approver = approval["approver"]
+    # A key already says what it is; only a person is marked as one.
+    return approver if approver.startswith("key:") else f"human:{approver}"
+
+
 def assess(deps: Deps, intent: SpendIntent) -> Decision:
     """Evaluate an intent using only trusted context: store, registry and listed prices."""
     mandate = deps.store.get_mandate(intent.mandate_id)
@@ -198,7 +207,7 @@ def build_graph(deps: Deps, checkpointer=None):
             provider=result.provider,
             provider_payment_id=result.payment_id,
             provider_status=result.status,
-            authorized_by=f"human:{approval['approver']}" if approval else "policy",
+            authorized_by=_authorized_by(approval),
             delivered_to=result.receiver if result.receiver != payee else None,
         )
         receipt.signature = deps.signer.sign(receipt)

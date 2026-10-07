@@ -262,7 +262,7 @@ OpenAI chat completions API (LM Studio, vLLM, llama.cpp, LiteLLM, OpenAI): set
 ## How it was checked
 
 ```bash
-cd backend && uv run pytest -q     # 222 tests
+cd backend && uv run pytest -q     # 251 tests
 cd frontend && npm test            # 30 tests
 ```
 
@@ -287,7 +287,8 @@ cd frontend && npm test            # 30 tests
   behind a purchase. The customer directory is entered by hand, by CSV or through MCP. In demo mode "answering as" is a choice
   on screen, not a verified identity.
 - The HTTP API is open unless `APPROVERS` is set; with it set, every request but `GET /health`
-  and `GET /me` needs an approver code. "Start over" exists only in that open mode,
+  and `GET /me` needs an approver code or a scoped, expiring [API key](docs/api.md#keys). A key
+  has no spending cap or rate limit of its own. "Start over" exists only in that open mode,
   takes a header a foreign site cannot send, archives the old log under `data/archive/` and
   opens the new one with its length and last hash. `DEMO_RESET=false` removes it.
 - An evidence packet proves what this server recorded and that the copy was not edited. Whoever

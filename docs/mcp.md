@@ -29,10 +29,16 @@ the configuration below.
 | Variable | Default | Meaning |
 | :-- | :-- | :-- |
 | `MANDATEPAY_URL` | `http://127.0.0.1:8000` | Base URL of the backend. |
-| `MANDATEPAY_CODE` | empty | An approver code, sent as `Authorization: Bearer <code>`. Set it when the backend has sign-in on (`APPROVERS`). |
+| `MANDATEPAY_CODE` | empty | An [API key](api.md#keys) or an approver code, sent as `Authorization: Bearer <value>`. Set it when the backend has sign-in on (`APPROVERS`). |
 
 Without `MANDATEPAY_CODE`, on a backend with sign-in on, every tool fails with
-`MandatePay answered 401`: the backend answers nothing but `/health` and `/me` without a code.
+`MandatePay answered 401`: the backend answers nothing but `/health` and `/me` without a code
+or a key.
+
+Prefer a key. With a code the assistant can do everything its owner can; with a key it can do
+what the key's scopes allow. The reading tools need `rules:read` and `requests:read`, the
+editing tools `rules:write`, and the test cases `requests:write` (`test_rules` needs
+`rules:write`). A tool outside the key's scopes fails with `MandatePay answered 403`.
 
 ## Add it to an MCP client
 
@@ -61,7 +67,7 @@ Add the server to the client's MCP configuration. For Claude Desktop that file i
       "args": ["run", "--directory", "/path/to/mandatepay/backend", "python", "mandatepay_mcp.py"],
       "env": {
         "MANDATEPAY_URL": "http://127.0.0.1:8000",
-        "MANDATEPAY_CODE": "<your-approver-code>"
+        "MANDATEPAY_CODE": "<your-key-or-approver-code>"
       }
     }
   }
@@ -97,7 +103,8 @@ stopped it.
 ### Customers, groups and rules
 
 Each of these tools reads the whole routing document, changes it and saves it back with
-`PUT /routing`. They need an approver code when sign-in is on.
+`PUT /routing`. They need an approver code, or a key with `rules:read` and `rules:write`, when
+sign-in is on.
 
 | Tool | Parameters | Returns |
 | :-- | :-- | :-- |
@@ -171,5 +178,6 @@ The server sends these instructions to the client when it connects:
 - The edit tools replace the whole routing document. Two clients editing at the same time can
   overwrite each other.
 - An assistant that reads customer messages through `get_run`, `get_dossier` or `list_waiting`
-  is reading untrusted text. With an approver code set, that assistant can also change rules.
+  is reading untrusted text. With an approver code set, or a key that has `rules:write`, that
+  assistant can also change rules.
   See [Security](security.md#known-limits).

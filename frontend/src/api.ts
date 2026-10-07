@@ -42,6 +42,29 @@ export interface Me {
   can_restart_demo: boolean
 }
 
+export type Scope =
+  | 'requests:write'
+  | 'requests:read'
+  | 'decisions:write'
+  | 'rules:read'
+  | 'rules:write'
+
+/** A key for an agent or a system. The secret is never part of it. */
+export interface ApiKey {
+  id: string
+  name: string
+  prefix: string
+  last4: string
+  scopes: Scope[]
+  agent: 'buyer' | 'support' | null
+  created_by: string | null
+  created_at: string
+  expires_at: string
+  last_used_at: string | null
+  revoked_at: string | null
+  status: 'active' | 'expired' | 'revoked'
+}
+
 export interface Simulation {
   total: number
   before: Record<Verdict, number>
@@ -155,4 +178,13 @@ export const api = {
       headers: { 'X-Confirm': 'restart-demo' },
     }),
   verify: () => request<ChainStatus>('/audit/verify'),
+  keys: () => request<ApiKey[]>('/keys'),
+  // The answer carries the secret, this once.
+  createKey: (body: {
+    name: string
+    scopes: Scope[]
+    agent: string | null
+    expires_in_days: number
+  }) => post<ApiKey & { secret: string }>('/keys', body),
+  revokeKey: (id: string) => request<ApiKey>(`/keys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }

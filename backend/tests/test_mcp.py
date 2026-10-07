@@ -101,6 +101,26 @@ def test_with_sign_in_on_the_tools_work_only_with_a_code(tmp_path, monkeypatch):
         assert mcp.verify_audit_log()["valid"] is True
 
 
+def test_with_sign_in_on_the_tools_work_with_a_key_inside_its_scopes(tmp_path, monkeypatch):
+    settings = Settings(
+        _env_file=None, data_dir=tmp_path, payment_gateway="mock", approvers="ana:secret"
+    )
+    with TestClient(create_app(settings)) as client:
+        monkeypatch.setattr(mcp, "http", client)
+        person = {"Authorization": "Bearer secret"}
+        body = {"name": "assistant", "scopes": ["rules:read", "requests:read"]}
+        key = client.post("/keys", json=body, headers=person).json()
+        # What MANDATEPAY_CODE does with a key in it: the same header, held to the key's scopes.
+        client.headers["Authorization"] = f"Bearer {key['secret']}"
+        assert mcp.status()["waiting_for_a_person"] == 0
+        assert mcp.get_rules()["rules"]
+        assert mcp.verify_audit_log()["valid"] is True
+        with pytest.raises(RuntimeError, match="403.*rules:write"):
+            mcp.set_observe_only(True)
+        with pytest.raises(RuntimeError, match="403.*requests:write"):
+            mcp.preview_purchase("api-credits-10k")
+
+
 def test_observing_and_importing_through_the_tools(api):
     rows = ["email,name,tier", "vip@acme.example,Acme,enterprise"]
     result = mcp.import_customers(chr(10).join(rows))

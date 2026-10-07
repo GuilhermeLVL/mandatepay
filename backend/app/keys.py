@@ -1,0 +1,115 @@
+"""API keys: what each scope opens, and the rules about keys that no configuration turns off.
+
+A key is for a program: an agent that sends requests, a script that reads history, a pipeline
+that applies rules. A personal code is for a person. Every route is listed here exactly once,
+as open, as for people only, or under the one scope that opens it to a key. A route that is in
+none of the three cannot be reached with a key at all.
+"""
+
+import hashlib
+import secrets
+from typing import Literal
+
+Scope = Literal["requests:write", "requests:read", "decisions:write", "rules:read", "rules:write"]
+Agent = Literal["buyer", "support"]
+
+SCOPES: tuple[str, ...] = (
+    "requests:write",
+    "requests:read",
+    "decisions:write",
+    "rules:read",
+    "rules:write",
+)
+
+# Enough to tell that the server is up and whose credential was sent. Nothing else.
+OPEN: set[tuple[str, str]] = {("GET", "/health"), ("GET", "/me")}
+
+# Never reachable with a key, whatever its scopes: a key that could mint keys, or wipe the
+# log, would undo every limit put on it.
+PEOPLE_ONLY: set[tuple[str, str]] = {
+    ("GET", "/keys"),
+    ("POST", "/keys"),
+    ("DELETE", "/keys/{key_id}"),
+    ("POST", "/demo/reset"),
+    ("POST", "/setup/check"),
+}
+
+ROUTE_SCOPES: dict[tuple[str, str], str] = {
+    # Start runs and previews.
+    ("POST", "/agent/runs"): "requests:write",
+    ("POST", "/agent/preview"): "requests:write",
+    ("POST", "/toolkit/runs"): "requests:write",
+    ("POST", "/toolkit/preview"): "requests:write",
+    # Read what was asked, what is waiting and what was recorded.
+    ("GET", "/runs"): "requests:read",
+    ("GET", "/runs/{run_id}"): "requests:read",
+    ("GET", "/runs/{run_id}/evidence"): "requests:read",
+    ("GET", "/runs/{run_id}/dossier"): "requests:read",
+    ("GET", "/approvals"): "requests:read",
+    ("GET", "/approvals/insights"): "requests:read",
+    ("GET", "/export/runs.csv"): "requests:read",
+    ("GET", "/audit"): "requests:read",
+    ("GET", "/audit/verify"): "requests:read",
+    ("GET", "/audit/stream"): "requests:read",
+    ("POST", "/evidence/verify"): "requests:read",
+    # Approve and reject.
+    ("POST", "/approvals/{run_id}"): "decisions:write",
+    # Read the rules and what the server is set up with.
+    ("GET", "/routing"): "rules:read",
+    ("GET", "/routing/observed"): "rules:read",
+    ("GET", "/toolkit"): "rules:read",
+    ("GET", "/mandates"): "rules:read",
+    ("GET", "/catalog"): "rules:read",
+    ("GET", "/setup"): "rules:read",
+    # Change the rules, and try them.
+    ("PUT", "/routing"): "rules:write",
+    ("PUT", "/toolkit/policy"): "rules:write",
+    ("POST", "/routing/customers/import"): "rules:write",
+    ("POST", "/mandates"): "rules:write",
+    ("POST", "/mandates/{mandate_id}/revoke"): "rules:write",
+    ("POST", "/mandates/{mandate_id}/simulate"): "rules:write",
+    ("POST", "/toolkit/selftest"): "rules:write",
+}
+
+# A key tied to an agent starts runs under that agent's routes only.
+AGENT_ROUTES: dict[str, str] = {"buyer": "/agent/", "support": "/toolkit/"}
+
+PREFIX = "mp_"
+DEFAULT_DAYS, MAX_DAYS = 90, 365
+
+ASKS_AND_APPROVES = (
+    "A key that sends requests cannot also decide them: "
+    "choose requests:write or decisions:write, not both"
+)
+PEOPLE_ONLY_MESSAGE = "A key cannot do this: it takes a person signed in with their own code"
+NO_SCOPE_MESSAGE = "This route is not open to keys"
+UNKNOWN_MESSAGE = "This key is not valid"
+REVOKED_MESSAGE = "This key was revoked"
+EXPIRED_MESSAGE = "This key has expired"
+
+
+def new_secret() -> str:
+    """A fresh secret. It is shown once to whoever created the key and never stored."""
+    return "mp_test_" + secrets.token_urlsafe(32)
+
+
+def digest(secret: str) -> str:
+    """What is stored and looked up instead of the secret."""
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+def refusal(method: str, path: str, scopes: list[str], agent: str | None) -> str | None:
+    """Why a valid key may not call this route, or None when it may."""
+    route = (method, path)
+    if route in OPEN:
+        return None
+    if route in PEOPLE_ONLY:
+        return PEOPLE_ONLY_MESSAGE
+    needed = ROUTE_SCOPES.get(route)
+    if needed is None:
+        return NO_SCOPE_MESSAGE
+    if needed not in scopes:
+        return f"This key does not have the {needed} permission"
+    if agent and needed == "requests:write" and not path.startswith(AGENT_ROUTES[agent]):
+        return f"This key only starts runs of the {agent} agent"
+    return None

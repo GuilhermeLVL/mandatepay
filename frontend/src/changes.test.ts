@@ -56,6 +56,26 @@ describe('configChanges', () => {
     expect(configChanges(events)[0].customers).toBeNull()
   })
 
+  it('is not fooled by names that exist on every object', () => {
+    const events = [
+      event('constructor', {}),
+      event('toString', {}),
+      event('routing_changed', { rules: [], groups: {}, customers: 0 }),
+      event('routing_changed', {
+        rules: [rule('constructor')],
+        groups: { toString: ['ana'], constructor: [] },
+        customers: 0,
+      }),
+    ]
+    const changes = configChanges(events)
+    expect(changes.map((c) => c.kind)).toEqual(['rules', 'rules'])
+    expect(changes[0].details).toEqual([
+      { what: 'rule', verb: 'added', name: 'constructor' },
+      { what: 'group', verb: 'added', name: 'toString' },
+      { what: 'group', verb: 'added', name: 'constructor' },
+    ])
+  })
+
   it('keeps the other kinds of change and compares nothing across a restart', () => {
     const events = [
       event('routing_changed', { rules: [rule('A')], groups: {}, customers: 0 }),

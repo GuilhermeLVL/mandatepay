@@ -10,11 +10,13 @@ from typing import Any
 
 from langgraph.types import Command
 
-from app import notify, routing
+from app import keys, notify, routing
 from app.graph.build import Deps, build_graph, judge_alone
 from app.payments.gateway import SETTLED, PaymentError
 from app.schemas import (
+    ApiKey,
     ApprovalRequest,
+    KeyCreate,
     Mandate,
     MandateChanges,
     MandateCreate,
@@ -35,6 +37,10 @@ _RESUMING = "resuming"
 
 class RunConflict(Exception):
     pass
+
+
+class KeyNameTaken(Exception):
+    """An active key already has this name."""
 
 
 class NotYourDecision(Exception):
@@ -86,6 +92,39 @@ class Runtime:
         self.store.save_mandate(mandate)
         self.store.emit("mandate_revoked", {"mandate_id": mandate_id})
         return mandate
+
+    # -- keys -------------------------------------------------------------------
+    def create_key(self, data: KeyCreate, by: str) -> tuple[ApiKey, str]:
+        """Store a new key and return it with its secret, which is kept nowhere."""
+        # The log names a key by its name, so two live keys may not answer to the same one.
+        if any(k.name == data.name and k.status() == "active" for k in self.store.list_keys()):
+            raise KeyNameTaken(f"There is already an active key named '{data.name}'")
+        secret = keys.new_secret()
+        now = utcnow()
+        key = ApiKey(
+            name=data.name,
+            prefix=secret[:12],
+            last4=secret[-4:],
+            hash=keys.digest(secret),
+            # In the order the scopes are defined, each once.
+            scopes=[s for s in keys.SCOPES if s in data.scopes],
+            agent=data.agent,
+            created_by=by,
+            created_at=now,
+            expires_at=now + timedelta(days=data.expires_in_days),
+        )
+        self.store.save_key(key)
+        self.store.emit("key_created", key.summary() | {"by": by})
+        return key, secret
+
+    def revoke_key(self, key_id: str, by: str) -> ApiKey | None:
+        key = self.store.get_key(key_id)
+        if key is None or key.revoked_at:
+            return key
+        key.revoked_at = utcnow()
+        self.store.save_key(key)
+        self.store.emit("key_revoked", key.summary() | {"by": by})
+        return key
 
     # -- customers, groups and conditional rules --------------------------------
     def get_routing(self) -> routing.Routing:
@@ -185,15 +224,22 @@ class Runtime:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
-    def start_run(self, data: RunCreate) -> dict[str, Any]:
+    @staticmethod
+    def _started(record: dict[str, Any], started_by: str | None) -> dict[str, Any]:
+        """What the log says when a run starts: the request, and the key that sent it if any."""
+        return record | {"started_by": started_by} if started_by else record
+
+    def start_run(self, data: RunCreate, started_by: str | None = None) -> dict[str, Any]:
         run_id = new_id("run")
         record = data.model_dump(mode="json")
         run = self.store.create_run(run_id, RunStatus.RUNNING, record)
-        self.store.emit("run_started", record, run_id)
+        self.store.emit("run_started", self._started(record, started_by), run_id)
         self._spawn(self.drive(run_id, {"run_id": run_id, **record}))
         return run
 
-    def start_toolkit_run(self, data: ToolkitRunCreate) -> dict[str, Any]:
+    def start_toolkit_run(
+        self, data: ToolkitRunCreate, started_by: str | None = None
+    ) -> dict[str, Any]:
         """Start a merchant-side agent run whose PayPal tool calls go through the guard."""
         run_id = new_id("run")
         record = {"kind": "toolkit", **data.model_dump(mode="json")}
@@ -206,7 +252,7 @@ class Runtime:
                 data.custom.dispute_amount, data.custom.delivered, data.custom.customer_email
             )
         run = self.store.create_run(run_id, RunStatus.RUNNING, record)
-        self.store.emit("run_started", record, run_id)
+        self.store.emit("run_started", self._started(record, started_by), run_id)
         state = {k: v for k, v in record.items() if k != "kind"}
         self._spawn(self.drive(run_id, {"run_id": run_id, **state}))
         return run
@@ -223,7 +269,9 @@ class Runtime:
             group = needed[min(len(given), len(needed) - 1)]
             if answer.approver in given:
                 raise NotYourDecision(f"{answer.approver} already approved this request")
-            if answer.approver not in self.get_routing().members(group):
+            # A key is never a member of a group, even when a group lists a name like its own.
+            is_key = answer.approver.startswith("key:")
+            if is_key or answer.approver not in self.get_routing().members(group):
                 raise NotYourDecision(f"This step is for the {group} group")
         if not self.store.claim_run(run_id, RunStatus.AWAITING_APPROVAL, _RESUMING):
             raise RunConflict(f"Run '{run_id}' is not awaiting approval")

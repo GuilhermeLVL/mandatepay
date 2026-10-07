@@ -29,15 +29,17 @@ export interface Change {
   customers: [number, number] | null
 }
 
-const KIND: Record<string, ChangeKind> = {
-  routing_changed: 'rules',
-  guard_policy_changed: 'limits',
-  mandate_created: 'budget_signed',
-  mandate_revoked: 'budget_revoked',
-  key_created: 'key_created',
-  key_revoked: 'key_revoked',
-  demo_reset: 'reset',
-}
+// Maps, not plain objects: names come from the log and from what people typed, and a name such
+// as "constructor" must not be found on a prototype.
+const KIND = new Map<string, ChangeKind>([
+  ['routing_changed', 'rules'],
+  ['guard_policy_changed', 'limits'],
+  ['mandate_created', 'budget_signed'],
+  ['mandate_revoked', 'budget_revoked'],
+  ['key_created', 'key_created'],
+  ['key_revoked', 'key_revoked'],
+  ['demo_reset', 'reset'],
+])
 
 interface Saved {
   rules?: { name: string; then: string; enabled: boolean }[]
@@ -59,15 +61,15 @@ function diff(before: Saved, after: Saved): Detail[] {
   }
   for (const name of was.keys())
     if (!now.has(name)) details.push({ what: 'rule', verb: 'removed', name })
-  const groupsWas = before.groups ?? {}
-  const groupsNow = after.groups ?? {}
-  for (const [name, members] of Object.entries(groupsNow)) {
-    if (!(name in groupsWas)) details.push({ what: 'group', verb: 'added', name })
-    else if (groupsWas[name].join() !== members.join())
-      details.push({ what: 'group', verb: 'changed', name })
+  const groupsWas = new Map(Object.entries(before.groups ?? {}))
+  const groupsNow = new Map(Object.entries(after.groups ?? {}))
+  for (const [name, members] of groupsNow) {
+    const old = groupsWas.get(name)
+    if (old === undefined) details.push({ what: 'group', verb: 'added', name })
+    else if (old.join() !== members.join()) details.push({ what: 'group', verb: 'changed', name })
   }
-  for (const name of Object.keys(groupsWas))
-    if (!(name in groupsNow)) details.push({ what: 'group', verb: 'removed', name })
+  for (const name of groupsWas.keys())
+    if (!groupsNow.has(name)) details.push({ what: 'group', verb: 'removed', name })
   return details
 }
 
@@ -76,7 +78,7 @@ export function configChanges(events: AuditEvent[]): Change[] {
   const changes: Change[] = []
   let saved: Saved | null = null
   for (const event of [...events].sort((a, b) => a.seq - b.seq)) {
-    const kind = KIND[event.type]
+    const kind = KIND.get(event.type)
     if (!kind) continue
     const payload = event.payload as Saved & { by?: string; name?: string }
     const change: Change = {

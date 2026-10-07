@@ -1,10 +1,12 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any, ClassVar
+from typing import Annotated, Any, ClassVar
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
+
+from app.keys import DEFAULT_DAYS, MAX_DAYS, Agent, Scope
 
 
 def utcnow() -> datetime:
@@ -171,6 +173,46 @@ class ApprovalRequest(BaseModel):
     approved: bool
     approver: str = "operator"
     note: str = ""
+
+
+class KeyCreate(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    scopes: list[Scope] = Field(min_length=1)
+    # Tie the key to one agent: it then starts that agent's runs and no other's.
+    agent: Agent | None = None
+    # Every key expires. There is no way to ask for one that does not.
+    expires_in_days: int = Field(default=DEFAULT_DAYS, ge=1, le=MAX_DAYS)
+
+
+class ApiKey(BaseModel):
+    """A key as stored. The secret is not here: only its hash, and two ends of it for display."""
+
+    id: str = Field(default_factory=lambda: new_id("key"))
+    name: str
+    prefix: str
+    last4: str
+    hash: str
+    scopes: list[str]
+    agent: str | None = None
+    created_by: str
+    created_at: datetime = Field(default_factory=utcnow)
+    expires_at: datetime
+    last_used_at: datetime | None = None
+    revoked_at: datetime | None = None
+
+    def status(self, now: datetime | None = None) -> str:
+        if self.revoked_at:
+            return "revoked"
+        return "expired" if self.expires_at <= (now or utcnow()) else "active"
+
+    def public(self) -> dict[str, Any]:
+        """What may leave the server: everything but the hash."""
+        return self.model_dump(mode="json", exclude={"hash"}) | {"status": self.status()}
+
+    def summary(self) -> dict[str, Any]:
+        """What the log says about a key when it is created or revoked."""
+        fields = {"id", "name", "prefix", "last4", "scopes", "agent", "expires_at"}
+        return self.model_dump(mode="json", include=fields)
 
 
 class MandateChanges(BaseModel):

@@ -1,4 +1,4 @@
-"""SQLite persistence: mandates, runs, payments and the hash-chained audit log."""
+"""SQLite persistence: mandates, runs, payments, keys and the hash-chained audit log."""
 
 import json
 import sqlite3
@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from app.policy.signing import GENESIS_HASH, Signer, chain_hash
-from app.schemas import AuditEvent, Mandate, Receipt, utcnow
+from app.schemas import ApiKey, AuditEvent, Mandate, Receipt, utcnow
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS mandates (id TEXT PRIMARY KEY, data TEXT NOT NULL);
@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS payments (
     ts TEXT NOT NULL, data TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS keys (
+    id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, data TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events (
     seq INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, type TEXT NOT NULL, ts TEXT NOT NULL,
     payload TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL
@@ -47,9 +50,10 @@ class Store:
         self._db.close()
 
     def reset(self) -> None:
-        """Forget everything: mandates, runs, payments and the log."""
+        """Forget everything: mandates, runs, payments, keys and the log."""
         with self._lock, self._db:
-            for table in ("mandates", "runs", "payments", "events", "config"):
+            # Keys go too: the log that says who created them is the one being replaced.
+            for table in ("mandates", "runs", "payments", "events", "config", "keys"):
                 self._db.execute(f"DELETE FROM {table}")  # noqa: S608 - fixed table names
             self._write_head(0, GENESIS_HASH, since=0)
 
@@ -83,6 +87,32 @@ class Store:
             rows = self._db.execute("SELECT data FROM mandates").fetchall()
         mandates = [Mandate.model_validate_json(r["data"]) for r in rows]
         return sorted(mandates, key=lambda m: m.created_at)
+
+    # -- keys -------------------------------------------------------------------
+    def save_key(self, key: ApiKey) -> None:
+        with self._lock, self._db:
+            self._db.execute(
+                "INSERT OR REPLACE INTO keys (id, hash, created_at, data) VALUES (?, ?, ?, ?)",
+                (key.id, key.hash, key.created_at.isoformat(), key.model_dump_json()),
+            )
+
+    def get_key(self, key_id: str) -> ApiKey | None:
+        with self._lock:
+            row = self._db.execute("SELECT data FROM keys WHERE id = ?", (key_id,)).fetchone()
+        return ApiKey.model_validate_json(row["data"]) if row else None
+
+    def find_key(self, digest: str) -> ApiKey | None:
+        """The key whose secret hashes to `digest`."""
+        with self._lock:
+            row = self._db.execute("SELECT data FROM keys WHERE hash = ?", (digest,)).fetchone()
+        return ApiKey.model_validate_json(row["data"]) if row else None
+
+    def list_keys(self) -> list[ApiKey]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT data FROM keys ORDER BY created_at DESC, rowid DESC"
+            ).fetchall()
+        return [ApiKey.model_validate_json(r["data"]) for r in rows]
 
     # -- runs -------------------------------------------------------------------
     def create_run(self, run_id: str, status: str, data: dict[str, Any]) -> dict[str, Any]:

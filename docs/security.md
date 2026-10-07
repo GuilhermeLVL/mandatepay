@@ -10,7 +10,8 @@ signatures and its log yourself, and where the guarantees end.
 - The server process, its code, its data directory and its signing key.
 - The merchant registry and the listed prices (`backend/app/catalog.py`).
 - What PayPal returns when the guard reads a dispute, order, invoice, series or subscription.
-- The people who hold an approver code.
+- The people who hold an approver code. A program that holds an [API key](api.md#keys) is
+  trusted with that key's scopes and nothing else.
 
 ### What is not trusted
 
@@ -258,12 +259,21 @@ because a packet holds the entries of one run only.
 - **The HTTP API is open by default.** With `APPROVERS` empty, anyone who can reach the server
   can approve payments and change rules. In that mode the name of the approver is whatever the
   caller writes.
-- **With sign-in on, a code is all there is.** Every endpoint except `GET /health`, `GET /me`
-  and the API description needs one, reads included, but any approver's code opens all of it.
-  See [API: authentication](api.md#authentication).
+- **With sign-in on, a code opens everything.** Every endpoint except `GET /health`, `GET /me`
+  and the API description needs a code or a key, reads included, and any approver's code opens
+  all of it. See [API: authentication](api.md#authentication).
 - **Approver codes are shared secrets in an environment variable.** There are no accounts, no
   expiry, no rotation and no second factor. All approvers have the same rights apart from group
   membership.
+- **Keys limit a program, not a person.** An [API key](api.md#keys) has scopes, an expiry of at
+  most 365 days, and can be revoked; only its SHA-256 hash is stored. A key cannot both send
+  requests and decide them, cannot manage keys or reset the demo, and is in no group. What is
+  missing: a key has no spending cap, rate limit or origin restriction of its own, there is no
+  rotation with an overlap (create a new key, then revoke the old one), and a key that reads
+  requests reads all of them, not only those it sent. In demo mode anyone who reaches the
+  server can create a key, as they can do everything else.
+- **Separate keys do not prove separate parties.** The rule that who asks does not approve is
+  enforced per key. Someone who may create keys can create one of each kind.
 - **No TLS, no rate limiting.** The backend serves plain HTTP. Put it behind something that
   provides both before it leaves your machine.
 - **"Start over" is guarded against foreign web pages, not against people.** The `X-Confirm`
@@ -318,6 +328,7 @@ because a packet holds the entries of one run only.
 - **The notice webhook is a plain `POST`** with no signature. Its receiver cannot tell it came
   from this server.
 - **An assistant connected through MCP reads untrusted text** (tasks, customer messages) and,
-  with an approver code, can change rules. It cannot approve. Treat its rule changes as you
+  with an approver code or a key that has `rules:write`, can change rules. The MCP server has no
+  tool to approve. Treat its rule changes as you
   would any change proposed by an agent: they are logged as `routing_changed` and
   `guard_policy_changed`.

@@ -32,13 +32,17 @@ BASE=http://127.0.0.1:8000
 
 Read this section before you expose the API to anything but your own machine.
 
-**There are no API keys, no user accounts, no sessions, no OAuth and no rate limiting.**
+**There are no user accounts, no sessions, no OAuth and no rate limiting.** A caller is either
+a person with a sign-in code or a program with an [API key](#keys).
 
 ### Demo mode (default)
 
 With `APPROVERS` empty, nothing identifies the caller. Anyone who can reach the API can read
-everything, start runs, change rules, create and revoke mandates, and approve or reject
-requests. The `approver` field of an approval is whatever name the caller writes.
+everything, start runs, change rules, create and revoke mandates, create keys, and approve or
+reject requests. The `approver` field of an approval is whatever name the caller writes.
+
+A request that carries a key is the exception: it is held to that key's scopes even in demo
+mode, and a key that is unknown, revoked or expired answers `401`.
 
 ### Sign-in codes
 
@@ -52,7 +56,7 @@ Authorization: Bearer <your-approver-code>
 The server compares codes in constant time and maps the code to its name. On an approval, the
 name from the code replaces whatever `approver` the body carries.
 
-**With sign-in on, every endpoint answers `401` without a valid code**, reads included: runs,
+**With sign-in on, every endpoint answers `401` without a valid code or key**, reads included: runs,
 the audit log and its live stream, the customer directory, evidence packets, starting runs,
 previews, the mandate simulation and the rules test. These stay open:
 
@@ -69,11 +73,27 @@ read the stream with `fetch`.
 All approvers have the same rights. There are no roles other than membership of a
 [group](rules.md#group), which decides who may answer a step of a route.
 
-`GET /me` tells a client whether sign-in is on and whose code it sent.
+`GET /me` tells a client whether sign-in is on and whose code or which key it sent.
+
+### API keys
+
+A key is a credential for a program: an agent that sends requests, a script that reads the
+history, a pipeline that applies rules. It is sent the same way as a code:
+
+```http
+Authorization: Bearer $MANDATEPAY_KEY
+```
+
+A token that starts with `mp_` is treated as a key. The server stores only its SHA-256 hash.
+Unlike a code, a key opens only the endpoints of its scopes, expires, can be revoked, and is
+named in the log as `key:<name>`. Wherever this page says an endpoint requires an approver code,
+a key with that endpoint's scope is accepted too. Scopes, rules and the endpoints that manage
+keys are under [Keys](#keys).
 
 ### The `X-Confirm` header on reset
 
-`POST /demo/reset` exists only in demo mode, where there are no codes, and it requires:
+`POST /demo/reset` exists only in demo mode, where there are no codes. It never accepts a key
+(`403`), and it requires:
 
 - the header `X-Confirm: restart-demo`, and
 - no `Origin` header, or an `Origin` listed in `CORS_ORIGINS`.
@@ -105,11 +125,11 @@ A body that fails validation answers `422` with a list:
 
 | Status | When |
 | :-- | :-- |
-| `401` | Sign-in is on and the request carries no valid approver code. |
-| `403` | The person answering is not who the current step of a route waits for, or a reset was refused. |
-| `404` | The run or mandate does not exist. |
-| `409` | The run is not awaiting approval, or an agent is still working during a reset. |
-| `422` | The body failed validation, or names an unknown scenario, offer, merchant or target. |
+| `401` | Sign-in is on and the request carries no valid approver code or key. With sign-in on or off: the key sent is unknown, revoked or expired. |
+| `403` | The key sent does not have the endpoint's scope, is tied to the other agent, or the endpoint is for people only. Also: the person answering is not who the current step of a route waits for, or a reset was refused. |
+| `404` | The run, mandate or key does not exist. |
+| `409` | The run is not awaiting approval, an agent is still working during a reset, or an active key already has that name. |
+| `422` | The body failed validation, names an unknown scenario, offer, merchant or target, or asks for a key that both sends requests and decides them. |
 
 The OpenAPI document lists only the success status and `422` for each operation. The `401`,
 `403`, `404` and `409` answers above come from the code.
@@ -144,6 +164,9 @@ Whether sign-in is on and who the caller is.
 | `sign_in_required` | boolean | `true` when `APPROVERS` is set. |
 | `approver` | string or null | Name that matches the bearer code sent, if any. |
 | `can_restart_demo` | boolean | `true` when `POST /demo/reset` is available. |
+| `key` | object or null | `name` and `scopes` of the key sent, if the request carries a valid one. |
+
+A key that is not valid answers `401` here too, so this is the call to check a key with.
 
 ```bash
 curl $BASE/me -H "Authorization: Bearer <your-approver-code>"
@@ -177,7 +200,7 @@ curl $BASE/setup
 ### `POST /setup/check`
 
 Tries a connection with the credentials the server already has. Requires an approver code when
-sign-in is on.
+sign-in is on. Never accepts a key.
 
 **Body** fields:
 
@@ -195,7 +218,7 @@ sign-in is on.
 For `payments` in simulated mode the answer is `ok: true` with "nothing to connect to". A model
 check sends one short chat request to the provider.
 
-**Errors** `401`; `422` unknown target.
+**Errors** `401`; `403` a key was sent; `422` unknown target.
 
 ```bash
 curl -X POST $BASE/setup/check -H "Content-Type: application/json" -d '{"target": "payments"}'
@@ -203,7 +226,7 @@ curl -X POST $BASE/setup/check -H "Content-Type: application/json" -d '{"target"
 
 ### `POST /demo/reset`
 
-Starts the demonstration over: deletes mandates, runs, payments, configuration and the log,
+Starts the demonstration over: deletes mandates, runs, payments, keys, configuration and the log,
 restores the default support agent policy and seeds the demo data again. The old log is written
 to `data/archive/` first, and the new log opens with a `demo_reset` entry that records the old
 log's length and last hash.
@@ -215,8 +238,8 @@ Available only when `DEMO_RESET` is true and `APPROVERS` is empty. See
 
 **Response `200`** `{"reset": true}`
 
-**Errors** `403` reset is switched off, or the header or origin check failed; `409` an agent is
-still working.
+**Errors** `403` reset is switched off, a key was sent, or the header or origin check failed;
+`409` an agent is still working.
 
 ```bash
 curl -X POST $BASE/demo/reset -H "X-Confirm: restart-demo"
@@ -239,6 +262,132 @@ Scenario ids: `auto_approve`, `needs_approval`, `unknown_merchant`, `prompt_inje
 ```bash
 curl $BASE/catalog
 ```
+
+---
+
+## Keys
+
+A key lets a program call the API with less than a person's rights. It is sent as
+`Authorization: Bearer <key>`; see [Authentication](#api-keys).
+
+```bash
+curl $BASE/runs -H "Authorization: Bearer $MANDATEPAY_KEY"
+```
+
+### Scopes
+
+Every endpoint is in exactly one of three groups: open (`GET /health`, `GET /me`), for people
+only (below), or under one scope. An endpoint that has no scope cannot be reached with a key.
+The list is in `backend/app/keys.py`, and a test fails when an endpoint is in none of the groups.
+
+| Scope | Opens |
+| :-- | :-- |
+| `requests:write` | `POST /agent/runs`, `POST /agent/preview`, `POST /toolkit/runs`, `POST /toolkit/preview` |
+| `requests:read` | `GET /runs`, `GET /runs/{run_id}`, `GET /runs/{run_id}/evidence`, `GET /runs/{run_id}/dossier`, `GET /approvals`, `GET /approvals/insights`, `GET /export/runs.csv`, `GET /audit`, `GET /audit/verify`, `GET /audit/stream`, `POST /evidence/verify` |
+| `decisions:write` | `POST /approvals/{run_id}` |
+| `rules:read` | `GET /routing`, `GET /routing/observed`, `GET /toolkit`, `GET /mandates`, `GET /catalog`, `GET /setup` |
+| `rules:write` | `PUT /routing`, `PUT /toolkit/policy`, `POST /routing/customers/import`, `POST /mandates`, `POST /mandates/{mandate_id}/revoke`, `POST /mandates/{mandate_id}/simulate`, `POST /toolkit/selftest` |
+
+A key without the scope of the endpoint it calls answers `403`.
+
+### Rules that no setting turns off
+
+1. **Who asks does not approve.** A key cannot hold both `requests:write` and
+   `decisions:write`. Asking for both answers `422`.
+2. **Keys and resets are for people.** `GET /keys`, `POST /keys`, `DELETE /keys/{key_id}`,
+   `POST /demo/reset` and `POST /setup/check` answer `403` to every key. With sign-in on they
+   need an approver code. With sign-in off they are open, as the rest of the server is.
+3. **Every key expires.** After 90 days unless you ask otherwise, and never later than 365.
+4. **A key tied to an agent starts only that agent's runs.** With `agent: "buyer"` the
+   `requests:write` scope covers `/agent/*` only; with `agent: "support"`, `/toolkit/*` only.
+   The other agent's endpoints answer `403`.
+
+### What a key leaves in the log
+
+- An approval or rejection made with a key has `approver` set to `key:<name>`, whatever the
+  body says. On a receipt this shows as `authorized_by: "key:<name>"`; a person shows as `"human:<name>"`.
+- A key is not a member of any group. A step of a route that belongs to a group answers `403`
+  to a key, even when a group lists a name of that form.
+- A run started with a key has `started_by: "key:<name>"` in the payload of its `run_started`
+  entry.
+- A change to customers, groups and rules made with a key has `by: "key:<name>"` in its
+  `routing_changed` entry.
+- Creating and revoking a key are logged as `key_created` and `key_revoked`, with `id`,
+  `name`, `prefix`, `last4`, `scopes`, `agent`, `expires_at` and `by` (who did it). Never the
+  secret.
+
+### `GET /keys`
+
+Lists every key, newest first, revoked and expired ones included. Never a secret or a hash.
+
+**Response `200`** list of [key objects](#key-object).
+
+```bash
+curl $BASE/keys -H "Authorization: Bearer <your-approver-code>"
+```
+
+### `POST /keys`
+
+Creates a key. **The answer is the only time the secret is returned.** Store it where your
+program reads its secrets; the server keeps a hash and cannot show it again.
+
+**Body** fields:
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `name` | string, 1 to 80 characters | yes | What the log calls the key. No two active keys share a name. |
+| `scopes` | list of scopes, at least one | yes | See [Scopes](#scopes). |
+| `agent` | `"buyer"`, `"support"` or null | no | Tie the key to one agent. |
+| `expires_in_days` | integer, 1 to 365 | no, default `90` | How long the key lives. |
+
+**Response `201`** the [key object](#key-object) plus:
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `secret` | string | The key itself: `mp_test_` followed by 43 characters. |
+
+**Errors** `401`; `403` a key was sent; `409` an active key already has that name; `422`
+validation, or both `requests:write` and `decisions:write`.
+
+```bash
+curl -X POST $BASE/keys -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <your-approver-code>" -d '{
+  "name": "buying-agent",
+  "scopes": ["requests:write", "requests:read"],
+  "agent": "buyer",
+  "expires_in_days": 30
+}'
+```
+
+### `DELETE /keys/{key_id}`
+
+Revokes a key. It stops working at once. The row is kept, so the list and the log still say
+what the key was. Revoking a key twice changes nothing.
+
+**Response `200`** the [key object](#key-object) with `status: "revoked"`.
+
+**Errors** `401`; `403` a key was sent; `404` key not found.
+
+```bash
+curl -X DELETE $BASE/keys/<key-id> -H "Authorization: Bearer <your-approver-code>"
+```
+
+### Key object
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `id` | string | `key_` followed by 12 hexadecimal characters. |
+| `name` | string | |
+| `prefix` | string | The first 12 characters of the secret, to tell keys apart. |
+| `last4` | string | The last 4 characters of the secret. |
+| `scopes` | list of strings | |
+| `agent` | `"buyer"`, `"support"` or null | |
+| `created_by` | string | The approver who created it, or `console` when sign-in is off. |
+| `created_at` | datetime | |
+| `expires_at` | datetime | |
+| `last_used_at` | datetime or null | Last request made with it, updated at most once a minute. |
+| `revoked_at` | datetime or null | |
+| `status` | `active`, `expired` or `revoked` | Worked out when you ask. |
 
 ---
 
@@ -849,7 +998,8 @@ curl $BASE/approvals
 ### `POST /approvals/{run_id}`
 
 Answers a waiting run. Requires an approver code when sign-in is on; the approver's name then
-comes from the code.
+comes from the code. With a key that has `decisions:write`, the approver is `key:<name>`, and
+only a run with no route can be answered: a key is in no group.
 
 A run with a route needs one answer per step. Each answer must come from a member of the group
 that step belongs to, and each person answers once. See
@@ -860,7 +1010,7 @@ that step belongs to, and each person answers once. See
 | Field | Type | Required | Meaning |
 | :-- | :-- | :-- | :-- |
 | `approved` | boolean | yes | `true` to approve, `false` to reject. |
-| `approver` | string | no, default `"operator"` | Who answers. Ignored when sign-in is on. |
+| `approver` | string | no, default `"operator"` | Who answers. Ignored when sign-in is on or a key is sent. |
 | `note` | string | no | Free text kept with the answer. |
 
 **Response `202`** fields:
@@ -965,7 +1115,7 @@ entries as they are written. The server looks for new entries every 0.3 seconds.
 **Response `200`** `text/event-stream`. Each event has `id` set to the entry's `seq` and `data`
 set to the entry as JSON.
 
-**Errors** `401` when sign-in is on and the `Authorization` header carries no valid code.
+**Errors** `401` when sign-in is on and the `Authorization` header carries no valid code or key.
 
 ```bash
 curl -N "$BASE/audit/stream?after=0"

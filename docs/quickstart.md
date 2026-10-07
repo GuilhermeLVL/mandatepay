@@ -193,5 +193,5 @@ See [Configuration](configuration.md) for every variable and its default.
 
 - [Concepts](concepts.md): how a request travels and who decides what.
 - [Rules](rules.md): what the limits and conditional rules mean.
-- [HTTP API](api.md): every endpoint.
+- [HTTP API](api.md): every endpoint, and [keys](api.md#keys) for your own agents and scripts.
 - [MCP server](mcp.md): configure and test MandatePay from an assistant.
