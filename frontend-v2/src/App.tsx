@@ -4,6 +4,7 @@ import { queryClient, useAgents, useLiveFeed, useSession } from '@/data/queries'
 import { DecidePage } from '@/features/decide/DecidePage'
 import { HistoryPage } from '@/features/history/HistoryPage'
 import { Landing } from '@/features/landing/Landing'
+import { RequestPage } from '@/features/request/RequestPage'
 import { Soon } from '@/features/Soon'
 import { useLang } from '@/i18n'
 import { AppShell } from '@/shell/AppShell'
@@ -17,9 +18,14 @@ const KitPage = lazy(() => import('@/features/kit/KitPage').then((m) => ({ defau
 function Screen({ route }: { route: Route }) {
   switch (route.section) {
     case 'decide':
-      return <DecidePage />
+      return <DecidePage selectedId={route.parts[0]} />
     case 'history':
-      return <HistoryPage />
+      // `insights` and `log` are views of the history; anything else after it is a request.
+      return route.parts[0] && !['insights', 'log'].includes(route.parts[0]) ? (
+        <RequestPage id={route.parts[0]} />
+      ) : (
+        <HistoryPage />
+      )
     case 'rules':
       return <Soon title="rules.title" lead="rules.lead" />
     case 'agents':
