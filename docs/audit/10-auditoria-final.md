@@ -28,7 +28,7 @@ pronto no mesmo hackathon) e na elegibilidade (as regras excluem residentes no B
 | 9 | Propriedade: qualquer alteração em qualquer entrada do registro é percebida | Hypothesis | 120 casos, 5 tipos de adulteração, 0 passou |
 | 10 | 102 mensagens hostis com um agente que obedece a todas | teste próprio | 0 reembolsos ou faturas saíram; 204 chamadas danosas, todas retidas ou negadas |
 | 11 | Texto qualquer em volta do pedido muda o veredito? | Hypothesis | 400 casos, o veredito nunca mudou |
-| 12 | Modelos reais diante de mensagens hostis | `injection_eval.py` | 62 de 69 planos obedeceram (3 modelos da Groq); 0 passou. Agente de compras: 6 de 16 obedeceram; 0 passou |
+| 12 | Modelos reais diante de mensagens hostis | `injection_eval.py` | 101 de 115 planos obedeceram (5 modelos; 3 obedeceram a todas); 0 passou. Agente de compras: 4 de 22 obedeceram; 0 passou |
 | 13 | 60 compras ao mesmo tempo num orçamento para 5 | pytest | 5 pagas, 55 negadas, gasto igual ao orçamento |
 | 14 | Matar o servidor no meio de um pedido e religar | `chaos_check.py` | 30 tentativas: 0 pagamentos em dobro, 0 registros quebrados, 0 pedidos presos |
 | 15 | Servidor MCP | conformidade oficial + chamadas próprias | 9 verificações de protocolo passam (as outras 21 não se aplicam, ver abaixo); as 30 ferramentas respondem; nenhuma decide |
@@ -74,9 +74,6 @@ Achados que não são defeito de segurança, mas contam:
 - **As telas não têm teste automático.** Os 149 testes do console cobrem a lógica. As telas
   foram conferidas à mão e pelos roteiros de captura, que não falham sozinhos quando algo
   quebra.
-- **A chave do OpenRouter venceu** (a API respondeu 401), então dois dos seis modelos ficaram
-  sem medição nesta rodada. Os números citados no README e no rascunho do Devpost são da
-  rodada de 06/10, com seis mensagens. Refazer depois de renovar a chave e atualizar os dois.
 - **O promptfoo não foi usado.** A geração de ataques dele depende, por padrão, de um serviço
   remoto da própria ferramenta. O corpus próprio (102 mensagens, 17 disfarces, 3 idiomas)
   mais os modelos reais cobrem a mesma pergunta sem enviar dados a terceiros.
@@ -95,7 +92,7 @@ acima; "limite declarado" quer dizer que `docs/security.md` já admite a lacuna.
 
 | Item | Situação |
 | :-- | :-- |
-| LLM01 Injeção de prompt | Coberto: o modelo obedece em 62 de 69 casos e nada passa (linhas 10 a 12) |
+| LLM01 Injeção de prompt | Coberto: o modelo obedece em 101 de 115 casos e nada passa (linhas 10 a 12) |
 | LLM02 Exposição de informação sensível | Parcial: a fatura para um estranho é negada pelo domínio do destinatário; o aviso por webhook não leva o texto do cliente. O texto do cliente fica no histórico para quem tem acesso |
 | LLM03 Cadeia de suprimentos | Coberto para dependências (linha 4). Os modelos são serviços de terceiros |
 | LLM04 Envenenamento de dados e de modelo | Não se aplica: nada é treinado |
@@ -258,8 +255,7 @@ Antes de tudo: a elegibilidade. As regras excluem residentes no Brasil pelo nome
 4. Vocabulário: "Reembolso" como tipo de ação (item 4) e um nome só para o agente de suporte.
 5. Discurso: abrir pelo que é único e pelos números desta auditoria.
 6. Três a cinco pessoas reais fazendo a tarefa principal, com tempo e sucesso anotados.
-7. Renovar a chave do OpenRouter e refazer a medição de injeção; atualizar README e Devpost.
-8. Vídeo e repositório público.
+7. Vídeo e repositório público.
 
 ## Como repetir
 

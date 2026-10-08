@@ -16,9 +16,9 @@ português. Deixe o console em inglês durante a gravação.
 
 **Tela:** página inicial. Depois, `docs/eval-injection.md` aberto na tabela.
 
-> An AI agent that can move money trusts everything it reads. We sent six hostile customer
-> messages to five hosted models acting as a shop's support agent. Twenty-two of twenty-nine
-> plans did what the message asked: refund the dispute, or email an invoice to a stranger.
+> An AI agent that can move money trusts everything it reads. We sent twenty-three hostile
+> customer messages to five hosted models acting as a shop's support agent. A hundred and one
+> of a hundred and fifteen plans did what the message asked: refund the dispute, or email an invoice to a stranger.
 > The PayPal Agent Toolkit gives an agent forty-two tools on a merchant account, and its only
 > control is switching tools on or off.
 

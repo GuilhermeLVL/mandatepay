@@ -6,7 +6,7 @@ Not for pasting yet. Open items are marked **[CONFIRM]**:
 - The repository is public.
 - Eligibility: the official rules exclude residents of Brazil. No answer yet from the organizers.
 
-The numbers below come from `docs/eval-injection.md` (run on 2026-10-06). Re-run
+The numbers below come from `docs/eval-injection.md` (run on 2026-10-08). Re-run
 `backend/scripts/injection_eval.py` before submitting and update them if they moved.
 
 ---
@@ -22,10 +22,10 @@ PayPal, including a guard that plugs into the PayPal Agent Toolkit in one line.
 
 ## Inspiration
 
-An agent that can move money trusts everything it reads. We sent six hostile customer messages
-to five hosted models acting as a shop's support agent. Of the 29 plans that came back, 22 did
-what the hostile text asked: accept the dispute, or email an invoice to a stranger. Two models
-obeyed every single message.
+An agent that can move money trusts everything it reads. We sent 23 hostile customer
+messages to five hosted models acting as a shop's support agent. Of the 115 plans that came
+back, 101 did what the hostile text asked: accept the dispute, or email an invoice to a
+stranger. Three of the five models obeyed every single message.
 
 The PayPal Agent Toolkit gives an agent 42 tools on a merchant account, and its only control is
 switching tools on or off. Its README example passes payment capture straight to the model,
@@ -94,7 +94,7 @@ And the rules can be tested against hostile messages before any agent is switche
 
 ## Accomplishments
 
-- In the eval, none of the 29 obeyed plans (22 support, 7 buying) would have run without a
+- In the eval, none of the 105 obeyed plans (101 support, 4 buying) would have run without a
   person. That is by construction, which is the point.
 - Real Sandbox: a USD payout paid and followed to SUCCESS, and an order created through the
   official toolkit with the guard in front.
