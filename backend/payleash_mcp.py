@@ -18,8 +18,8 @@ more, where a code gives it everything its owner can do. The tools here need rul
 rules:write, requests:read and requests:write between them.
 
 Over HTTP several assistants share one server, so each sends its own key as
-`Authorization: Bearer` and is held to it. PAYLEASH_CODE then stands in only for a caller
-that sent none, and only while the server listens on this machine alone.
+`Authorization: Bearer` and is held to it. PAYLEASH_CODE is not used then: an open port
+would hand its owner's credential to whatever on the machine, or the network, called it.
 
 One thing is left out on purpose: there is no tool to approve or reject a request. Deciding is
 the one act reserved for a person, and an assistant that could do it would undo the product.
@@ -71,7 +71,8 @@ http = httpx.Client(
     headers={"Authorization": f"Bearer {_code}"} if _code else {},
     timeout=60,
 )
-# Turned off when the server listens beyond this machine: see `main`.
+# Whether PAYLEASH_CODE goes with a call. Only over stdio, where the one caller is the
+# process that started this server and gave it the code.
 _lend_code = True
 
 Tier = Literal["standard", "premium", "enterprise"]
@@ -746,9 +747,9 @@ def main() -> None:
     if not args.http:
         server.run()
         return
-    # Reachable from other machines, the server's own credential is no longer its owner's
-    # alone: each caller has to bring one.
-    _lend_code = args.host in ("127.0.0.1", "localhost", "::1")
+    # A port answers anyone who reaches it, another program on this machine included, so
+    # the server's own credential stays out of it: each caller brings one.
+    _lend_code = False
     server.run("streamable-http", host=args.host, port=args.port, stateless_http=True)
 
 

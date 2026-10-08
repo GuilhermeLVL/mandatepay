@@ -449,7 +449,7 @@ export const ptBR: Messages = {
     'Salve como .vscode/mcp.json no seu projeto. O modo agente do Copilot passa a listar as ferramentas.',
   'settings.assistant.codex.intro': 'Acrescente ao arquivo ~/.codex/config.toml.',
   'settings.assistant.http.intro':
-    'Para um aplicativo que pede um endereço em vez de um comando, e para vários assistentes usando o mesmo servidor. Inicie uma vez e passe a cada assistente o endereço da última linha.',
+    'Para um aplicativo que pede um endereço em vez de um comando, e para vários assistentes usando o mesmo servidor. Inicie uma vez e passe a cada assistente o endereço da última linha. Aqui a chave não vem de PAYLEASH_CODE: cada assistente envia a sua como Authorization: Bearer.',
   'settings.assistant.path':
     '/path/to/payleash é a pasta deste projeto. A máquina do assistente só precisa do uv: o comando instala o que as ferramentas usam, separado do que o servidor usa.',
   'settings.assistant.local':

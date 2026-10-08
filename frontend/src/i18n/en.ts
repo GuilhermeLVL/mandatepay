@@ -468,7 +468,7 @@ export const en = {
     'Save it as .vscode/mcp.json in your project. Copilot\'s agent mode then lists the tools.',
   'settings.assistant.codex.intro': 'Add it to ~/.codex/config.toml.',
   'settings.assistant.http.intro':
-    'For an app that asks for an address instead of a command, and for several assistants sharing one server. Start it once, then give each assistant the address in the last line.',
+    'For an app that asks for an address instead of a command, and for several assistants sharing one server. Start it once, then give each assistant the address in the last line. Here a key is not read from PAYLEASH_CODE: each assistant sends its own as Authorization: Bearer.',
   'settings.assistant.path':
     '/path/to/payleash is the folder with this project. The assistant\'s machine needs uv and nothing else: the command installs what the tools use, apart from the server\'s.',
   'settings.assistant.local':

@@ -436,7 +436,6 @@ because a packet holds the entries of one run only.
 - **An assistant connected through MCP reads untrusted text** (tasks, customer messages) and,
   with an approver code or a key that has `rules:write`, can change rules. The MCP server has no
   tool to approve. Run with `--http` it has no sign-in of its own: it passes each caller's
-  `Authorization` header to the backend, and lends its own credential only to callers on the
-  same machine. Treat its rule changes as you
-  would any change proposed by an agent: they are logged as `routing_changed` and
+  `Authorization` header to the backend and never uses its own credential for one.
+  Treat its rule changes as you would any change proposed by an agent: they are logged as `routing_changed` and
   `guard_policy_changed`.

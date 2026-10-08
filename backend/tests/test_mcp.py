@@ -298,7 +298,7 @@ def test_over_http_each_caller_is_held_to_the_credential_it_sent(tmp_path, monke
                 mcp.set_observe_only(True)
         finally:
             mcp._sent.reset(token)
-        # A caller that sent nothing borrows the server's code on this machine, and only there.
+        # Over stdio the server's own code goes with the call. Over HTTP it never does.
         assert mcp.set_observe_only(False) == {"observe_only": False}
         monkeypatch.setattr(mcp, "_lend_code", False)
         with pytest.raises(ToolError, match="401"):

@@ -53,10 +53,11 @@ Over HTTP each assistant sends its own key as `Authorization: Bearer <key>` to t
 server, which passes it on to the backend. The assistant is held to that key and named in the
 log by it.
 
-A caller that sends no header gets `PAYLEASH_CODE`, but only while the server listens on
-`127.0.0.1`, `localhost` or `::1`. Started with any other `--host`, the server lends its
-credential to nobody: every caller has to bring one. The HTTP server has no sign-in of its
-own, so on a network put it behind what you already use to close a service.
+`PAYLEASH_CODE` is not used over HTTP, on any `--host`. A port answers whatever reaches it,
+another program on the same machine included, so a caller that sends no header reaches the
+backend with no credential: it works on a backend in demo mode and gets
+`Payleash answered 401` on one with sign-in on. The HTTP server has no sign-in of its own,
+so on a network put it behind what you already use to close a service.
 
 ## Add it to an assistant
 
