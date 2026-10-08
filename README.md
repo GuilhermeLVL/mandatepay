@@ -176,22 +176,6 @@ npm run dev -- --host 127.0.0.1
 Open <http://127.0.0.1:5500>. With no configuration the app uses simulated payments and needs
 no API key: every scenario has a scripted agent.
 
-### The new console
-
-`frontend-v2/` is a rebuilt console over the same server, kept beside `frontend/` until it
-takes its place. It has four sections (Decide, History, Rules, Agents), with Connections and
-the Guide under the "…" menu, in English and Portuguese. Its design rules are in
-`frontend-v2/DESIGN.md`.
-
-```bash
-cd frontend-v2
-npm install
-npm run dev -- --host 127.0.0.1    # http://127.0.0.1:5502, same backend on :8000
-```
-
-Add `http://127.0.0.1:5502` to `CORS_ORIGINS` for "Start over" to work from it. `API_TARGET`
-points it at another backend. `#/_kit` shows every component in every state.
-
 The console opens on **Decide**: the requests an agent could not do alone, one in front of
 you at a time and the rest queued under it, most urgent first. The card says which agent wants
 what, how much and to whom, and why it stopped. Approving and rejecting take the same two
@@ -230,30 +214,33 @@ Sandbox, or simulated.
   work, or a blank one. A registered agent asks before it acts with `POST /requests` (what,
   how much, to whom, and fields of your business) and gets yes, no or wait. For these
   requests the server judges and records; your own system carries the action out.
-- **Lab**: the whole harness as one graph: who asks, the rules in order, what becomes of a
-  request and how it ends, with how many requests took each way. Click a part to see what it
-  does; pick a request to light up the way it went, with its trace beside it.
-- **Test**: send a request through the rules. Ready-made examples follow a script and end the
-  same way every time; "My own test" hands your text to a real model, or builds the case field
-  by field. The result says who wrote the request and what reached PayPal, with the PayPal ID
-  when there is one. A test that stops also lands in Decide.
+  "Test" on an agent's page sends it a request: ready-made examples follow a script and end
+  the same way every time; "My own test" hands your text to a real model, or builds the case
+  field by field. A test that stops also lands in Decide.
 
-Two links sit at the top right: **Connect PayPal** (what this server is connected to, with a
-connection test, the keys for agents and systems, and starting the demonstration over) and **Guide** (nine step-by-step tutorials, from a first tour to getting a
-model key, checking a proof file and using the console from an assistant over MCP).
+The "…" menu at the top right holds **Connections** (what this server is connected to, with a
+connection test, the keys for agents and systems, and starting the demonstration over), the
+**Guide** (step-by-step tutorials, from a first tour to getting a model key, checking a proof
+file and using the console from an assistant over MCP) and the language.
 
-Every screen has its own address (`#console`, `#console/test`, `#console/run/<id>`...), so the
-browser's back and forward buttons work and a screen can be linked to.
+The picture of the whole flow (who asks, the rules in order, what becomes of a request, how it
+ends, with how many requests took each way) is the "Map" view of Rules, and each request page
+shows it with the way that request took lit.
+
+Every screen has its own address (`#/decide`, `#/history/<id>`, `#/rules/map`...), so the
+browser's back and forward buttons work and a screen can be linked to. Addresses of the earlier
+console (`#console/...`) open the screen that took their place.
 
 ### Languages
 
-The console is in English, Portuguese (Brazil) and Spanish; pick one in the top bar. It starts
-in the browser's language and remembers the choice. Amounts, dates and the reasons the backend
-gives are shown in the chosen language too. What a model or a customer wrote is left as written.
+The console is in English and Portuguese (Brazil); pick one in the "…" menu. It starts in the
+browser's language and remembers the choice. Amounts, dates and the reasons the backend gives
+are shown in the chosen language too. What a model or a customer wrote is left as written.
 
-Components are written in English and translated as elements are created
-(`frontend/src/i18n`), so adding a language is one file. A test fails when a component gains
-text that has no entry, or when the languages stop covering the same text.
+What a screen says is a key in `frontend/src/i18n/en.ts` and `pt-BR.ts`, and the compiler
+refuses a key one of them lacks. Sentences that arrive in English, from the server and from
+`frontend/src/core`, go through a phrase table that is fetched only when Portuguese is used; a
+test fails when one of them has no entry.
 
 ### Docker
 
@@ -282,11 +269,11 @@ until PayPal settles it, and the support agent's order tools hit the Sandbox thr
 toolkit. Disputes and invoices stay simulated, because the Sandbox cannot open a dispute
 through the API; the console says so.
 
-### Setup page and first visit
+### Connections and first visit
 
-On a first visit the empty inbox says whom the console is for and the three things that can
+On a first visit the empty Decide page says whom the console is for and the three things that can
 happen to a request, and offers an example to run or the way to connect your own accounts.
-The Setup page reports what the server is connected to (flags only,
+Connections reports what the server is connected to (flags only,
 never a key), tests the PayPal and model connections from the server, and gives the steps and
 the exact `.env` lines for a PayPal Sandbox, a model and approver sign-in.
 
@@ -302,7 +289,7 @@ OpenAI chat completions API (LM Studio, vLLM, llama.cpp, LiteLLM, OpenAI): set
 
 ```bash
 cd backend && uv run pytest -q     # 251 tests
-cd frontend && npm test            # 30 tests
+cd frontend && npm test            # 149 tests
 ```
 
 - Every policy rule has a test, as do approval and rejection, a restart during a pending

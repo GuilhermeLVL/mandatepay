@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 
+/* The scales are closed: a size, a radius or a shadow that is not named here does not exist. */
 @theme {
   --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
   /* Two type roles: a sans for everything read, a mono for records. */
@@ -25,39 +26,51 @@
   --color-stop: #c5221f;
   --color-stop-soft: #fce8e6;
 
-  /* Type beyond the body steps: one size per role (DESIGN.md). */
-  --text-title: 1.625rem;
-  --text-display: clamp(2.25rem, 4.5vw, 3.5rem);
-  --text-figure: clamp(2.75rem, 5vw, 4rem);
+  /* Six sizes, one per role: note, body, reading, heading, page title, the one big figure. */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.35;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.2;
+  --text-display: clamp(2.25rem, 4.5vw, 3.25rem);
+  --text-display--line-height: 1.05;
 
-  /* Two levels above the page: something that reacts, something that floats. */
+  /* Three radii: a control, a card, a sheet. Pills use rounded-full. */
+  --radius-*: initial;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+
+  /* Two levels above the page: a card that rests on it, something that floats over it. */
+  --shadow-*: initial;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 32px -18px rgb(0 20 53 / 0.25);
-  --shadow-lift: 0 2px 10px -4px rgb(0 48 135 / 0.35);
-  --shadow-overlay: 0 16px 40px -20px rgb(0 48 135 / 0.45);
+  --shadow-overlay: 0 2px 6px rgb(0 20 53 / 0.08), 0 18px 44px -18px rgb(0 48 135 / 0.45);
 
   /* Motion: three durations and two curves. */
   --duration-fast: 150ms;
-  --duration-base: 240ms;
-  --duration-slow: 400ms;
+  --duration-base: 200ms;
+  --duration-slow: 240ms;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 html {
-  scroll-behavior: smooth;
   /* On a phone: no grey flash on tap (every control has its own press state) and no text
      inflated in landscape. */
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
-}
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
+  /* The bar at the top stays put; a link to a part of a page stops below it. */
+  scroll-padding-top: 5rem;
 }
 
 body {
-  @apply bg-paper text-ink font-sans antialiased;
+  @apply bg-paper font-sans text-base text-ink antialiased;
   /* A word longer than its box (an invoice key, an e-mail) breaks instead of being cut. */
   overflow-wrap: break-word;
 }
@@ -65,7 +78,9 @@ body {
 /* A tap answers at once: no wait for a second tap that would zoom. */
 button,
 a,
-[role='tab'] {
+[role='tab'],
+[role='menuitem'],
+[role='menuitemradio'] {
   touch-action: manipulation;
 }
 @media (pointer: coarse) {
@@ -81,6 +96,11 @@ a,
     user-select: none;
     -webkit-user-select: none;
   }
+  /* A finger needs more room than a pointer. */
+  .target {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
 }
 
 input[type='checkbox'],
@@ -93,413 +113,168 @@ input[type='radio'] {
   outline-offset: 2px;
 }
 
-/* Every title, from the start page to a card: the same tight sans. */
-.title {
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.title em {
-  font-style: normal;
-}
-/* Small capitals above a headline: says where you are. */
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
 /* Money: heavy, tight, and aligned digit by digit. */
 .figure {
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
-/* One full-screen step of the guide sliding in from the side it comes from. */
-.screen {
-  animation: screen-in 320ms var(--ease-out) both;
-}
-@keyframes screen-in {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-}
-.medal {
-  animation: medal-in 560ms var(--ease-out) both;
-}
-@keyframes medal-in {
-  from {
-    opacity: 0;
-    transform: scale(0.85);
-  }
-}
+/* ---- Motion ----------------------------------------------------------------------------
+   Only transform and opacity move. Things enter from close to where they end, leave faster
+   than they came, and nothing moves in answer to a key. */
 
-/* A section of the console, or the request open beside a list, coming into view. */
-.view {
-  animation: view-in 200ms var(--ease-out) both;
-}
-@keyframes view-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-/* The pill under the section that is on, sliding to the next. */
-.nav-pill {
-  transition:
-    transform var(--duration-base) var(--ease-out),
-    width var(--duration-base) var(--ease-out);
-}
-/* The request put in front of you: dealt onto the page like the next card of a stack. */
-.deal {
-  animation: deal-in var(--duration-base) var(--ease-out) both;
-}
-@keyframes deal-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-}
-/* A row of a list that opens something: it rises a little under the pointer. */
-.row {
-  transition:
-    transform var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-base) var(--ease-out);
-}
-/* Only where there is a pointer that hovers: a finger would leave the row lifted. */
-@media (hover: hover) and (pointer: fine) {
-  .row:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-card);
-  }
-}
-/* One mark per waiting request; the one in front of you stretches. */
-.pip {
-  transition:
-    width var(--duration-base) var(--ease-out),
-    background-color var(--duration-base) ease;
-}
-/* The mark of how a request ended, drawn once. */
-.draw {
-  stroke-dasharray: 32;
-  stroke-dashoffset: 32;
-  animation: draw-in var(--duration-slow) var(--ease-out) 260ms forwards;
-}
-@keyframes draw-in {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-/* A count that just changed. */
-.pop {
-  animation: pop-in 200ms var(--ease-out) both;
-}
-@keyframes pop-in {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-}
-/* The side bar opening and closing. */
-.side {
-  transition: width 260ms var(--ease-out);
-}
-/* The line under the tab that is on. */
-.tab-line {
-  transition:
-    border-color 200ms ease,
-    color 200ms ease;
-}
-/* Cards that lift a little under the pointer. */
-.lift {
-  transition:
-    transform 220ms var(--ease-out),
-    box-shadow 220ms var(--ease-out),
-    background-color 150ms ease;
-}
-@media (hover: hover) and (pointer: fine) {
-  .lift:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-overlay);
-  }
-}
-
-/* Sheet that rises from the bottom for whatever is one step away from the main path. */
-.drawer-veil {
-  animation: veil-in 200ms ease both;
-}
-.drawer {
-  animation: drawer-in 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
-}
-@keyframes veil-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes drawer-in {
-  from {
-    transform: translateY(104%);
-  }
-}
-
-/* Panes that scroll on their own keep a quiet scrollbar. */
-.scroll-thin {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-line) transparent;
-}
-
-/* Press feedback for anything clickable. Colors ease, the press itself is fast. */
+/* Anything pressed gives a little: the screen heard you. */
 .pressable {
   transition:
-    transform 160ms var(--ease-out),
-    opacity 150ms ease,
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
 }
-.pressable:active:not(:disabled) {
+.pressable:active:not(:disabled, [aria-disabled='true']) {
   transform: scale(0.97);
 }
 
-/* Entrance for things that arrive while you watch (live events, a new approval).
-   Transitions rather than keyframes so rapid arrivals never restart mid-flight. */
-.enter {
+/* Menus, tooltips and popovers grow out of what opened them. */
+.pop {
+  transform-origin: var(--transform-origin);
   transition:
-    opacity 220ms var(--ease-out),
-    transform 220ms var(--ease-out);
-  transition-delay: calc(var(--i, 0) * 40ms);
-
-  @starting-style {
-    opacity: 0;
-    transform: translateY(6px);
-  }
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
-.enter-slip {
+.pop[data-starting-style],
+.pop[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.pop[data-ending-style] {
+  transition-duration: 100ms;
+}
+/* The second tooltip in a row is simply there. */
+.pop[data-instant] {
+  transition: none;
+}
+
+/* A dialog belongs to no control, so it grows from its own middle. */
+.veil {
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+.veil[data-starting-style],
+.veil[data-ending-style] {
+  opacity: 0;
+}
+.dialog {
   transition:
-    opacity 260ms var(--ease-out),
-    transform 260ms var(--ease-out);
-
-  @starting-style {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
+    opacity var(--duration-slow) var(--ease-out),
+    transform var(--duration-slow) var(--ease-out);
 }
-
-/* Start page entrance: seen once per visit, so it gets a longer, staggered rise. */
-.rise {
-  transition:
-    opacity 600ms var(--ease-out),
-    transform 600ms var(--ease-out);
-  transition-delay: calc(var(--i, 0) * 90ms);
-
-  @starting-style {
-    opacity: 0;
-    transform: translateY(16px);
-  }
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
 }
-
-/* "Still waiting" beacon on the approval slip: transform and opacity only. */
-.hold-dot {
-  position: relative;
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 9999px;
-  background: var(--color-hold);
+.dialog[data-ending-style],
+.veil[data-ending-style] {
+  transition-duration: var(--duration-fast);
 }
-.hold-dot::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--color-hold);
-  animation: hold-ping 1.4s var(--ease-out) infinite;
-}
-@keyframes hold-ping {
-  from {
-    opacity: 0.6;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(2.6);
-  }
-}
-
-/* Budget bars: on-screen movement, so ease-in-out. */
-.meter-fill {
-  transform-origin: left;
-  transition: transform 400ms var(--ease-in-out);
-}
-
-/* The path is drawn in order when it comes into view: a station lands, then the line runs on
-   to the next. `--i` is the station's place on the path. */
-.station {
-  transition:
-    background-color 200ms ease,
-    border-color 200ms ease,
-    color 200ms ease,
-    opacity 220ms var(--ease-out) calc(var(--i, 0) * 70ms),
-    transform 260ms var(--ease-out) calc(var(--i, 0) * 70ms);
-
-  @starting-style {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-}
-.station-text {
-  transition:
-    opacity 220ms var(--ease-out) calc(var(--i, 0) * 70ms + 40ms),
-    transform 220ms var(--ease-out) calc(var(--i, 0) * 70ms + 40ms);
-
-  @starting-style {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-}
-.segment {
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 240ms var(--ease-in-out) calc(var(--i, 0) * 70ms + 50ms);
-}
-.segment-on {
-  transform: scaleX(1);
-
-  @starting-style {
-    transform: scaleX(0);
-  }
-}
-/* Where the path was cut short: one short shake as it lands. */
-.station-stop {
-  animation: station-stop 320ms var(--ease-out) calc(var(--i, 0) * 70ms + 200ms) both;
-}
-@keyframes station-stop {
-  30% {
-    transform: translateX(-3px);
-  }
-  60% {
-    transform: translateX(3px);
-  }
-}
-/* The station the run is standing on right now. */
-.station-live::after {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
-  border: 2px solid currentColor;
-  animation: hold-ping 1.4s var(--ease-out) infinite;
-}
-
-/* The one thing a first-time visitor should click. */
-.start-here {
-  position: relative;
-}
-.start-here::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 0.9rem;
-  border: 2px solid var(--color-brand);
-  pointer-events: none;
-  animation: start-here 1.8s var(--ease-out) infinite;
-}
-@keyframes start-here {
-  from {
-    opacity: 0.7;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.03, 1.18);
-  }
-}
-
-/* Reduced motion keeps the fades that explain what changed, in the same order, and drops the
-   movement: nothing slides, scales, shakes or pulses. */
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .enter,
-  .enter-slip,
-  .rise {
-    transition: opacity 200ms ease;
-
-    @starting-style {
-      transform: none;
-    }
-  }
-  .hold-dot::after,
-  .station-live::after,
-  .start-here::after,
-  .station-stop {
-    animation: none;
-  }
-  .screen,
-  .view,
-  .pop,
-  .medal,
-  .drawer,
-  .drawer-veil {
-    animation: fade-in 220ms ease both;
-  }
-  .station,
-  .station-text {
-    transition:
-      background-color 200ms ease,
-      border-color 200ms ease,
-      color 200ms ease,
-      opacity 200ms ease calc(var(--i, 0) * 60ms);
-
-    @starting-style {
-      transform: none;
-    }
-  }
-  /* The line shows up after its station instead of running along. */
-  .segment {
-    transform: none;
-    opacity: 0;
-    transition: opacity 200ms ease calc(var(--i, 0) * 60ms + 40ms);
-  }
-  .segment-on {
+/* On a phone it is a sheet that comes up from the edge the thumb is at. */
+@media (max-width: 39.999rem) {
+  .dialog[data-starting-style],
+  .dialog[data-ending-style] {
     opacity: 1;
+    transform: translateY(100%);
+  }
+}
 
+/* What arrives while you watch (a new request, a result) settles in; a list you open does not. */
+.arrive {
+  transition:
+    opacity var(--duration-slow) var(--ease-out),
+    transform var(--duration-slow) var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+/* The rows of a list on its first load, one after the other. `--i` is the row's place. */
+.stagger {
+  animation: rise var(--duration-slow) var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}
+
+/* A place where something is on its way. */
+.skeleton {
+  border-radius: var(--radius-sm);
+  background: var(--color-line);
+  animation: breathe 1.1s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+/* Work in progress on a button. Fast, so the wait reads as short. */
+.spinner {
+  animation: turn 0.6s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Fewer and gentler, not none: fades stay, travel goes. */
+@media (prefers-reduced-motion: reduce) {
+  .pressable:active:not(:disabled, [aria-disabled='true']) {
+    transform: none;
+  }
+  .pop[data-starting-style],
+  .pop[data-ending-style],
+  .dialog[data-starting-style],
+  .dialog[data-ending-style] {
+    opacity: 0;
+    transform: none;
+  }
+  .arrive {
     @starting-style {
-      opacity: 0;
       transform: none;
     }
   }
-  .meter-fill,
-  .side,
-  .lift,
-  .row,
-  .pip,
-  .nav-pill,
-  .pressable {
-    transition: none;
+  .stagger {
+    animation-name: appear;
+    animation-delay: 0ms;
   }
-  .lift:hover,
-  .row:hover,
-  .pressable:active:not(:disabled) {
-    transform: none;
-  }
-  .deal {
-    animation: fade-in 220ms ease both;
-  }
-  .draw {
+  .skeleton {
     animation: none;
-    stroke-dashoffset: 0;
+    opacity: 0.7;
   }
+  .spinner {
+    animation-duration: 1.6s;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Scrollbars that do not shout, where a box scrolls on its own. */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
 }

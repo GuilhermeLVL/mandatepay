@@ -1,134 +1,127 @@
 # Design
 
-> This file describes `frontend/`. The rebuilt console in `frontend-v2/` follows
-> `frontend-v2/DESIGN.md`, which takes this file's place when that console does.
+The one source of visual decisions for the console. A value that is not here is not used.
 
-The one source of visual decisions for the console. A value that is not here is not used. It
-describes the interface as it is since the owner chose the "one decision at a time" direction on
-2026-10-07 (the three directions considered are in `design/v3/`).
+The identity is the one the owner kept on 2026-10-07: a warm page, white cards, PayPal's blues
+and gold, Figtree. What changed is that every scale is closed in `frontend/src/index.css`, and every
+control comes from `frontend/src/ui/`.
 
 ## Overview
 
-A working console for a person who decides about money. Calm, light, exact. One bar at the top,
-one white card in front of you on a warm page, one primary action per screen. One typeface for
-everything read, from the start page to a card.
+A working console for a person who decides about money. Calm, light, exact. One bar at the top
+with four sections, one subject in front of you, one primary action per screen.
+
+## Sections
+
+| Section | Address | Holds |
+| :-- | :-- | :-- |
+| Decide | `#/decide[/<id>]` | the requests waiting for a person, one at a time |
+| History | `#/history`, `/<id>`, `/insights`, `/log` | every request, one request, what they add up to, the signed log |
+| Rules | `#/rules[/people \| /try \| /changes \| /map \| /templates \| /<agent>]` | the rules and what they name |
+| Agents | `#/agents[/<id>[/test \| /connect]]` | each agent: what it may do alone, a test, how it connects |
+
+Connections (`#/settings`) and the Guide (`#/guide/<topic>`) are under the "…" menu, with the
+language and sign-out. On a phone the four sections are a bar at the bottom. An address of the
+old console (`#console/...`) is rewritten to where the screen lives now (`shell/route.ts`).
 
 ## Colors
 
-Every colour comes from the tokens in `frontend/src/index.css`; no other value.
+Every colour is a token in `frontend/src/index.css`; no other value. `bg-white` is not used.
 
-| Role | Token | Use |
-| :-- | :-- | :-- |
-| Page | `paper` | the warm background of every screen, the start page included |
-| Surface | `sheet` | cards, inputs, the section that is on in the top bar |
-| Tint | `wash` | the foot of a card where the answer is given; a value inside a sentence |
-| Text | `ink`, `muted` | body and secondary text |
-| Lines | `line` | dividers inside a card, the border of a control |
-| Brand | `brand`, `brand-deep`, `brand-soft` | links, selection, the primary button (`brand-deep`) |
-| Gold | `gold`, `gold-deep` | the count of waiting requests; the one button on the start page's closing band |
-| Went through | `mint`, `mint-soft` | |
-| Waiting | `hold`, `hold-soft` | |
-| Blocked or rejected | `stop`, `stop-soft` | |
+| Role | Token |
+| :-- | :-- |
+| Page, tint, surface | `paper`, `wash`, `sheet` |
+| Text, lines | `ink`, `muted`, `line` |
+| Brand | `brand`, `brand-deep` (primary button, links), `brand-soft` |
+| Gold | `gold`, `gold-deep`: the count of waiting requests, the start page's closing button |
+| Went through / waiting / blocked or rejected | `mint`, `hold`, `stop`, each with a `-soft` |
 
-`bg-white` is not used; the surface is `bg-sheet`. Checkboxes take `brand-deep`.
+A state is never colour alone: `Status` and `Note` carry a mark with it.
 
 ## Typography
 
-Figtree for everything a person reads. JetBrains Mono for records: hashes, ids, signatures,
-code. There is no serif.
+Figtree for everything read; JetBrains Mono for records (ids, hashes, keys, code). No serif.
+Six sizes, and the theme defines no other:
 
-| Step | Class | Size | Use |
-| :-- | :-- | :-- | :-- |
-| Note | `text-xs` | 0.75rem | captions, pills, meta |
-| Body small | `text-sm` | 0.875rem | controls, lists, dense text |
-| Body | `text-base` | 1rem | reading text |
-| Lead | `text-lg` | 1.125rem | a rule written as a sentence; a card heading |
-| Emphasis | `text-xl` | 1.25rem | an amount beside its request; the name in the rule editor |
-| Title | `.title text-title` | 1.625rem | every page title; what a waiting request asks; how one ended |
-| Display | `.title text-display` | clamp, up to 3.5rem | the start page headline only |
-
-`.figure` is not a size: it sets tabular, tight digits on an amount at whatever step it sits.
-No other `text-*` step and no bracketed font size. Weights: 400, 600 (`font-semibold`), 700
-(`font-bold`, headings and buttons), 800 (`.title`, `.figure`). A page title is a short name
-("Rules"), with one sentence under it; sentences are not titles.
-
-## Layout
-
-- Shell: `TopBar` with the brand, the five sections as a pill bar (Decide, History, Rules,
-  Agents, Test), and at the right the world the server is in, the connection link, the guide
-  and the language. Below `lg` the sections drop to a second row.
-- Page: `PageHeader` (title, optional lead, optional actions), then content in one column:
-  `max-w-3xl` for a request in front of you, `max-w-4xl` for everything else, `max-w-6xl` for
-  the start page.
-- A list is a column of rows, each its own rounded surface; what a row opens gets the page to
-  itself, with a link back. There is no list beside a detail.
-- Spacing follows the Tailwind scale. Reading width is `max-w-prose`.
-- A card is never placed inside a card. A second level is a divider, a tinted foot or a row.
-
-## Shapes
-
-| Class | Radius | Use |
+| Class | Size | Use |
 | :-- | :-- | :-- |
-| `rounded-lg` | 0.5rem | inputs, selects, a condition or a value inside a sentence |
-| `rounded-xl` | 0.75rem | buttons, and choices that behave like buttons |
-| `rounded-2xl` | 1rem | cards, rows of a list, code blocks |
-| `rounded-full` | pill | the section bar, pills, badges, the marks of the queue, a `Glyph` |
+| `text-xs` | 0.75rem | captions, status, meta |
+| `text-sm` | 0.875rem | controls, lists, dense text |
+| `text-base` | 1rem | reading text |
+| `text-lg` | 1.125rem | a section heading, a lead |
+| `text-title` | 1.5rem | every page title; what a waiting request asks |
+| `text-display` | clamp up to 3.25rem | the amount of a request; the start page headline |
 
-Four radii. No other `rounded-*` step and no bracketed radius.
+`.figure` sets heavy, tight, tabular digits on an amount; `.tabular` only aligns digits. No
+bracketed font size.
 
-## Elevation
+## Shapes, elevation
 
-| Token | Class | Use |
-| :-- | :-- | :-- |
-| `--shadow-card` | `shadow-card` | a card at rest (`Sheet`); a row under the pointer |
-| `--shadow-lift` | `shadow-lift` | the section that is on in the top bar |
-| `--shadow-overlay` | `shadow-overlay` | drawers, tooltips, a bar that floats over the page |
+Three radii: `rounded-sm` (0.5rem, controls), `rounded-md` (0.75rem, buttons and notes),
+`rounded-lg` (1rem, cards). Pills use `rounded-full`. Two shadows: `shadow-card` (a card at
+rest) and `shadow-overlay` (menus, dialogs, tooltips, the unsaved bar).
 
-Cards have no border: the white surface and a soft shadow set them off the warm page. Rows of a
-list rest flat.
+A card never holds a card. Inside one, parts are set apart by a line (`Section`, a divided
+list), a tinted foot (`bg-wash`) or a `Note`.
 
 ## Motion
 
-| Token | Value | Use |
-| :-- | :-- | :-- |
-| `--duration-fast` | 150ms | hover, press, colour |
-| `--duration-base` | 240ms | the pill of the top bar, the marks of the queue, a row rising |
-| `--duration-slow` | 400ms | a request dealt in front of you, the mark of a result being drawn |
+From `emil-design-eng`. Durations `--duration-fast` 150ms, `--duration-base` 200ms,
+`--duration-slow` 240ms; easing `--ease-out` (`cubic-bezier(0.23, 1, 0.32, 1)`).
 
-Easing is `--ease-out`. Named movements, each used for one thing: `.view` (a screen arriving),
-`.deal` (the request put in front of you), `.enter` (items of a list, in order), `.row` and
-`.lift` (answering the pointer), `.nav-pill`, `.pip`, `.draw`, `.pop` (a count that changed).
-Looping motion only where something is live. Under `prefers-reduced-motion` movement becomes a
-fade and loops stop.
+- Only `transform` and `opacity` move. Never `transition: all`, never from `scale(0)`,
+  never `ease-in`.
+- Nothing moves in answer to a key: J/K, A/R and switching a tab change the screen at once.
+- `.pressable`: anything pressed scales to 0.97. Hover styles only where a pointer hovers.
+- `.pop`: menus, tooltips and popovers grow from what opened them and leave faster than they
+  came. The second tooltip in a row is instant.
+- `.dialog`, `.veil`: a dialog grows from its middle; on a phone it is a sheet from the bottom.
+- `.arrive`: what changes while you watch (the result of a request, the unsaved bar).
+- `.skeleton`, `.spinner`: something is on its way.
+- Under `prefers-reduced-motion` fades stay and travel goes; the start page's example does
+  not play by itself.
 
 ## Components
 
-All in `frontend/src/ui.tsx`. A screen has no hand-built control.
+All in `frontend/src/ui/`, exported from `frontend/src/ui/index.ts`. A screen that needs a control it cannot find
+there adds it there first. `#/_kit` shows every one in every state, with usual and worst-case
+content.
 
-| Primitive | Variants | Notes |
-| :-- | :-- | :-- |
-| `Button` | `primary`, `quiet`, `danger`, `gold`; size `md`, `lg` | one `primary` per screen; `gold` only on the start page |
-| `TextLink` | — | `text-brand-deep`, underline on hover |
-| `Input`, `Select` | — | the look in `styles.ts` (`control`) |
-| `Tabs` | `line`, `pill` | `line` for the views of a page, `pill` for a filter or a small switch |
-| `PageHeader` | — | `.title`, lead, actions |
-| `Sheet` | — | the card: `rounded-2xl bg-sheet shadow-card` |
-| `Pill`, `Meter`, `Drawer`, `Hint`, `Glyph`, `Brand` | | |
+| Primitive | Notes |
+| :-- | :-- |
+| `Button` (`primary`, `secondary`, `danger`, `ghost`; `sm`, `md`, `lg`), `IconButton`, `TextLink` | one `primary` per screen; `loading` keeps the width and takes no second press |
+| `Field`, `Input`, `Textarea`, `Select`, `Checkbox` | a control always has a visible name; help and error are wired to it |
+| `Tabs`, `Filter` | tabs are the views of a page (arrow keys); a filter is pills over a list |
+| `Dialog`, `ConfirmDialog` | focus goes in and comes back; a confirm starts on the way out |
+| `Menu`, `Tooltip`, `Hint` | a hint opens on a press, so it works under a finger |
+| `Status`, `Note` | a state in a word; a fact that stands out |
+| `Page`, `PageHeader`, `Card`, `Section`, `Facts`, `Fact` | the layout of every screen |
+| `Async`, `Skeleton`, `SkeletonRows`, `EmptyState`, `ErrorState` | the four states of anything loaded |
+| `CodeBlock`, `CopyButton`, `Mono`, `Money`, `Time`, `Table`, `Meter` | records and figures |
+| `toast` | done, error, and undo for what was just removed |
 
 The decision card is the pattern for anything that asks for an answer: who wants what, the
-amount beside it, why it stopped, then a tinted foot with the lesser answer on the left and the
-primary one, wider, on the right. Both answers take a second step.
+amount, why it stopped and what stands out, everything on record, then a tinted foot with the
+lesser answer on the left and the primary one, wider, on the right. Every answer takes a second
+step that says what it will do; focus starts on Back.
 
-Raw `<button>` is allowed only inside `ui.tsx`, for a whole-row target in a list, for a choice
-among a few (the outcome of a rule, a preset) and for an icon-only action.
+## Data and text
+
+- What the server says is asked once and shared (`frontend/src/data/queries.ts`); the audit stream
+  says when to ask again. Every screen draws loading, failed, empty and loaded.
+- What a screen says is a key in `frontend/src/i18n/en.ts` and `pt-BR.ts`; the compiler refuses a key
+  one of them lacks. Sentences that arrive in English, from the server and from `frontend/src/core`,
+  go through `tr` and the phrase table; `i18n/phrases.test.ts` fails when one has no entry.
+- One name per thing (`docs/audit/04-decisoes.md`): request, budget, Rejected for a person's
+  no and Blocked for the rules', "Waiting for you".
 
 ## Do's and Don'ts
 
 - Do say what will happen before the button that does it.
 - Do show what PayPal reports and what the agent read in different places, labelled.
-- Do keep the three outcomes under the same names and colours everywhere: went through alone,
-  waits for a person, blocked.
-- Do keep one name per thing (`docs/audit/04-decisoes.md`, glossary).
+- Do ask before what cannot be taken back, or offer to undo it.
+- Do make every layout hold at 390px with the worst content: long names, long amounts, text
+  with no spaces. A grid's children take `min-w-0`.
 - Don't add a size, radius, shadow, duration or colour. Change this file first, with a reason.
+- Don't hide an action until a pointer is over it.
 - Don't keep the old version of anything a change replaces.
-- Don't take a style recommendation from a tool or a reference unless it is already here.

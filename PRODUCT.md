@@ -42,7 +42,7 @@ Decided by the owner: the serif display face is kept for "the moments" only (the
 how a task ended); every working screen uses the sans. Working screens should feel airier than
 today: fewer boxes inside boxes, one subject at a time.
 
-Decided by the owner on 2026-10-07 for the rebuilt console (`frontend-v2`): the same identity
+Decided by the owner on 2026-10-07 for the rebuilt console: the same identity
 with the components redone, four sections instead of six, and English and Portuguese. That
 console uses no serif anywhere: reviewers of the audit singled the serif title out as the part
 that did not look like the same product.
@@ -68,5 +68,5 @@ that did not look like the same product.
 ## Accessibility & Inclusion
 
 WCAG 2.1 AA as the floor: 4.5:1 text contrast, visible focus, every flow usable by keyboard,
-reduced motion respected. English, Brazilian Portuguese and Spanish stay in step. (Assumption:
+reduced motion respected. English and Brazilian Portuguese stay in step. (Assumption:
 the owner stated no specific requirement.)

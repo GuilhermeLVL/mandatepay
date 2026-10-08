@@ -1,39 +1,55 @@
-// Interface language. Components are written in English; text is swapped as elements are
-// created (see jsx-runtime.ts), so no component has to call a translate function.
-//
-// A locale is two tables: `exact` for fixed text and `patterns` for text with values in it,
-// which also covers reasons the backend writes. Anything with no entry stays in English.
-import { Fragment, useSyncExternalStore } from 'react'
-import * as es from './es'
-import * as ptBR from './pt-BR'
+// Interface language. Two kinds of text, two ways in:
+//   t('key')   what a screen says, written per language in en.ts and pt-BR.ts;
+//   tr('text') a sentence that arrives in English, from the server or from the modules in
+//              core/ that describe a request, looked up in the phrase table.
+import { useSyncExternalStore } from 'react'
+import { en } from './en'
+import { ptBR } from './pt-BR'
 
+export type Key = keyof typeof en
+export type Messages = Record<Key, string>
 export type Translate = (text: string) => string
 export type Pattern = [RegExp, string | ((match: RegExpMatchArray, tr: Translate) => string)]
-interface Locale {
-  exact: Record<string, string>
-  patterns: Pattern[]
-}
 
-export const LANGUAGES = { en: 'English', 'pt-BR': 'Português', es: 'Español' } as const
+export const LANGUAGES = { en: 'English', 'pt-BR': 'Português' } as const
 export type Lang = keyof typeof LANGUAGES
 
-const LOCALES: Partial<Record<Lang, Locale>> = { 'pt-BR': ptBR, es }
-const KEY = 'mandatepay.lang'
+const MESSAGES: Record<Lang, Messages> = { en, 'pt-BR': ptBR }
+const STORE_KEY = 'mandatepay.lang'
 
 function initial(): Lang {
   try {
-    const saved = localStorage.getItem(KEY)
+    const saved = localStorage.getItem(STORE_KEY)
     if (saved && saved in LANGUAGES) return saved as Lang
   } catch {
     // No storage (private mode, tests): fall through to the browser's language.
   }
   const browser = typeof navigator === 'undefined' ? '' : navigator.language.toLowerCase()
-  if (browser.startsWith('pt')) return 'pt-BR'
-  if (browser.startsWith('es')) return 'es'
-  return 'en'
+  return browser.startsWith('pt') ? 'pt-BR' : 'en'
 }
 
 let lang: Lang = initial()
+
+// The phrase table is large and only Portuguese needs it, so it is fetched when that language
+// is first used. Until it arrives a sentence stays in English.
+interface Phrases {
+  exact: Record<string, string>
+  patterns: Pattern[]
+}
+let phrases: Phrases | null = null
+let loading: Promise<void> | null = null
+
+/** Resolves once the current language has everything it needs to be shown. */
+export function ready(): Promise<void> {
+  if (lang === 'en' || phrases) return Promise.resolve()
+  loading ??= import('./phrases.pt-BR').then((table) => {
+    phrases = table
+    cache.clear()
+    lowered = null
+    listeners.forEach((notify) => notify())
+  })
+  return loading
+}
 const listeners = new Set<() => void>()
 const cache = new Map<string, string>()
 let lowered: Map<string, string> | null = null
@@ -41,72 +57,86 @@ let lowered: Map<string, string> | null = null
 export const getLang = (): Lang => lang
 
 /** Locale tag for numbers, dates and times. */
-export const numberLocale = (): string => (lang === 'en' ? 'en-US' : lang === 'es' ? 'es-ES' : lang)
+export const numberLocale = (): string => (lang === 'en' ? 'en-US' : lang)
 
 export function setLang(next: Lang): void {
   lang = next
   cache.clear()
   lowered = null
   try {
-    localStorage.setItem(KEY, next)
+    localStorage.setItem(STORE_KEY, next)
   } catch {
     // Not saved; the choice lasts for this visit.
   }
   if (typeof document !== 'undefined') document.documentElement.lang = next
+  // Everything is drawn again now, and once more when the phrase table arrives.
   listeners.forEach((notify) => notify())
+  void ready()
 }
 
-/** Subscribes a component to the language, so everything under it re-renders on a switch. */
-export function useLang(): Lang {
+/** The language, for the one component that redraws everything under it on a switch. */
+export function useLang(): string {
   return useSyncExternalStore(
     (notify) => {
       listeners.add(notify)
       return () => listeners.delete(notify)
     },
-    () => lang,
+    // Changes when the language does and again when its phrase table has arrived.
+    () => (lang === 'en' || phrases ? lang : `${lang}:loading`),
   )
 }
 
 if (typeof document !== 'undefined') document.documentElement.lang = lang
 
-// Text from the interface and the backend is short. Anything longer is something a customer or
-// a model wrote, which is shown as written, so it is not worth a single regular expression.
+type Params = Record<string, string | number>
+
+const fill = (text: string, params?: Params) =>
+  params ? text.replace(/\{(\w+)\}/g, (whole, name: string) => String(params[name] ?? whole)) : text
+
+/** What a screen says, in the current language. `{name}` takes a value from `params`. */
+export function t(key: Key, params?: Params): string {
+  return fill(MESSAGES[lang][key] ?? en[key] ?? key, params)
+}
+
+type CountBase = Key extends infer K ? (K extends `${infer B}.one` ? B : never) : never
+
+/** A sentence about a count: `<key>.one` for exactly one, `<key>.other` for the rest. */
+export function tn(key: CountBase, count: number, params?: Params): string {
+  const form = (count === 1 ? `${key}.one` : `${key}.other`) as Key
+  return t(form, { count, ...params })
+}
+
+// Text from the server and from core/ is short. Anything longer is something a customer or a
+// model wrote, which is shown as written, so it is not worth a single regular expression.
 const MAX_LENGTH = 400
 const MAX_SENTENCES = 12
 const MAX_CACHED = 5000
 
 /** One sentence or label: fixed text first, then text with values in it. */
-function single(locale: Locale, text: string): string | undefined {
-  const exact = locale.exact[text]
+function single(table: Phrases, text: string): string | undefined {
+  const exact = table.exact[text]
   if (exact !== undefined) return exact
   // "Read a dispute" also serves "read a dispute", as used inside a sentence.
-  if (!lowered) {
-    lowered = new Map(
-      Object.entries(locale.exact).map(([k, v]) => [
-        k.toLowerCase(),
-        v.charAt(0).toLowerCase() + v.slice(1),
-      ]),
-    )
-  }
+  lowered ??= new Map(
+    Object.entries(table.exact).map(([k, v]) => [k.toLowerCase(), v.charAt(0).toLowerCase() + v.slice(1)]),
+  )
   if (text === text.toLowerCase()) {
     const lower = lowered.get(text)
     if (lower !== undefined) return lower
   }
-  for (const [pattern, replacement] of locale.patterns) {
+  for (const [pattern, replacement] of table.patterns) {
     const match = text.match(pattern)
     if (match) {
-      return typeof replacement === 'string'
-        ? text.replace(pattern, replacement)
-        : replacement(match, tr)
+      return typeof replacement === 'string' ? text.replace(pattern, replacement) : replacement(match, tr)
     }
   }
   return undefined
 }
 
-function lookup(locale: Locale, text: string): string | undefined {
+function lookup(table: Phrases, text: string): string | undefined {
   if (text.length > MAX_LENGTH) return undefined
   const parts = text.split('. ')
-  if (parts.length === 1 || parts.length > MAX_SENTENCES) return single(locale, text)
+  if (parts.length === 1 || parts.length > MAX_SENTENCES) return single(table, text)
   // Several reasons joined into one line: translate them one by one, shortest first, since a
   // pattern's open-ended value would otherwise swallow the rest of the line. `from[i]` is the
   // translation of everything from sentence i on (null when there is none), filled from the
@@ -118,7 +148,7 @@ function lookup(locale: Locale, text: string): string | undefined {
       const rest = from[end + 1]
       if (rest === null) continue
       const last = end === parts.length - 1
-      const head = single(locale, parts.slice(start, end + 1).join('. ') + (last ? '' : '.'))
+      const head = single(table, parts.slice(start, end + 1).join('. ') + (last ? '' : '.'))
       if (head !== undefined) {
         from[start] = last ? head : `${head} ${rest}`
         break
@@ -128,16 +158,15 @@ function lookup(locale: Locale, text: string): string | undefined {
   return from[0] ?? undefined
 }
 
-/** One piece of text in the current language, or unchanged when there is no entry for it. */
+/** A sentence that arrived in English, in the current language; unchanged when there is no entry. */
 export function tr(text: string): string {
-  const locale = LOCALES[lang]
-  if (!locale) return text
+  if (lang === 'en' || !phrases) return text
   const hit = cache.get(text)
   if (hit !== undefined) return hit
   const core = text.replace(/\s+/g, ' ').trim()
   let result = text
   if (core) {
-    const found = lookup(locale, core)
+    const found = lookup(phrases, core)
     if (found !== undefined) {
       // Spaces around a fragment separate it from its neighbours; keep them.
       result = text.match(/^\s*/)![0] + found + text.match(/\s*$/)![0]
@@ -147,41 +176,4 @@ export function tr(text: string): string {
   if (cache.size >= MAX_CACHED) cache.clear()
   cache.set(text, result)
   return result
-}
-
-const ATTRIBUTES = ['placeholder', 'title', 'aria-label', 'alt']
-const VERBATIM = new Set(['code', 'pre', 'script', 'style', 'textarea'])
-
-type Props = Record<string, unknown>
-
-/** Props of a DOM element with their text put in the current language. */
-export function localize(type: unknown, props: Props | null): Props | null {
-  // DOM elements and fragments: text handed to a component is translated where it lands.
-  if (lang === 'en' || !props || (typeof type !== 'string' && type !== Fragment)) return props
-  if (typeof type === 'string' && VERBATIM.has(type)) return props
-  // The standard HTML opt-out: names and brands stay as written.
-  if (props.translate === 'no') return props
-  let next: Props | null = null
-  const set = (key: string, value: unknown) => {
-    next ??= { ...props }
-    next[key] = value
-  }
-  const { children } = props
-  if (typeof children === 'string') {
-    const done = tr(children)
-    if (done !== children) set('children', done)
-  } else if (Array.isArray(children) && children.some((c) => typeof c === 'string')) {
-    set(
-      'children',
-      children.map((c) => (typeof c === 'string' ? tr(c) : c)),
-    )
-  }
-  for (const name of ATTRIBUTES) {
-    const value = props[name]
-    if (typeof value === 'string') {
-      const done = tr(value)
-      if (done !== value) set(name, done)
-    }
-  }
-  return next ?? props
 }
