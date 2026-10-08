@@ -198,9 +198,10 @@ def audit_findings() -> dict[str, Any]:
     """What the audit's tests found in the history, each with the rule it proposes.
 
     The tests are arithmetic on the log (repeated payments, amounts just under a limit, one
-    payment sent in pieces, a recipient paid far more often than usual, how approvals are
-    given). Every number in a finding was counted by the server: quote those numbers, and do
-    not work out or estimate any of your own. `runs` are the requests it was counted from.
+    payment sent in pieces, a recipient paid far more often than usual, an amount far above
+    the usual, how approvals are given). Every number in a finding was counted by the
+    server: quote those numbers, and do not work out or estimate any of your own. `runs` are
+    the requests it was counted from.
 
     A finding with a `rule` carries it ready for `save_rule`: pass its `name`, `then` and
     `match`, with `observe` true, so it starts by watching. `backtest` says what the rule

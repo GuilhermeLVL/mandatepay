@@ -15,7 +15,7 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
-from math import exp, lgamma, log
+from math import ceil, exp, lgamma, log
 from typing import Any
 
 from app import dossier, routing
@@ -46,6 +46,8 @@ SPLIT_WINDOW = timedelta(hours=2)
 SPLIT_UNLIKELY = 0.01
 # A payment split in more pieces than this is not caught by the rule the finding proposes.
 PIECES = 4
+# How far from the middle, in robust deviations of the logarithm, an amount stands out.
+FAR = 3.5
 # An approval given in fewer seconds than this was not read.
 FAST_SECONDS = 3.0
 MIN_FAST = 3
@@ -119,6 +121,22 @@ TESTS: list[dict[str, str]] = [
         "recipient's own rate with a Poisson tail is this project's choice.",
         "needs": f"At least {MIN_HISTORY} payments that went through.",
         "not_for": "Payments that come in batches by design, such as a weekly payroll run.",
+    },
+    {
+        "id": "far_amount",
+        "name": "An amount far above the usual",
+        "asks": "Did a payment go through with nobody looking for far more than is usual for "
+        "that kind of action?",
+        "how": "Per kind of action, on the logarithm of the amounts that went through: the "
+        "modified z-score, 0.6745 x (x - median) / MAD. An amount stands out above 3.5, and "
+        "only when it went through with nobody looking.",
+        "source": "Iglewicz and Hoaglin, How to Detect and Handle Outliers (1993), as given in "
+        "the NIST/SEMATECH e-Handbook of Statistical Methods, section 1.3.5.17. Working on "
+        "the logarithm is this project's choice, because amounts are skewed.",
+        "needs": f"At least {MIN_HISTORY} payments of that kind that went through, not all "
+        "of the same amount.",
+        "not_for": "A business whose amounts have two natural sizes, such as small refunds and "
+        "large supplier payments under one kind of action: the large ones would all stand out.",
     },
     {
         "id": "approvals",
@@ -514,6 +532,50 @@ def _busy_day(history: History) -> list[dict[str, Any]]:
     return [_finding("busy_day", "busy_day", text, busy, rule=rule, **more)]
 
 
+def _middle(values: list[float]) -> float:
+    ordered = sorted(values)
+    half = len(ordered) // 2
+    return ordered[half] if len(ordered) % 2 else (ordered[half - 1] + ordered[half]) / 2
+
+
+def _far_amount(history: History) -> list[dict[str, Any]]:
+    found = []
+    for action in sorted({a.action for a in history.asked if a.money}):
+        paid = [a for a in history.asked if a.action == action and a.went_through and a.amount > 0]
+        if len(paid) < MIN_HISTORY:
+            continue
+        # Amounts differ by multiples, not by sums: ten times the usual is what stands out,
+        # so they are compared on a logarithmic scale.
+        logs = [log(float(a.amount)) for a in paid]
+        middle = _middle(logs)
+        spread = _middle([abs(x - middle) for x in logs])
+        if not spread:
+            continue  # more than half the amounts are the same: there is no "usual range"
+        fence = Decimal(ceil(exp(middle + FAR * spread / 0.6745)))
+        # Only what nobody looked at: a large amount a person approved was looked at.
+        far = [a for a in paid if a.outcome == "alone" and a.amount > fence]
+        if not far:
+            continue
+        rule = {
+            "name": f"Amounts far above the usual ({action})",
+            "then": "review",
+            "match": {
+                "all": [
+                    {"field": "action", "op": "is", "value": action},
+                    {"field": "amount", "op": "gt", "value": str(fence)},
+                ]
+            },
+        }
+        usual = Decimal(str(round(exp(middle), 2)))
+        text = (
+            f"{len(far)} payment(s) went through with nobody looking for more than {fence}, far "
+            f"above what is usual for this kind of action (the middle amount is {usual})."
+        )
+        more = {"limit": str(fence), "usual": str(usual), "action": action}
+        found.append(_finding("far_amount", f"far_amount:{action}", text, far, rule=rule, **more))
+    return found
+
+
 def _approvals(history: History) -> list[dict[str, Any]]:
     found = []
     yes = [a for a in history.answers if a.approved]
@@ -606,6 +668,7 @@ def findings(
         *_under_limit(history, limits),
         *_split(history, limits),
         *_busy_day(history),
+        *_far_amount(history),
         *_approvals(history),
     ]
     for finding in found:

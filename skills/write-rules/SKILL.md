@@ -31,7 +31,7 @@ when no rule matches. Use the `tollsign` MCP tools.
 
 ## Starting from the history
 
-`audit_findings` runs five tests on what already happened and proposes a rule for what it
+`audit_findings` runs six tests on what already happened and proposes a rule for what it
 finds. Use it when the user asks what rules they are missing, or whether anything looks odd.
 
 - Report each finding with the numbers it carries, exactly. Do not estimate, round up or

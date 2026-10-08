@@ -509,7 +509,7 @@ export const ptBR: Messages = {
   'audit.not_for': 'Quando não confiar',
   'audit.tests.title': 'O que é testado',
   'audit.tests.lead':
-    'Cinco testes. Os números que eles usam são convenções para começar, não uma calibração para o seu negócio, e um histórico feito para testar prova só que o teste acha o que foi colocado lá.',
+    'Seis testes. Os números que eles usam são convenções para começar, não uma calibração para o seu negócio, e um histórico feito para testar prova só que o teste acha o que foi colocado lá.',
   'audit.t.repeats.name': 'O mesmo pagamento duas vezes',
   'audit.t.repeats.asks':
     'O mesmo valor foi pago ao mesmo destinatário mais de uma vez em 30 dias?',
@@ -582,6 +582,20 @@ export const ptBR: Messages = {
   'decide.unverified':
     'O login está desligado: o nome numa resposta é o que for escolhido aqui, não uma pessoa conferida.',
   'decide.unverified.link': 'Como ligar',
+  'audit.f.far_amount':
+    '{count} pagamentos passaram sem ninguém olhar com mais de {limit}, muito acima do usual para este tipo de ação (o valor do meio é {usual}).',
+  'audit.name.far_amount': 'Valores muito acima do usual, acima de {limit}',
+  'audit.t.far_amount.name': 'Um valor muito acima do usual',
+  'audit.t.far_amount.asks':
+    'Um pagamento passou sem ninguém olhar com muito mais do que é usual para aquele tipo de ação?',
+  'audit.t.far_amount.how':
+    'Para cada tipo de ação, sobre o logaritmo dos valores que passaram: o escore z modificado, 0,6745 × (x − mediana) ÷ MAD. Um valor se destaca acima de 3,5, e só quando passou sem ninguém olhar.',
+  'audit.t.far_amount.source':
+    'Iglewicz e Hoaglin, How to Detect and Handle Outliers (1993), como está no e-Handbook of Statistical Methods do NIST/SEMATECH, seção 1.3.5.17. Usar o logaritmo é escolha deste projeto, porque os valores são assimétricos.',
+  'audit.t.far_amount.needs':
+    'Pelo menos 20 pagamentos daquele tipo que passaram, não todos do mesmo valor.',
+  'audit.t.far_amount.not_for':
+    'Um negócio cujos valores têm dois tamanhos naturais no mesmo tipo de ação, como reembolsos pequenos e pagamentos grandes a fornecedores: os grandes se destacariam todos.',
 
   'kit.title': 'Kit de componentes',
   'kit.lead': 'Todas as peças das telas, em todos os estados. Não faz parte do produto.',

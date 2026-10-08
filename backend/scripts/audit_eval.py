@@ -22,6 +22,7 @@ DOCS = Path(__file__).resolve().parents[2] / "docs"
 EXPECTED = {name: name for name in PLANTS} | {
     "under_limit": f"under_limit:{LIMIT}",
     "split": f"split:{LIMIT}",
+    "far_amount": "far_amount:money_out",
 }
 
 

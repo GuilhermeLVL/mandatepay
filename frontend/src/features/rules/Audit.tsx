@@ -21,6 +21,7 @@ function sentence(finding: Finding): string {
     line: (finding.line ?? 0) + 1,
     seconds: finding.seconds ?? 0,
     person: finding.person ?? '',
+    usual: finding.usual ? money(finding.usual) : '',
     limit,
   })
 }

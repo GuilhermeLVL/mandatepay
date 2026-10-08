@@ -12,6 +12,7 @@ SEEDS = range(40)
 EXPECTED = {name: name for name in PLANTS} | {
     "under_limit": f"under_limit:{LIMIT}",
     "split": f"split:{LIMIT}",
+    "far_amount": "far_amount:money_out",
 }
 
 
@@ -143,7 +144,7 @@ def test_a_repeat_in_the_real_log_becomes_a_rule_that_observes_the_next_one(clie
     finding = next(f for f in report["findings"] if f["id"] == "repeats")
     assert finding["runs"] == [second["id"]] and finding["already"] is False
     assert finding["backtest"]["matched"] == 1 and finding["backtest"]["alone"] == 1
-    assert {t["id"] for t in report["tests"]} >= {"repeats", "under_limit", "split", "busy_day"}
+    assert {t["id"] for t in report["tests"]} >= {"repeats", "under_limit", "split", "far_amount"}
 
     # A person saves it, only observing. Nothing here did that for them.
     doc = client.get("/routing").json()

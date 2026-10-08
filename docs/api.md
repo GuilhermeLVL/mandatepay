@@ -1657,8 +1657,8 @@ what the log holds; no model takes part. Requires an approver code, or a key wit
 
 | Field | Meaning |
 | :-- | :-- |
-| `id` | What was found: `repeats`, `under_limit:<limit>`, `split:<limit>`, `busy_day`, `own_request`, `unread` or `one_person`. |
-| `test` | Which of the five tests found it. `tests` describes each: what it asks, how it counts, where the method comes from, what it needs, and when not to trust it. |
+| `id` | What was found: `repeats`, `under_limit:<limit>`, `split:<limit>`, `busy_day`, `far_amount:<action>`, `own_request`, `unread` or `one_person`. |
+| `test` | Which of the six tests found it. `tests` describes each: what it asks, how it counts, where the method comes from, what it needs, and when not to trust it. |
 | `count`, `runs` | How many requests it was counted from, and the ids of the latest 20 of them. |
 | `rule` | A rule in the [rule language](rules.md) that answers the finding, or `null` when no rule can (the three findings about approvals). It is always a `review`. Nothing saves it: send it to [`PUT /routing`](#put-routing) with `observe` set, so it starts by watching. |
 | `backtest` | The rule tried on every request of the history, each with only what came before it. `matched` requests of `of`; `alone` of those went through with nobody looking, which is the work the rule would add (`more_a_week` of them, over `days` of history); `approved` and `rejected` are what people answered about the others. |

@@ -241,6 +241,8 @@ export interface Finding {
   line?: number
   seconds?: number
   person?: string
+  // The middle amount of that kind of action.
+  usual?: string
 }
 
 export interface FindingsReport {

@@ -103,6 +103,21 @@ def plant_busy_day(history: History, seed: int, times: int = 7) -> tuple[History
     return _with(history, rows), {r.run for r in rows}
 
 
+def plant_far_amount(history: History, seed: int, times: int = 3) -> tuple[History, set[str]]:
+    """Payments many times the usual that nobody looked at: a limit that was not there."""
+    rng = random.Random(seed)
+    rows = [
+        _row(
+            80_000 + n,
+            START + timedelta(days=rng.randint(5, 110), hours=n),
+            f"large{n}@payee.example",
+            rng.uniform(20_000, 60_000),
+        )
+        for n in range(times)
+    ]
+    return _with(history, rows), {r.run for r in rows}
+
+
 def plant_own_request(history: History, seed: int, times: int = 2) -> tuple[History, set[str]]:
     """A person starts a request and approves it."""
     rows = [
@@ -145,6 +160,7 @@ PLANTS = {
     "under_limit": plant_under_limit,
     "split": plant_split,
     "busy_day": plant_busy_day,
+    "far_amount": plant_far_amount,
     "own_request": plant_own_request,
     "unread": plant_unread,
     "one_person": plant_one_person,

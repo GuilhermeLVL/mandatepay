@@ -12,6 +12,7 @@ pattern. Everything is generated from a seed, so the same command gives the same
 | under_limit | 174 of 200 | 1.00 | 0.86 |
 | split | 200 of 200 | 1.00 | 0.90 |
 | busy_day | 200 of 200 | 1.00 | 0.33 |
+| far_amount | 200 of 200 | 1.00 | 0.20 |
 | own_request | 200 of 200 | 1.00 | n/a |
 | unread | 200 of 200 | 1.00 | n/a |
 | one_person | 200 of 200 | n/a | n/a |

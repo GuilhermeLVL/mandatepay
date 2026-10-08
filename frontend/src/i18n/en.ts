@@ -529,7 +529,7 @@ export const en = {
   'audit.not_for': 'When not to trust it',
   'audit.tests.title': 'What is tested',
   'audit.tests.lead':
-    'Five tests. The numbers they go by are conventions to start from, not a calibration to your business, and a history made to be tested with proves only that a test finds what was put there.',
+    'Six tests. The numbers they go by are conventions to start from, not a calibration to your business, and a history made to be tested with proves only that a test finds what was put there.',
   'audit.t.repeats.name': 'The same payment twice',
   'audit.t.repeats.asks':
     'Was the same amount paid to the same recipient more than once in 30 days?',
@@ -604,6 +604,20 @@ export const en = {
   'decide.unverified':
     'Sign-in is off: the name on an answer is whatever is chosen here, not a person who was checked.',
   'decide.unverified.link': 'How to turn it on',
+  'audit.f.far_amount':
+    '{count} payments went through with nobody looking for more than {limit}, far above what is usual for this kind of action (the middle amount is {usual}).',
+  'audit.name.far_amount': 'Amounts far above the usual, over {limit}',
+  'audit.t.far_amount.name': 'An amount far above the usual',
+  'audit.t.far_amount.asks':
+    'Did a payment go through with nobody looking for far more than is usual for that kind of action?',
+  'audit.t.far_amount.how':
+    'For each kind of action, on the logarithm of the amounts that went through: the modified z-score, 0.6745 × (x − median) ÷ MAD. An amount stands out above 3.5, and only when it went through with nobody looking.',
+  'audit.t.far_amount.source':
+    'Iglewicz and Hoaglin, How to Detect and Handle Outliers (1993), as given in the NIST/SEMATECH e-Handbook of Statistical Methods, section 1.3.5.17. Working on the logarithm is this project\'s choice, because amounts are skewed.',
+  'audit.t.far_amount.needs':
+    'At least 20 payments of that kind that went through, not all of the same amount.',
+  'audit.t.far_amount.not_for':
+    'A business whose amounts have two natural sizes under one kind of action, such as small refunds and large supplier payments: the large ones would all stand out.',
 
   // The component kit (development only)
   'kit.title': 'Component kit',
