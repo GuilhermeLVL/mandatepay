@@ -1623,6 +1623,53 @@ curl $BASE/approvals/insights
 
 ---
 
+## Audit of the history
+
+### `GET /findings`
+
+Runs the audit's tests on the log and returns what they found. Each test is arithmetic on
+what the log holds; no model takes part. Requires an approver code, or a key with
+`requests:read`, when sign-in is on.
+
+```json
+{
+  "findings": [
+    {
+      "id": "repeats",
+      "test": "repeats",
+      "text": "3 of 31 payments repeated an earlier one: the same amount to the same recipient within 30 days.",
+      "count": 3,
+      "runs": ["run_3829d13bd463", "run_9d0270dd1807", "run_254c9e06dc34"],
+      "of": 31,
+      "rule": {
+        "name": "Same amount to the same recipient within 30 days",
+        "then": "review",
+        "match": {"all": [{"field": "recipient.same_amount_30d", "op": "gte", "value": 1}]}
+      },
+      "backtest": {"matched": 3, "of": 31, "alone": 3, "approved": 0, "rejected": 0, "more_a_week": 3.0, "days": 12},
+      "already": false
+    }
+  ],
+  "tests": [{"id": "repeats", "name": "...", "asks": "...", "how": "...", "source": "...", "needs": "...", "not_for": "..."}],
+  "history": {"requests": 31, "answers": 0}
+}
+```
+
+| Field | Meaning |
+| :-- | :-- |
+| `id` | What was found: `repeats`, `under_limit:<limit>`, `split:<limit>`, `busy_day`, `own_request`, `unread` or `one_person`. |
+| `test` | Which of the five tests found it. `tests` describes each: what it asks, how it counts, where the method comes from, what it needs, and when not to trust it. |
+| `count`, `runs` | How many requests it was counted from, and the ids of the latest 20 of them. |
+| `rule` | A rule in the [rule language](rules.md) that answers the finding, or `null` when no rule can (the three findings about approvals). It is always a `review`. Nothing saves it: send it to [`PUT /routing`](#put-routing) with `observe` set, so it starts by watching. |
+| `backtest` | The rule tried on every request of the history, each with only what came before it. `matched` requests of `of`; `alone` of those went through with nobody looking, which is the work the rule would add (`more_a_week` of them, over `days` of history); `approved` and `rejected` are what people answered about the others. |
+| `already` | The rules hold one with the same condition. |
+
+At most six findings are returned, the weightiest of each kind first. An empty list means no
+test had enough to go on or nothing stood out. A person's answer is a judgement, not a label
+of truth, so `backtest` says what a rule would have done, not whether it is right.
+[`docs/eval-audit.md`](eval-audit.md) measures the tests on generated histories with
+planted patterns.
+
 ## Audit log
 
 ### `GET /audit`

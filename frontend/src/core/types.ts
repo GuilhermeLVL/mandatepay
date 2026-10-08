@@ -211,6 +211,44 @@ export interface GuardPolicyData {
   [key: string]: unknown
 }
 
+/** What one test of the audit counted, and the rule it proposes, if a rule can answer it. */
+export interface Finding {
+  // What was found: the test's own name, or with the limit it is about ("under_limit:500").
+  id: string
+  test: string
+  // The same finding as an English sentence, for a program that reads it.
+  text: string
+  count: number
+  // The latest requests it was counted from; `count` is of all of them.
+  runs: string[]
+  rule: { name: string; then: 'review'; match: import('./conditions').Node } | null
+  // What the rule would have done to the history, each request with only what came before.
+  backtest?: {
+    matched: number
+    of: number
+    alone: number
+    approved: number
+    rejected: number
+    more_a_week: number
+    days: number
+  }
+  already?: boolean
+  of?: number
+  limit?: string
+  over?: number
+  recipients?: number
+  hours?: number
+  line?: number
+  seconds?: number
+  person?: string
+}
+
+export interface FindingsReport {
+  findings: Finding[]
+  tests: { id: string; name: string; asks: string; how: string; source: string; needs: string; not_for: string }[]
+  history: { requests: number; answers: number }
+}
+
 export interface Insights {
   // A rule the person's own decisions point to. Nothing changes until they save it.
   suggestions: { field: string; value: string; text: string }[]

@@ -479,6 +479,114 @@ export const en = {
     'Sign-in is off, so no key is needed. To limit what the assistant may do, create a key above and put it in TOLLSIGN_CODE.',
   'settings.assistant.guide': 'What to ask it, step by step',
 
+  // Rules: the audit of the history
+  'rules.tab.audit': 'Audit',
+  'audit.title': 'What the history shows',
+  'audit.lead':
+    'Tests an auditor would run on your requests. Each one counts; none of them guesses. A finding is a question to look into, and the rule it proposes starts out only observing.',
+  'audit.history':
+    'Looked at: {requests} requests with an amount and {answers} answers given by people.',
+  'audit.none.title': 'No test found anything to raise',
+  'audit.none.text':
+    'Either no test had enough to go on, or nothing stood out. It does not mean nothing is wrong.',
+  'audit.f.repeats':
+    '{count} of {of} payments repeated an earlier one: the same amount to the same recipient within 30 days.',
+  'audit.f.under_limit':
+    '{count} requests asked for an amount just under your limit of {limit}, against {over} just over it.',
+  'audit.f.split':
+    'Several payments to the same recipient inside {hours} hours, each under your limit of {limit}, that together reach it. Recipients this happened with: {recipients}.',
+  'audit.f.busy_day':
+    'A recipient paid {line} times or more inside 24 hours, far more often than they usually are. Recipients this happened with: {recipients}.',
+  'audit.f.own_request': 'Requests approved by the same person who started them: {count}.',
+  'audit.f.unread':
+    'Approvals given less than {seconds} seconds after the request stopped, too fast to have been read: {count}.',
+  'audit.f.one_person':
+    '{person} gave {count} of {of} answers. The others who may approve almost never do.',
+  'audit.requests': 'The requests this was counted from',
+  'audit.more': 'and {count} more',
+  'audit.rule': 'The rule this proposes',
+  'audit.rule.then': 'Then it stops and waits for a person.',
+  'audit.backtest':
+    'Tried on your history, each request with only what came before it: it would have matched {matched} of {of}.',
+  'audit.backtest.cost':
+    '{alone} of those went through with nobody looking. That is about {week} more a week for a person to answer.',
+  'audit.backtest.people':
+    'Of the others, people approved {approved} and rejected {rejected}. That is their judgement, not proof that the rule is right.',
+  'audit.add': 'Add this rule, only observing',
+  'audit.added': 'Rule added. It is only observing: nothing changes until you turn it on.',
+  'audit.already': 'Your rules already have this one.',
+  'audit.see_rules': 'See the rules',
+  'audit.unsaved': 'Save or discard your other changes to the rules first.',
+  'audit.no_rule.own_request':
+    'No rule fixes this. Turn sign-in on, and send these requests to a group that the person who starts them is not in.',
+  'audit.no_rule.unread':
+    'No rule fixes this. Ask whoever approves what they check before saying yes.',
+  'audit.no_rule.one_person':
+    'No rule fixes this. If one person is meant to decide, take the others out of the group; if not, ask for two approvals on the larger amounts.',
+  'audit.method': 'How this is counted',
+  'audit.source': 'Where the method comes from',
+  'audit.needs': 'What it needs',
+  'audit.not_for': 'When not to trust it',
+  'audit.tests.title': 'What is tested',
+  'audit.tests.lead':
+    'Five tests. The numbers they go by are conventions to start from, not a calibration to your business, and a history made to be tested with proves only that a test finds what was put there.',
+  'audit.t.repeats.name': 'The same payment twice',
+  'audit.t.repeats.asks':
+    'Was the same amount paid to the same recipient more than once in 30 days?',
+  'audit.t.repeats.how':
+    'Every payment that went through is matched with earlier ones on recipient, amount and currency. A match inside 30 days is a repeat.',
+  'audit.t.repeats.source':
+    'Nigrini, Forensic Analytics (Wiley, 2011; 2nd ed. 2020): the same-same-same test for duplicate payments.',
+  'audit.t.repeats.needs': 'At least one repeat.',
+  'audit.t.repeats.not_for':
+    'A shop with fixed prices repeats amounts all day. There the rule would stop routine payments: read what it would have matched first.',
+  'audit.t.under_limit.name': 'Amounts just under a limit',
+  'audit.t.under_limit.asks':
+    'Do requests cluster just under a limit, with almost none just over it?',
+  'audit.t.under_limit.how':
+    'For each limit L of your rules: the requests asked for between 90% of L and L, against those between L and 110% of L. If amounts fell either side by chance the two would be alike; the one-sided binomial probability of a split this lopsided has to be 1% or less.',
+  'audit.t.under_limit.source':
+    'The pattern is what US rule 31 CFR 1010.100(xx) calls structuring: keeping amounts under a threshold to avoid what it triggers. The test statistic is this project\'s own; no standard one exists.',
+  'audit.t.under_limit.needs': 'At least 5 requests just under the limit.',
+  'audit.t.under_limit.not_for':
+    'A limit that is also a common price. Requests that were refused or are still waiting count too: what was asked for is what shows the intent.',
+  'audit.t.split.name': 'One payment in pieces',
+  'audit.t.split.asks':
+    'Did one recipient get several payments at once, each under a limit, that together pass it?',
+  'audit.t.split.how':
+    'For each recipient and each limit L: payments asked for inside 2 hours, each below L, whose sum reaches L. Going by how often that recipient is paid, that many payments so close together must have a Poisson probability of 1% or less.',
+  'audit.t.split.source':
+    'Split purchases are a standard accounts-payable control test, and the structuring definition of 31 CFR 1010.100(xx) describes the same act. The 2 hours and the proposed rule are this project\'s choices.',
+  'audit.t.split.needs': 'At least one such occasion.',
+  'audit.t.split.not_for':
+    'A recipient paid many times a day as a matter of course: there the test stays silent, split or not. The rule it proposes counts by the day, so it is wider than the test.',
+  'audit.t.busy_day.name': 'A recipient paid far more often than usual',
+  'audit.t.busy_day.asks':
+    'Was a recipient paid more times in 24 hours than their own history makes plausible?',
+  'audit.t.busy_day.how':
+    'For each payment, the earlier payments to the same recipient in the 24 hours before it. With r that recipient\'s payments per day over the whole history, the Poisson probability of that many or more in a day has to be 1 in 10,000 or less, and the count at least 3.',
+  'audit.t.busy_day.source':
+    'Velocity counters as used in payment-fraud rules (for example Stripe Radar\'s per-customer hourly and daily counts). Judging the count against the recipient\'s own rate with a Poisson tail is this project\'s choice.',
+  'audit.t.busy_day.needs': 'At least 20 payments that went through.',
+  'audit.t.busy_day.not_for':
+    'Payments that come in batches by design, such as a weekly payroll run.',
+  'audit.t.approvals.name': 'How approvals are given',
+  'audit.t.approvals.asks':
+    'Did someone approve their own request, approve without time to read, or give nearly every answer?',
+  'audit.t.approvals.how':
+    'Who started a request against who approved it; the seconds between a request stopping and its approval (under 3 is unread); one person\'s share of all answers (from 80%, once there are 10).',
+  'audit.t.approvals.source':
+    'Segregation of duties, as in the COSO framework, and the override and lack-of-control weaknesses in the ACFE Report to the Nations (2024). The thresholds are this project\'s; none is standard.',
+  'audit.t.approvals.needs':
+    'Answers given by people. With sign-in off, names are whatever was typed.',
+  'audit.t.approvals.not_for': 'A business run by one person: there is nobody else to approve.',
+  'audit.backtest.short':
+    '{alone} of those went through with nobody looking. Your history is shorter than a week, so no weekly figure is given.',
+  'audit.name.repeats': 'Same amount to the same recipient within 30 days',
+  'audit.name.under_limit': 'Amounts just under {limit}',
+  'audit.name.split': 'A second sizeable payment to the same recipient in 24 hours',
+  'audit.name.busy_day': '{line} payments or more to one recipient in 24 hours',
+
   // The component kit (development only)
   'kit.title': 'Component kit',
   'kit.lead': 'Every part the screens are built from, in every state. Not part of the product.',

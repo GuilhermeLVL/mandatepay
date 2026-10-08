@@ -11,11 +11,11 @@ A test that has too little to go on stays silent, and the list is capped: a page
 finds something is a page nobody reads.
 """
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
-from math import comb, exp, factorial
+from math import exp, lgamma, log
 from typing import Any
 
 from app import dossier, routing
@@ -52,6 +52,8 @@ MIN_FAST = 3
 # Answers before one person's share of them says anything, and the share that does.
 MIN_ANSWERS = 10
 ONE_PERSON = 0.8
+# The longest window a rule can count over, in days.
+LOOK_BACK = 30
 # No more findings than this are shown, the weightiest first.
 MAX_FINDINGS = 6
 # Requests a finding points at. The count it gives is of all of them.
@@ -294,19 +296,34 @@ def limits_of(doc: routing.Routing, *more: Any) -> list[Decimal]:
 # -- the tests --------------------------------------------------------------------------------
 
 
-def _by_party(rows: list[Asked]) -> dict[str, list[Asked]]:
-    """The rows of each recipient, in the order of time they came in."""
+@dataclass(frozen=True)
+class _Parties:
+    """The rows of each recipient in order of time, with the times apart to search in."""
+
+    rows: dict[str, list[Asked]]
+    times: dict[str, list[datetime]]
+
+
+def _by_party(rows: list[Asked]) -> _Parties:
     parties: dict[str, list[Asked]] = {}
     for row in rows:
         if row.recipient:
             parties.setdefault(routing._same(row.recipient), []).append(row)
-    return parties
+    return _Parties(parties, {key: [r.at for r in same] for key, same in parties.items()})
 
 
-def _before(row: Asked, parties: dict[str, list[Asked]], window: timedelta) -> list[Asked]:
-    """Rows to the same recipient in the `window` before `row`."""
-    same = parties.get(routing._same(row.recipient), []) if row.recipient else []
-    return [r for r in same if r.run != row.run and r.at < row.at and row.at - r.at <= window]
+def _before(row: Asked, parties: _Parties, window: timedelta) -> list[Asked]:
+    """Rows to the same recipient in the `window` before `row`.
+
+    Found by position, so a recipient with thousands of payments costs no more to look up
+    than one with ten: whoever can send requests cannot make this page slow by sending many.
+    """
+    if not row.recipient:
+        return []
+    key = routing._same(row.recipient)
+    times = parties.times.get(key, [])
+    start, end = bisect_left(times, row.at - window), bisect_left(times, row.at)
+    return [r for r in parties.rows[key][start:end] if r.run != row.run]
 
 
 def _finding(test: str, kind: str, text: str, rows: list[Any], **more: Any) -> dict[str, Any]:
@@ -347,8 +364,17 @@ def _repeats(history: History) -> list[dict[str, Any]]:
 
 
 def _tail(successes: int, trials: int) -> float:
-    """The chance of at least `successes` heads in `trials` tosses of a fair coin."""
-    return sum(comb(trials, k) for k in range(successes, trials + 1)) / 2**trials
+    """The chance of at least `successes` heads in `trials` tosses of a fair coin.
+
+    Summed from logarithms: the counts themselves grow past what a float holds long before
+    a history is large.
+    """
+    log_half = -trials * log(2)
+    choose = (
+        lgamma(trials + 1) - lgamma(k + 1) - lgamma(trials - k + 1)
+        for k in range(successes, trials + 1)
+    )
+    return min(1.0, sum(exp(c + log_half) for c in choose))
 
 
 def _under_limit(history: History, limits: list[Decimal]) -> list[dict[str, Any]]:
@@ -384,8 +410,8 @@ def _under_limit(history: History, limits: list[Decimal]) -> list[dict[str, Any]
 
 def _split(history: History, limits: list[Decimal]) -> list[dict[str, Any]]:
     money = [a for a in history.asked if a.money and a.recipient]
-    rates = _per_day(money)
     parties = _by_party(money)
+    days = _days(money)
     window = SPLIT_WINDOW / timedelta(days=1)
     found = []
     for limit in limits:
@@ -397,7 +423,7 @@ def _split(history: History, limits: list[Decimal]) -> list[dict[str, Any]]:
             if not together or sum((r.amount for r in together), row.amount) < limit:
                 continue
             # Someone paid several times a day gets two payments close together by chance.
-            rate = rates[routing._same(row.recipient)] * window
+            rate = _usual(row, parties, days, SPLIT_WINDOW) * window
             if _at_least(len(together), rate) <= SPLIT_UNLIKELY:
                 pieces += [*together, row]
         if not pieces:
@@ -422,39 +448,53 @@ def _split(history: History, limits: list[Decimal]) -> list[dict[str, Any]]:
         )
         more = {"limit": str(limit), "recipients": len(people), "hours": hours}
         found.append(_finding("split", f"split:{limit}", text, pieces, rule=rule, **more))
-    # One finding is enough to raise the question: the one about the lowest limit.
-    return found[:1]
+    # One finding is enough to raise the question: the one about the highest limit, which is
+    # the one most worth getting around.
+    return found[-1:]
 
 
-def _per_day(rows: list[Asked]) -> dict[str, float]:
-    """How many of `rows` each recipient has for every day the rows span."""
-    days = max(1, (rows[-1].at - rows[0].at).days) if rows else 1
-    rates: dict[str, float] = {}
-    for row in rows:
-        key = routing._same(row.recipient)
-        rates[key] = rates.get(key, 0) + 1 / days
-    return rates
+def _days(rows: list[Asked]) -> int:
+    return max(1, (rows[-1].at - rows[0].at).days) if rows else 1
+
+
+def _usual(row: Asked, parties: _Parties, days: int, window: timedelta) -> float:
+    """How many payments a day this recipient gets, away from the moment being judged.
+
+    Payments within `window` of this one, before or after, are left out: counted in, a burst
+    would raise the rate it is held against, and its later payments would hide its earlier
+    ones.
+    """
+    times = parties.times.get(routing._same(row.recipient), [])
+    near = bisect_right(times, row.at + window) - bisect_left(times, row.at - window)
+    return max(0, len(times) - near) / days
 
 
 def _at_least(count: int, rate: float) -> float:
-    """The chance of `count` or more events in a day that usually sees `rate` (Poisson)."""
-    below = sum(exp(-rate) * rate**k / factorial(k) for k in range(count))
-    return max(0.0, 1.0 - below)
+    """The chance of `count` or more events in a span that usually sees `rate` (Poisson).
+
+    Each term comes from the one before it, so no power or factorial is ever formed: a
+    recipient paid hundreds of times in a day is a finding, not an error.
+    """
+    term = below = 0.0
+    for k in range(count):
+        term = exp(-rate) if k == 0 else term * rate / k
+        below += term
+    return min(1.0, max(0.0, 1.0 - below))
 
 
 def _busy_day(history: History) -> list[dict[str, Any]]:
     paid = [a for a in history.asked if a.money and a.went_through and a.recipient]
     if len(paid) < MIN_HISTORY:
         return []
-    per_day = _per_day(paid)
     parties = _by_party(paid)
+    days = _days(paid)
     busy: list[Asked] = []
     least = None
     for row in paid:
         earlier = _before(row, parties, timedelta(days=1))
         # A recipient paid often has busy days by chance. This asks whether the day is busy
         # for this recipient, going by how often they are paid over the whole history.
-        rate = per_day[routing._same(row.recipient)]
+        rate = _usual(row, parties, days, timedelta(days=1))
         if len(earlier) >= MIN_BUSY and _at_least(len(earlier), rate) <= BUSY_UNLIKELY:
             busy += [*earlier, row]
             least = len(earlier) if least is None else min(least, len(earlier))
@@ -524,12 +564,17 @@ def backtest(rule: dict[str, Any], history: History) -> dict[str, Any]:
     hit: list[Asked] = []
     for row in history.asked:
         party = routing._same(row.recipient) if row.recipient else ""
-        upto = bisect_left(times.get(party, []), row.at)
-        earlier = [p for p in paid.get(party, [])[:upto] if p["run"] != row.run]
+        when = times.get(party, [])
+        upto = bisect_left(when, row.at)
+        # No test looks further back than this, so no more than this is read for a request.
+        since = bisect_left(when, row.at - timedelta(days=LOOK_BACK))
+        earlier = [p for p in paid.get(party, [])[since:upto] if p["run"] != row.run]
         known = {"action": row.action, "amount": row.amount, "currency": row.currency}
         facts = routing._facts(row.at, {}, recipient=row.recipient, **known)
         if row.recipient:
             facts |= routing._recipient_history(earlier, row.recipient, row.at)
+            # Whether they were ever paid is about the whole history, not the last month of it.
+            facts["recipient.first_time"] = upto == 0
         # A proposed rule is a tree of tests and nothing else, so the tree is what is tried.
         if routing._tree_holds(judged.match, facts):
             hit.append(row)
@@ -568,5 +613,10 @@ def findings(
         if rule is not None:
             finding["backtest"] = backtest(rule, history)
             finding["already"] = _already(rule, doc)
+    # The weightiest of each kind first, then the rest: many findings of one kind, which
+    # anyone who can send requests could bring about, cannot push another kind off the page.
     found.sort(key=lambda f: -f["count"])
-    return found[:MAX_FINDINGS]
+    kinds = list(dict.fromkeys(f["id"].split(":")[0] for f in found))
+    first = [next(f for f in found if f["id"].split(":")[0] == kind) for kind in kinds]
+    rest = [f for f in found if f not in first]
+    return (first + rest)[:MAX_FINDINGS]

@@ -4,7 +4,7 @@ Run with `backend/scripts/audit_eval.py 200`: 200 ordinary histories of 300
 requests over 120 days (`backend/tests/golden.py`), and one copy of each per planted
 pattern. Everything is generated from a seed, so the same command gives the same table.
 
-**False alarms.** 22 of 200 ordinary histories raised a finding: repeats (15), split:500 (7), one_person (1), under_limit:500 (1).
+**False alarms.** 23 of 200 ordinary histories raised a finding: repeats (15), split:500 (8), one_person (1), under_limit:500 (1).
 
 | Planted pattern | Histories where it was found | Planted requests the finding points at | Reviews a week its rule would add |
 | :-- | --: | --: | --: |

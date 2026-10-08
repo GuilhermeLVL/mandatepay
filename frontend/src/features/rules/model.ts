@@ -14,7 +14,7 @@ export const EMPTY_RULE: RoutingRule = { name: '', enabled: true, then: 'review'
 export const TIERS = ['standard', 'premium', 'enterprise'] as const
 
 /** The views of the rules that have an address of their own. */
-export const VIEWS = ['rules', 'people', 'try', 'changes', 'map', 'templates'] as const
+export const VIEWS = ['rules', 'audit', 'people', 'try', 'changes', 'map', 'templates'] as const
 export type RulesView = (typeof VIEWS)[number]
 
 /** How many requests each rule has decided or, while only observing, would have decided. */

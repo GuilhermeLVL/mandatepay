@@ -8,6 +8,7 @@ import { keys, queryClient, useFields, useRouting, useRuns } from '@/data/querie
 import { t, tr } from '@/i18n'
 import { navigate } from '@/shell/route'
 import { Async, Button, Card, Page, PageHeader, Section, Tabs, toast } from '@/ui'
+import { Audit } from './Audit'
 import { Changes } from './Changes'
 import { FlowMap } from './FlowMap'
 import { EMPTY_RULE, VIEWS, type RulesView } from './model'
@@ -117,6 +118,13 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
     navigate('rules', agent)
   }
 
+  /** A rule the audit proposed goes first in the list, only observing, and is saved at once. */
+  async function addObserving(rule: RoutingRule) {
+    if (!(await persist({ ...doc, rules: [rule, ...doc.rules] }))) return
+    await queryClient.invalidateQueries({ queryKey: keys.findings })
+    toast.done(t('audit.added'))
+  }
+
   function removeRule(index: number) {
     const before = doc
     change({ rules: doc.rules.filter((_, i) => i !== index) })
@@ -136,6 +144,7 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
         }}
         items={[
           { id: 'rules', label: tr('Rules'), count: doc.rules.length },
+          { id: 'audit', label: t('rules.tab.audit') },
           { id: 'people', label: tr('People and customers') },
           { id: 'try', label: tr('Try a request') },
           { id: 'changes', label: tr('Changes') },
@@ -175,6 +184,7 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
         {view === 'templates' && (
           <Templates key={area} doc={doc} initialArea={area} onUse={fromTemplate} onNew={() => open('new', EMPTY_RULE)} />
         )}
+        {view === 'audit' && <Audit catalog={catalog} blocked={dirty} saving={saving} onAdd={addObserving} />}
         {view === 'people' && <People doc={doc} dirty={dirty} onChange={change} onImported={() => setDraft(null)} />}
         {view === 'try' && <TryRequest fields={catalog} />}
         {view === 'changes' && <Changes events={events} />}

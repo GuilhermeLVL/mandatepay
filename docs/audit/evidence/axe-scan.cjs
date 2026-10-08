@@ -26,6 +26,7 @@ async function main() {
     ['insights', '#/history/insights'],
     ['log', '#/history/log'],
     ['rules', '#/rules'],
+    ['audit', '#/rules/audit'],
     ['people', '#/rules/people'],
     ['try', '#/rules/try'],
     ['changes', '#/rules/changes'],

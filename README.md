@@ -144,6 +144,11 @@ There is no tool to approve or reject. Deciding is the one act reserved for a pe
 - **History you can search and export.** Filter by task, customer, merchant or person; export
   every task as CSV (cells that look like formulas are defused).
 - **Requests expire.** One nobody answers in `APPROVAL_TTL_HOURS` (default 24) is refused.
+- **Audit the history.** Under Rules, five tests an auditor would run (a payment repeated,
+  amounts just under a limit, one payment sent in pieces, a recipient paid far more often
+  than usual, how approvals are given) count from the log, point at the requests, and
+  propose a rule. The rule is tried on the whole history first, and is added only
+  observing. [How the tests do on histories with a known answer](docs/eval-audit.md).
 - **Test the rules before relying on them.** Under Rules, six hostile customer messages and two
   harmless ones run against the rules in the form, saved or not: against an agent that obeys
   everything (no model needed), or against the configured model. It reports what would have run

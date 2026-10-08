@@ -237,6 +237,7 @@ Limits, each refused with `422` and a message that names the rule:
 | `recipient.first_time` | bool | No money-moving request of another run that went through ever had this recipient. See [history](#history). |
 | `recipient.count_24h`, `recipient.count_7d`, `recipient.count_30d` | number | Money-moving requests of other runs that went through to this recipient in the last 24 hours, 7 days and 30 days. |
 | `recipient.sum_7d`, `recipient.sum_30d` | money | The amounts of those same requests, added up. |
+| `recipient.same_amount_30d` | number | How many of those requests of the last 30 days were for the very amount of this one. `1` or more is a repeat. |
 | `signals` | bool | The text shows at least one manipulation signal. The same check `has_signals` makes. |
 | `time.hour` | number, 0 to 23 | Hour of the day in UTC, when the request is assessed. |
 | `time.weekday` | choice: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` | Day of the week in UTC, when the request is assessed. |

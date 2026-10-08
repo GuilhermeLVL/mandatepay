@@ -168,7 +168,7 @@ No model takes part in a decision, whichever one asks: the rules are fixed.
 
 ## Tools
 
-The server registers 30 tools. A tool that the API refuses fails with a message the
+The server registers 31 tools. A tool that the API refuses fails with a message the
 assistant can read: the HTTP status and what the API said was wrong, as in
 `Tollsign answered 422: Rule 'x' names a group that does not exist`. When the backend is not
 running the message says so.
@@ -186,6 +186,7 @@ running the message says so.
 | `observed_report` | none | The body of [`GET /routing/observed`](api.md#get-routingobserved). |
 | `list_fields` | none | The body of [`GET /routing/fields`](api.md#get-routingfields): every field the `match` of a rule can test, with its type, operators and choices, then the custom fields requests carried, with how many and a few values seen. |
 | `list_offers` | none | The offers of the demo catalog, with listed prices. |
+| `audit_findings` | none | The body of [`GET /findings`](api.md#get-findings): what the audit's tests found in the history, each with the requests it was counted from, the rule it proposes and what that rule would have done to the history. Every number is counted by the server. |
 
 For a waiting payment of the buying agent, `list_waiting` reports `action` as `pay`, the
 `route` a conditional rule gave it, and under `reasons` the message of each limit or rule that
@@ -281,6 +282,10 @@ A key cannot hold both `rules:write` and `requests:write`, so one key never serv
 
 What `send_request` and `report_outcome` say about cost is the caller's word. It is recorded
 and never checked.
+
+A rule that `audit_findings` proposes is saved with `save_rule`, passing its `name`, `then`
+and `match` with `observe` true. The assistant is told to report the numbers of a finding
+as given and never to work out its own.
 
 There is no tool to approve, reject, send back, forward or send a request again
 ([`POST /runs/{run_id}/again`](api.md#post-runsrun_idagain) closes a request that is waiting,

@@ -31,6 +31,7 @@ export const keys = {
   agents: ['agents'] as const,
   chain: ['chain'] as const,
   insights: ['insights'] as const,
+  findings: ['findings'] as const,
   keys: ['keys'] as const,
   dossier: (id: string) => ['dossier', id] as const,
   providerRecord: (id: string) => ['provider-record', id] as const,
@@ -106,6 +107,7 @@ export const useFields = () => useReady(keys.fields, () => api.fields().then((r)
 export const useObserved = () => useReady(keys.observed, api.observed)
 export const useChain = () => useReady(keys.chain, api.verify)
 export const useInsights = () => useReady(keys.insights, api.insights)
+export const useFindings = () => useReady(keys.findings, api.findings)
 export const useKeys = () => useReady(keys.keys, api.keys)
 
 /** The agents the owner registered. Also kept where a request reads who asked (core/agents). */

@@ -80,6 +80,30 @@ def test_a_rule_is_tried_on_each_request_with_only_what_came_before_it():
     assert whole["alone"] >= 4
 
 
+def test_a_flood_of_payments_is_a_finding_and_not_a_way_to_break_or_blind_the_audit():
+    base = ordinary(2)
+    # Four hundred payments to one recipient in a day: counted without overflow, and found.
+    history, planted = PLANTS["busy_day"](base, 2, times=400)
+    finding = found(history, "busy_day")
+    assert finding is not None and finding["count"] >= 390
+    # A burst cannot hide itself by being large, nor a split by coming with small payments
+    # around it on the same day.
+    history, _ = PLANTS["split"](history, 2)
+    assert found(history, EXPECTED["split"]) is not None
+    assert auditing._at_least(500, 800.0) <= 1.0 and auditing._tail(900, 1000) < 1e-100
+    assert auditing._tail(0, 5000) == 1.0
+
+
+def test_many_findings_of_one_kind_do_not_push_the_others_off_the_page():
+    history, _ = PLANTS["repeats"](ordinary(4), 4)
+    history, _ = PLANTS["under_limit"](history, 4, times=40)
+    # A limit drawn every five dollars makes a finding of the same kind at each.
+    limits = [LIMIT - 5 * n for n in range(8)]
+    shown = auditing.findings(history, limits)
+    assert len(shown) <= auditing.MAX_FINDINGS
+    assert "repeats" in [f["id"] for f in shown]
+
+
 def test_too_little_history_says_nothing():
     few = ordinary(1, requests=10)
     history, _ = PLANTS["busy_day"](few, 1, times=4)

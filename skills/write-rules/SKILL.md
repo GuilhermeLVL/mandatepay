@@ -29,6 +29,19 @@ when no rule matches. Use the `tollsign` MCP tools.
 7. **Check nothing got looser.** `test_rules` runs hostile messages against the rules and
    reports what got through. Anything above zero: say it first.
 
+## Starting from the history
+
+`audit_findings` runs five tests on what already happened and proposes a rule for what it
+finds. Use it when the user asks what rules they are missing, or whether anything looks odd.
+
+- Report each finding with the numbers it carries, exactly. Do not estimate, round up or
+  add a statistic of your own: you have not counted anything.
+- Say what `backtest` says the rule would cost (`alone`: requests that went through with
+  nobody looking and would now wait) before offering to save it.
+- Save a proposed rule with `observe: true`. A finding is a question to look into, not proof
+  of fraud; say so.
+- `tests[].not_for` says when a test misleads. Read it for the test behind each finding.
+
 ## What to hold to
 
 - An `allow` rule is an exception to asking a person. It must name its actions and a maximum

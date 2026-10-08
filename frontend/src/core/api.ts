@@ -1,4 +1,5 @@
 import type {
+  FindingsReport,
   AgentInfo,
   Catalog,
   ChainStatus,
@@ -239,6 +240,7 @@ export const api = {
   previewPurchase: (mandate_id: string, custom: CustomCase, fields: Record<string, string> = {}) =>
     post<Preview>('/agent/preview', { task: 'preview', mandate_id, custom, fields }),
   insights: () => request<Insights>('/approvals/insights'),
+  findings: () => request<FindingsReport>('/findings'),
   agents: () => request<{ agents: AgentInfo[] }>('/agents').then((r) => r.agents),
   saveAgent: (id: string, data: Pick<AgentInfo, 'name' | 'alone_below' | 'currency'>) =>
     request<AgentInfo>(`/agents/${id}`, { method: 'PUT', body: JSON.stringify(data) }),

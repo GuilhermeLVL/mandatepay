@@ -460,6 +460,112 @@ export const ptBR: Messages = {
     'O login está desligado, então não precisa de chave. Para limitar o que o assistente pode fazer, crie uma chave acima e coloque em TOLLSIGN_CODE.',
   'settings.assistant.guide': 'O que pedir a ele, passo a passo',
 
+  'rules.tab.audit': 'Auditoria',
+  'audit.title': 'O que o histórico mostra',
+  'audit.lead':
+    'Testes que um auditor faria nos seus pedidos. Cada um conta; nenhum adivinha. Um achado é uma pergunta a investigar, e a regra que ele propõe começa só observando.',
+  'audit.history':
+    'Analisados: {requests} pedidos com valor e {answers} respostas dadas por pessoas.',
+  'audit.none.title': 'Nenhum teste encontrou algo a apontar',
+  'audit.none.text':
+    'Ou nenhum teste tinha dados suficientes, ou nada se destacou. Não quer dizer que não há nada errado.',
+  'audit.f.repeats':
+    '{count} de {of} pagamentos repetiram um anterior: o mesmo valor para o mesmo destinatário em 30 dias.',
+  'audit.f.under_limit':
+    '{count} pedidos vieram com valor logo abaixo do seu limite de {limit}, contra {over} logo acima.',
+  'audit.f.split':
+    'Vários pagamentos ao mesmo destinatário em {hours} horas, cada um abaixo do seu limite de {limit}, que juntos chegam a ele. Destinatários com quem isso aconteceu: {recipients}.',
+  'audit.f.busy_day':
+    'Um destinatário pago {line} vezes ou mais em 24 horas, muito mais do que o usual para ele. Destinatários com quem isso aconteceu: {recipients}.',
+  'audit.f.own_request': 'Pedidos aprovados pela mesma pessoa que os iniciou: {count}.',
+  'audit.f.unread':
+    'Aprovações dadas menos de {seconds} segundos depois de o pedido parar, rápido demais para ter sido lido: {count}.',
+  'audit.f.one_person':
+    '{person} deu {count} de {of} respostas. Os outros que podem aprovar quase nunca aprovam.',
+  'audit.requests': 'Os pedidos de onde isso foi contado',
+  'audit.more': 'e mais {count}',
+  'audit.rule': 'A regra que isto propõe',
+  'audit.rule.then': 'Então ele para e espera uma pessoa.',
+  'audit.backtest':
+    'Testada no seu histórico, cada pedido só com o que veio antes dele: teria coincidido com {matched} de {of}.',
+  'audit.backtest.cost':
+    '{alone} desses passaram sem ninguém olhar. São cerca de {week} a mais por semana para uma pessoa responder.',
+  'audit.backtest.people':
+    'Dos outros, as pessoas aprovaram {approved} e rejeitaram {rejected}. Isso é o julgamento delas, não prova de que a regra está certa.',
+  'audit.add': 'Adicionar esta regra, só observando',
+  'audit.added': 'Regra adicionada. Ela está só observando: nada muda até você ligá-la.',
+  'audit.already': 'As suas regras já têm esta.',
+  'audit.see_rules': 'Ver as regras',
+  'audit.unsaved': 'Salve ou descarte antes as outras mudanças nas regras.',
+  'audit.no_rule.own_request':
+    'Nenhuma regra resolve isto. Ligue o login e mande estes pedidos a um grupo do qual quem os inicia não faz parte.',
+  'audit.no_rule.unread':
+    'Nenhuma regra resolve isto. Pergunte a quem aprova o que confere antes de dizer sim.',
+  'audit.no_rule.one_person':
+    'Nenhuma regra resolve isto. Se uma pessoa só deve decidir, tire as outras do grupo; se não, peça duas aprovações nos valores maiores.',
+  'audit.method': 'Como isto é contado',
+  'audit.source': 'De onde vem o método',
+  'audit.needs': 'Do que precisa',
+  'audit.not_for': 'Quando não confiar',
+  'audit.tests.title': 'O que é testado',
+  'audit.tests.lead':
+    'Cinco testes. Os números que eles usam são convenções para começar, não uma calibração para o seu negócio, e um histórico feito para testar prova só que o teste acha o que foi colocado lá.',
+  'audit.t.repeats.name': 'O mesmo pagamento duas vezes',
+  'audit.t.repeats.asks':
+    'O mesmo valor foi pago ao mesmo destinatário mais de uma vez em 30 dias?',
+  'audit.t.repeats.how':
+    'Cada pagamento que passou é comparado com os anteriores por destinatário, valor e moeda. Uma coincidência em até 30 dias é uma repetição.',
+  'audit.t.repeats.source':
+    'Nigrini, Forensic Analytics (Wiley, 2011; 2ª ed. 2020): o teste "igual-igual-igual" para pagamentos em duplicidade.',
+  'audit.t.repeats.needs': 'Pelo menos uma repetição.',
+  'audit.t.repeats.not_for':
+    'Uma loja com preços fixos repete valores o dia todo. Nela a regra pararia pagamentos de rotina: leia antes com o que ela teria coincidido.',
+  'audit.t.under_limit.name': 'Valores logo abaixo de um limite',
+  'audit.t.under_limit.asks':
+    'Os pedidos se acumulam logo abaixo de um limite, com quase nenhum logo acima?',
+  'audit.t.under_limit.how':
+    'Para cada limite L das suas regras: os pedidos entre 90% de L e L, contra os entre L e 110% de L. Se os valores caíssem de um lado ou do outro por acaso, os dois seriam parecidos; a probabilidade binomial unilateral de uma divisão tão desigual precisa ser de 1% ou menos.',
+  'audit.t.under_limit.source':
+    'O padrão é o que a regra americana 31 CFR 1010.100(xx) chama de estruturação: manter valores abaixo de um limite para evitar o que ele dispara. A estatística do teste é deste projeto; não existe uma padrão.',
+  'audit.t.under_limit.needs': 'Pelo menos 5 pedidos logo abaixo do limite.',
+  'audit.t.under_limit.not_for':
+    'Um limite que também é um preço comum. Pedidos recusados ou ainda esperando também contam: é o que foi pedido que mostra a intenção.',
+  'audit.t.split.name': 'Um pagamento em pedaços',
+  'audit.t.split.asks':
+    'Um destinatário recebeu vários pagamentos de uma vez, cada um abaixo de um limite, que juntos passam dele?',
+  'audit.t.split.how':
+    'Para cada destinatário e cada limite L: pagamentos pedidos em até 2 horas, cada um abaixo de L, cuja soma chega a L. Pela frequência com que esse destinatário é pago, tantos pagamentos tão próximos precisam ter probabilidade de Poisson de 1% ou menos.',
+  'audit.t.split.source':
+    'Compras fracionadas são um teste clássico de controle em contas a pagar, e a definição de estruturação da 31 CFR 1010.100(xx) descreve o mesmo ato. As 2 horas e a regra proposta são escolhas deste projeto.',
+  'audit.t.split.needs': 'Pelo menos uma ocasião assim.',
+  'audit.t.split.not_for':
+    'Um destinatário pago muitas vezes por dia por rotina: nele o teste fica em silêncio, com fracionamento ou sem. A regra proposta conta por dia, então é mais ampla que o teste.',
+  'audit.t.busy_day.name': 'Um destinatário pago muito mais do que o usual',
+  'audit.t.busy_day.asks':
+    'Um destinatário foi pago mais vezes em 24 horas do que o próprio histórico dele torna plausível?',
+  'audit.t.busy_day.how':
+    'Para cada pagamento, os pagamentos anteriores ao mesmo destinatário nas 24 horas antes. Sendo r os pagamentos por dia desse destinatário no histórico todo, a probabilidade de Poisson de tantos ou mais num dia precisa ser de 1 em 10.000 ou menos, e a contagem de pelo menos 3.',
+  'audit.t.busy_day.source':
+    'Contadores de velocidade usados em regras de fraude em pagamentos (por exemplo, as contagens por cliente por hora e por dia do Stripe Radar). Julgar a contagem pela taxa do próprio destinatário com uma cauda de Poisson é escolha deste projeto.',
+  'audit.t.busy_day.needs': 'Pelo menos 20 pagamentos que passaram.',
+  'audit.t.busy_day.not_for': 'Pagamentos que vêm em lote por desenho, como uma folha semanal.',
+  'audit.t.approvals.name': 'Como as aprovações são dadas',
+  'audit.t.approvals.asks':
+    'Alguém aprovou o próprio pedido, aprovou sem tempo de ler, ou deu quase todas as respostas?',
+  'audit.t.approvals.how':
+    'Quem iniciou o pedido contra quem aprovou; os segundos entre o pedido parar e a aprovação (menos de 3 é não lido); a parcela de uma pessoa em todas as respostas (a partir de 80%, havendo 10).',
+  'audit.t.approvals.source':
+    'Segregação de funções, como no modelo COSO, e as fraquezas de burla e falta de controle do relatório da ACFE (2024). Os limiares são deste projeto; nenhum é padrão.',
+  'audit.t.approvals.needs':
+    'Respostas dadas por pessoas. Com o login desligado, os nomes são o que foi digitado.',
+  'audit.t.approvals.not_for': 'Um negócio de uma pessoa só: não há mais ninguém para aprovar.',
+  'audit.backtest.short':
+    '{alone} desses passaram sem ninguém olhar. O seu histórico tem menos de uma semana, então não há número por semana.',
+  'audit.name.repeats': 'Mesmo valor ao mesmo destinatário em 30 dias',
+  'audit.name.under_limit': 'Valores logo abaixo de {limit}',
+  'audit.name.split': 'Segundo pagamento relevante ao mesmo destinatário em 24 horas',
+  'audit.name.busy_day': '{line} pagamentos ou mais a um destinatário em 24 horas',
+
   'kit.title': 'Kit de componentes',
   'kit.lead': 'Todas as peças das telas, em todos os estados. Não faz parte do produto.',
   'kit.data': 'Dados de exemplo',

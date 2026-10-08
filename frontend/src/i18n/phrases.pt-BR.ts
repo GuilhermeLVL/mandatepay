@@ -1492,6 +1492,7 @@ export const exact: Record<string, string> = {
   'Payments to this recipient in 30 days': 'Pagamentos a este destinatário em 30 dias',
   'Paid to this recipient in 7 days': 'Pago a este destinatário em 7 dias',
   'Paid to this recipient in 30 days': 'Pago a este destinatário em 30 dias',
+  'Payments of this same amount to this recipient in 30 days': 'Pagamentos deste mesmo valor a este destinatário em 30 dias',
   'was sent before': 'já foi enviado antes',
   'Money going out': 'Dinheiro saindo',
   'What the agent asked to do': 'O que o agente pediu para fazer',
