@@ -254,3 +254,10 @@ def test_a_budget_larger_than_any_real_one_is_refused(client):
     }
     assert client.post("/mandates", json=body).status_code == 422
     assert client.post("/mandates", json=body | {"total_budget": "1000"}).status_code == 201
+
+
+def test_every_answer_says_how_a_browser_should_take_it(client):
+    for path in ("/health", "/runs", "/export/runs.csv", "/nowhere"):
+        headers = client.get(path).headers
+        assert headers["x-content-type-options"] == "nosniff"
+        assert headers["cross-origin-resource-policy"] == "same-site"

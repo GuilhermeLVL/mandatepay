@@ -151,6 +151,35 @@ def _used(key: ApiKey, now: datetime) -> ApiKey | None:
     return None if key.revoked_at else key.model_copy(update={"last_used_at": now})
 
 
+class Harden:
+    """Tell the browser to take every answer as what it says it is, and from this site only.
+
+    Plain ASGI, not a wrapper around the response: the audit stream never ends, and it has to
+    keep seeing when its reader goes away.
+    """
+
+    HEADERS = (
+        (b"x-content-type-options", b"nosniff"),
+        (b"cross-origin-resource-policy", b"same-site"),
+    )
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def marked(message):
+            if message["type"] == "http.response.start":
+                sent = {name for name, _ in message.get("headers", [])}
+                extra = [pair for pair in self.HEADERS if pair[0] not in sent]
+                message = {**message, "headers": [*message.get("headers", []), *extra]}
+            await send(message)
+
+        await self.app(scope, receive, marked)
+
+
 # A place in the log. Bounded, because the database holds no larger number.
 Seq = Annotated[int, Query(ge=0, le=2**63 - 1)]
 
@@ -309,6 +338,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    app.add_middleware(Harden)
 
     def rt(request: Request) -> Runtime:
         return request.app.state.runtime
