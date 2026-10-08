@@ -4,9 +4,9 @@ import hmac
 import io
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Path, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from paypal_agent_toolkit.shared.api import PayPalAPI
@@ -32,6 +32,7 @@ from app.planner import (
 )
 from app.policy.signing import Signer
 from app.schemas import (
+    MOST,
     ApiKey,
     ApprovalRequest,
     AuditEvent,
@@ -148,6 +149,10 @@ def make_toolkit(settings: Settings, store: Store) -> ToolkitDeps:
 def _used(key: ApiKey, now: datetime) -> ApiKey | None:
     """The key marked as used now, or None when it is revoked and must stay as it is."""
     return None if key.revoked_at else key.model_copy(update={"last_used_at": now})
+
+
+# A place in the log. Bounded, because the database holds no larger number.
+Seq = Annotated[int, Query(ge=0, le=2**63 - 1)]
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -512,6 +517,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         unknown = set(data.allowed_merchants) - MERCHANTS.keys()
         if unknown:
             raise HTTPException(422, f"Unknown merchants: {sorted(unknown)}")
+        limits = (
+            data.max_per_transaction,
+            data.daily_budget,
+            data.total_budget,
+            data.auto_approve_below,
+        )
+        if max(limits) > MOST:
+            raise HTTPException(422, f"No limit of a budget can be above {MOST}")
         return rt(request).create_mandate(data)
 
     @app.post("/mandates/{mandate_id}/revoke")
@@ -595,7 +608,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         doc = runtime.get_routing()
         known = {c.email: c for c in doc.customers}
         errors, imported = [], 0
-        for line, row in enumerate(csv.DictReader(io.StringIO(data.csv.strip())), start=2):
+        try:
+            rows = list(csv.DictReader(io.StringIO(data.csv.strip(), newline="")))
+        except csv.Error as exc:
+            raise HTTPException(422, f"The CSV could not be read: {exc}") from exc
+        for line, row in enumerate(rows, start=2):
             fields = {k.strip(): (v or "").strip() for k, v in row.items() if k}
             try:
                 customer = routing.Customer(
@@ -848,7 +865,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return done | ({"action": answer.action} if answer.action in ("return", "forward") else {})
 
     @app.get("/audit")
-    def audit(request: Request, after: int = 0, run_id: str | None = None) -> list[AuditEvent]:
+    def audit(request: Request, after: Seq = 0, run_id: str | None = None) -> list[AuditEvent]:
         return rt(request).store.events(after=after, run_id=run_id)
 
     @app.get("/audit/verify")
@@ -859,7 +876,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return runtime.store.verify() | {"public_key": runtime.deps.signer.public_key_b64}
 
     @app.get("/audit/stream")
-    async def audit_stream(request: Request, after: int = 0) -> EventSourceResponse:
+    async def audit_stream(request: Request, after: Seq = 0) -> EventSourceResponse:
         store = rt(request).store
 
         async def stream():

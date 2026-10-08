@@ -60,6 +60,11 @@ class Offer(BaseModel):
     page_text: str = ""
 
 
+# No new budget is larger than this: a number with three hundred digits is a mistake, or a
+# test. Checked when a budget is created, not on the model, so one already stored still loads.
+MOST = Decimal("1000000000")
+
+
 class MandateCreate(BaseModel):
     name: str
     currency: str = "USD"

@@ -64,15 +64,16 @@ export function Meter({ label, value, max, children }: { label: string; value: n
     <div>
       <div className="flex justify-between gap-3 text-xs">
         <span className="text-muted">{label}</span>
-        <span className="tabular font-semibold">{children}</span>
+        <span className="tabular min-w-0 text-right font-semibold wrap-anywhere">{children}</span>
       </div>
+      {/* Read as a share of the limit: the amounts themselves are in the line above. */}
       <div
         className="mt-1 h-1.5 overflow-hidden rounded-full bg-line"
         role="meter"
         aria-label={label}
         aria-valuemin={0}
-        aria-valuemax={max}
-        aria-valuenow={value}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(ratio * 100)}
       >
         <div
           className={cx('h-full origin-left transition-transform duration-(--duration-slow) ease-(--ease-out)', color)}

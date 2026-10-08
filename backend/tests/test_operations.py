@@ -237,3 +237,14 @@ def test_dossier_shows_why_similar_requests_were_rejected(client):
     settle(client, second)
     related = client.get(f"/runs/{second}/dossier").json()["related"]
     assert related[0]["outcome"] == "rejected" and related[0]["note"] == "Tracking says delivered"
+
+
+def test_text_that_is_not_csv_and_a_place_past_the_end_of_the_log_are_refused(client):
+    # Both were found by fuzzing the API from its contract: each one crashed the request.
+    lone_return = client.post("/routing/customers/import", json={"csv": "a\rb,c\n1,2"})
+    assert lone_return.status_code == 200 and lone_return.json()["imported"] == 0
+    too_long = client.post("/routing/customers/import", json={"csv": "email\n" + "x" * 140000})
+    assert too_long.status_code == 422
+    assert client.get("/audit", params={"after": 2**63}).status_code == 422
+    assert client.get("/audit/stream", params={"after": 2**70}).status_code == 422
+    assert client.get("/audit", params={"after": 2**63 - 1}).json() == []

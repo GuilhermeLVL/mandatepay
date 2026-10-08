@@ -156,7 +156,8 @@ export function FlowMap({ runs, events, run }: { runs: Run[]; events: AuditEvent
                   'pressable absolute flex items-center gap-2.5 rounded-md border-2 bg-sheet px-3 text-left',
                   TONE[n.tone ?? 'neutral'],
                   on && 'ring-2 ring-brand',
-                  dim(n) ? 'opacity-30' : n.quiet && 'opacity-60',
+                  // Dimmed, and still readable: at less than this the text fails contrast.
+                  dim(n) ? 'border-dashed opacity-60' : n.quiet && 'opacity-60',
                 )}
               >
                 <Icon className="size-4 shrink-0 text-muted" aria-hidden />

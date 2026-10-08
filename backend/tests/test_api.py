@@ -240,3 +240,17 @@ def test_a_database_from_before_the_rename_is_carried_on(tmp_path, earlier):
     (tmp_path / earlier).write_bytes(b"stray")
     settings.adopt_old_database()
     assert settings.db_path.read_bytes() == b"old"
+
+
+def test_a_budget_larger_than_any_real_one_is_refused(client):
+    body = {
+        "name": "Infra",
+        "max_per_transaction": "300",
+        "daily_budget": "400",
+        "total_budget": "1e308",
+        "auto_approve_below": "20",
+        "allowed_merchants": ["datafeed"],
+        "expires_at": (utcnow() + timedelta(days=1)).isoformat(),
+    }
+    assert client.post("/mandates", json=body).status_code == 422
+    assert client.post("/mandates", json=body | {"total_budget": "1000"}).status_code == 201
