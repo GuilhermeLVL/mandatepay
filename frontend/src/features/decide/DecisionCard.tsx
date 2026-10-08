@@ -125,7 +125,9 @@ export function DecisionCard({
           <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-hold">
             <Clock className="size-4 shrink-0" aria-hidden />
             {t('decide.due', {
-              date: new Date(due).toLocaleDateString(numberLocale(), { day: 'numeric', month: 'long' }),
+              // A day with no time is that day everywhere: read as local midnight it would show
+              // as the day before, west of Greenwich.
+              date: new Date(due).toLocaleDateString(numberLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' }),
             })}
           </p>
         )}

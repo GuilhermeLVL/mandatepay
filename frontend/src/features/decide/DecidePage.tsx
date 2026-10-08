@@ -221,7 +221,7 @@ function Queue({ runs, selectedId }: { runs: Run[]; selectedId?: string }) {
                         <p className="-mt-2 flex items-center gap-1 pb-3 text-xs font-semibold text-hold">
                           <Clock className="size-3" aria-hidden />
                           {t('decide.due', {
-                            date: new Date(paypalDue).toLocaleDateString(numberLocale(), { day: 'numeric', month: 'short' }),
+                            date: new Date(paypalDue).toLocaleDateString(numberLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' }),
                           })}
                         </p>
                       )}
