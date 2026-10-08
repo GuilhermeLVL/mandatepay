@@ -852,6 +852,7 @@ def test_the_catalog_lists_the_fields_a_rule_can_read(client):
         ("recipient.count_30d", "number"),
         ("recipient.sum_7d", "money"),
         ("recipient.sum_30d", "money"),
+        ("recipient.same_amount_30d", "number"),
         ("signals", "bool"),
         ("time.hour", "number"),
         ("time.weekday", "choice"),
@@ -889,8 +890,8 @@ def test_the_catalog_adds_the_custom_fields_seen_on_requests(client):
 
     fields = client.get("/routing/fields").json()["fields"]
     custom = [f for f in fields if f["custom"]]
-    assert len(routing.FIELDS) == 19
-    assert [f["name"] for f in fields[:19]] == [f.name for f in routing.FIELDS]
+    assert len(routing.FIELDS) == 20
+    assert [f["name"] for f in fields[:20]] == [f.name for f in routing.FIELDS]
     assert [(f["name"], f["seen"]) for f in custom] == [
         ("fields.cost_centre", 1),
         ("fields.team", 6),

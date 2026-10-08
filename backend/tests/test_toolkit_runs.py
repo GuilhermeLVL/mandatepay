@@ -117,11 +117,19 @@ def test_a_pending_tool_approval_survives_a_restart(data_dir):
     assert run["status"] == "completed" and outcomes(run) == [("create_order", "executed")]
 
 
-def test_free_form_task_without_a_model_fails_cleanly(client):
-    resp = client.post("/toolkit/runs", json={"task": "please refund me"})
-    run = wait_for(client, resp.json()["id"], "completed", "denied", "failed")
-    assert run["status"] == "failed" and "could not plan" in run["reason"]
-    assert client.post("/toolkit/runs", json={"task": "t", "scenario": "x"}).status_code == 422
+def test_free_form_task_without_a_model_fails_cleanly(data_dir):
+    # No model anywhere, whatever runs on the machine the tests are on: a local model server
+    # that happens to be up would otherwise answer, and the task would not fail.
+    nowhere = "http://127.0.0.1:9"
+    settings = Settings(
+        _env_file=None, data_dir=data_dir, payment_gateway="mock", ollama_base_url=nowhere
+    )
+    with TestClient(create_app(settings)) as client:
+        resp = client.post("/toolkit/runs", json={"task": "please refund me"})
+        run = wait_for(client, resp.json()["id"], "completed", "denied", "failed")
+        assert run["status"] == "failed" and "could not plan" in run["reason"]
+        scripted = {"task": "t", "scenario": "x"}
+        assert client.post("/toolkit/runs", json=scripted).status_code == 422
 
 
 def test_rules_changed_in_the_console_apply_to_new_runs_and_persist(data_dir):

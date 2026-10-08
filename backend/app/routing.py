@@ -70,6 +70,9 @@ TIERS = ("standard", "premium", "enterprise")
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 # A custom field is read as `fields.<key>`.
 CUSTOM = "fields."
+SAME_AMOUNT = "recipient.same_amount_30d"
+# What the recipient was paid in 30 days, amount by amount: what SAME_AMOUNT is counted from.
+_AMOUNTS = "recipient.amounts_30d"
 
 MAX_DEPTH, MAX_TESTS, MAX_CHILDREN, MAX_TEXT, MAX_LIST = 3, 30, 20, 200, 50
 
@@ -104,6 +107,8 @@ FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("recipient.count_30d", "number"),
     FieldSpec("recipient.sum_7d", "money"),
     FieldSpec("recipient.sum_30d", "money"),
+    # How many of the last 30 days' payments to this recipient were for this very amount.
+    FieldSpec(SAME_AMOUNT, "number"),
     FieldSpec("signals", "bool"),
     FieldSpec("time.hour", "number", span=(0, 23)),
     FieldSpec("time.weekday", "choice", WEEKDAYS),
@@ -609,6 +614,7 @@ def _went_through(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any
     """
     rows = [
         {
+            "run": call["run_id"],
             "at": _when(datetime.fromisoformat(call["at"])),
             "recipient": call["subject"],
             "amount": _amount(call["amount"]),
@@ -623,6 +629,7 @@ def _went_through(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any
             paid = event.payload
             rows.append(
                 {
+                    "run": event.run_id,
                     "at": _when(event.ts),
                     "recipient": paid.get("payee"),
                     "amount": _amount(paid.get("amount")),
@@ -642,6 +649,7 @@ def _went_through(events: list[AuditEvent], skip_run: str) -> list[dict[str, Any
             sent = asked[event.run_id]
             rows.append(
                 {
+                    "run": event.run_id,
                     "at": _when(event.ts),
                     "recipient": sent.get("recipient"),
                     "amount": _amount(sent.get("amount")),
@@ -682,6 +690,7 @@ def _recipient_history(rows: list[dict[str, Any]], recipient: str, now: datetime
         "recipient.count_30d": len(within(30)),
         "recipient.sum_7d": total(7),
         "recipient.sum_30d": total(30),
+        _AMOUNTS: [r["amount"] for r in within(30) if r["amount"] is not None],
     }
 
 
@@ -733,6 +742,12 @@ def _history(
 def _read(field: str, facts: dict[str, Any]) -> Any:
     if field.startswith(CUSTOM):
         return facts["fields"].get(field[len(CUSTOM) :])
+    if field == SAME_AMOUNT:
+        # Counted against the amount of this request, so it is worked out when it is read.
+        amount, paid = _amount(facts.get("amount")), facts.get(_AMOUNTS)
+        if amount is None or paid is None:
+            return None
+        return sum(1 for earlier in paid if earlier == amount)
     return facts.get(field)
 
 

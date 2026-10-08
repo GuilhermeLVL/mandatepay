@@ -14,7 +14,7 @@ from paypal_agent_toolkit.shared.configuration import Context
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from app import agents, dossier, evidence, insights, keys, notify, routing, setup
+from app import agents, auditing, dossier, evidence, insights, keys, notify, routing, setup
 from app.catalog import MERCHANTS, OFFERS, SCENARIOS
 from app.config import Settings
 from app.graph.build import Deps, assess
@@ -863,6 +863,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/evidence/verify")
     def verify_evidence(packet: dict[str, Any], request: Request) -> dict:
         return evidence.verify(packet, rt(request).deps.signer.public_key_b64)
+
+    @app.get("/findings")
+    def audit_findings(request: Request) -> dict:
+        """What the tests of the history found, each with the rule it proposes.
+
+        A proposed rule is not saved by this: it comes back to `PUT /routing` like any other,
+        from a person, and is meant to start out only observing.
+        """
+        runtime = rt(request)
+        doc = runtime.get_routing()
+        policy = runtime.toolkit.policy
+        lines = [policy.auto_refund_below, policy.max_amount]
+        lines += [agent.alone_below for agent in runtime.list_agents()]
+        for mandate in runtime.store.list_mandates():
+            if not mandate.revoked:
+                lines += [mandate.auto_approve_below, mandate.max_per_transaction]
+        history = auditing.collect(runtime.store.events())
+        return {
+            "findings": auditing.findings(history, auditing.limits_of(doc, *lines), doc),
+            "tests": auditing.TESTS,
+            "history": {"requests": len(history.asked), "answers": len(history.answers)},
+        }
 
     @app.get("/approvals/insights")
     def approval_insights(request: Request) -> dict:

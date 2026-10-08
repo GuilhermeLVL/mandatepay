@@ -316,6 +316,20 @@ def test_the_guide_for_an_agent_names_the_agent_and_code_that_runs(api):
     assert mcp.send_request(**guide["ask"]["body"])["status"] == "awaiting_approval"
 
 
+def test_the_audit_is_read_through_a_tool_and_its_rule_saved_only_observing(api):
+    api.put("/agents/billing_bot", json={"name": "Billing", "alone_below": "50"})
+    for _ in range(2):
+        mcp.send_request("billing_bot", "Refund order 1182", amount=30, recipient="a@client.com")
+    report = mcp.audit_findings()
+    finding = next(f for f in report["findings"] if f["id"] == "repeats")
+    assert finding["count"] == 1 and finding["backtest"]["alone"] == 1
+    assert [t["id"] for t in report["tests"]][0] == "repeats"
+    rule = finding["rule"]
+    saved = mcp.save_rule(rule["name"], rule["then"], match=rule["match"], observe=True)
+    assert saved["rules"][0]["observe"] is True
+    assert next(f for f in mcp.audit_findings()["findings"] if f["id"] == "repeats")["already"]
+
+
 def test_why_the_api_refused_reaches_the_assistant(api):
     # Only a ToolError's words are passed on; any other failure reads "Error executing tool".
     with pytest.raises(ToolError, match="Tollsign answered 422: .*does not exist$"):
