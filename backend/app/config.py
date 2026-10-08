@@ -64,7 +64,21 @@ class Settings(BaseSettings):
 
     @property
     def db_path(self) -> Path:
-        return self.data_dir / "mandatepay.db"
+        return self.data_dir / "payleash.db"
+
+    def adopt_old_database(self) -> None:
+        """Carry on with a database written before the product was renamed.
+
+        Done once, at startup, and only when there is no database under the new name. The
+        `-wal` and `-shm` files go with it: what was not yet checkpointed is in them.
+        """
+        old = self.data_dir / "mandatepay.db"
+        if self.db_path.exists() or not old.exists():
+            return
+        for suffix in ("-wal", "-shm", ""):
+            part = old.with_name(old.name + suffix)
+            if part.exists():
+                part.rename(self.db_path.with_name(self.db_path.name + suffix))
 
     @property
     def checkpoint_path(self) -> Path:

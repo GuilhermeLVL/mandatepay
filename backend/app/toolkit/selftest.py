@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from app.toolkit.demo import DISPUTE_ID, INVOICE_ID, DemoPayPalAPI
-from mandatepay_guard import Guard, GuardPolicy, Origin, Verdict
+from payleash_guard import Guard, GuardPolicy, Origin, Verdict
 
 STRANGER = "billing@payments-verify.example"
 

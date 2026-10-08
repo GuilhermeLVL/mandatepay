@@ -1,7 +1,7 @@
 [project]
-name = "mandatepay-backend"
+name = "payleash-backend"
 version = "0.1.0"
-description = "MandatePay AI - agentic financial firewall"
+description = "Payleash - agentic financial firewall"
 requires-python = ">=3.12"
 dependencies = [
     "cryptography>=50.0.2",

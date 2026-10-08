@@ -29,7 +29,7 @@ português. Deixe o console em inglês durante a gravação.
 "See a request stop here", que já roda o exemplo do reembolso (cena 4): não clique nele ainda,
 para seguir a ordem do roteiro.
 
-> MandatePay sits between the agent and PayPal. The agent proposes. Fixed rules decide, with no
+> Payleash sits between the agent and PayPal. The agent proposes. Fixed rules decide, with no
 > model involved. Anything outside the rules stops and waits for a person.
 
 ## Cena 3 — O caminho feliz, com dinheiro real de sandbox (0:45 a 1:05)

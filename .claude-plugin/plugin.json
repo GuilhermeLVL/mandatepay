@@ -1,0 +1,18 @@
+{
+  "name": "payleash",
+  "version": "0.1.0",
+  "description": "Put an AI agent behind Payleash: register it, write the rules it is held to, try them, and read what is waiting for a person. Nothing here approves or rejects.",
+  "author": { "name": "Payleash" },
+  "license": "MIT",
+  "keywords": ["payments", "paypal", "agents", "approval", "guardrails", "mcp"],
+  "mcpServers": {
+    "payleash": {
+      "command": "uv",
+      "args": ["run", "--script", "${CLAUDE_PLUGIN_ROOT}/backend/payleash_mcp.py"],
+      "env": {
+        "PAYLEASH_URL": "${PAYLEASH_URL:-http://127.0.0.1:8000}",
+        "PAYLEASH_CODE": "${PAYLEASH_CODE:-}"
+      }
+    }
+  }
+}

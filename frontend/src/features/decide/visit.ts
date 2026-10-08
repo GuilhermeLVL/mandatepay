@@ -1,4 +1,4 @@
-const KEY = 'mandatepay.welcomed'
+const KEY = 'payleash.welcomed'
 
 /** True until the visitor has started something in the console once on this device. */
 export function firstVisit(): boolean {

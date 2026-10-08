@@ -1,0 +1,16 @@
+{
+  "name": "payleash",
+  "owner": {
+    "name": "Payleash"
+  },
+  "metadata": {
+    "description": "Payleash for AI assistants: the tools and skills to put an agent behind rules and a person's approval."
+  },
+  "plugins": [
+    {
+      "name": "payleash",
+      "source": "./",
+      "description": "Put an AI agent behind Payleash: register it, write the rules it is held to, try them, and read what is waiting for a person."
+    }
+  ]
+}

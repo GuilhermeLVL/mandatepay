@@ -9,7 +9,7 @@ export const exact: Record<string, string> = {
   'Audit log': 'Registro de auditoria',
   Sections: 'Seções',
   Language: 'Idioma',
-  'MandatePay, back to the start page': 'MandatePay, voltar à página inicial',
+  'Payleash, back to the start page': 'Payleash, voltar à página inicial',
   'PayPal Sandbox': 'PayPal Sandbox',
   'Simulated payments': 'Pagamentos simulados',
   'Sign in': 'Entrar',
@@ -1077,8 +1077,8 @@ export const exact: Record<string, string> = {
     "Rodar um exemplo",
   "Keys: J and K move through the list. A and R open the answer; nothing is sent until you confirm.":
     "Teclas: J e K percorrem a lista. A e R abrem a resposta; nada é enviado até você confirmar.",
-  "For whoever answers for the money of a business that lets AI agents use its PayPal account. MandatePay stands between the agent and PayPal: what fits your rules goes through on its own, anything unusual waits for you, and what is forbidden never leaves.":
-    "Para quem responde pelo dinheiro de um negócio que deixa agentes de IA usarem a conta PayPal. O MandatePay fica entre o agente e o PayPal: o que cabe nas suas regras passa sozinho, o que foge do normal espera por você, e o que é proibido nunca sai.",
+  "For whoever answers for the money of a business that lets AI agents use its PayPal account. Payleash stands between the agent and PayPal: what fits your rules goes through on its own, anything unusual waits for you, and what is forbidden never leaves.":
+    "Para quem responde pelo dinheiro de um negócio que deixa agentes de IA usarem a conta PayPal. O Payleash fica entre o agente e o PayPal: o que cabe nas suas regras passa sozinho, o que foge do normal espera por você, e o que é proibido nunca sai.",
   "This request is waiting for an answer.":
     "Este pedido está esperando uma resposta.",
   "Yes, approve":
@@ -1160,14 +1160,12 @@ export const exact: Record<string, string> = {
   'Manipulation': 'Manipulação',
   'Purchases': 'Compras',
   'Without the console': 'Sem o console',
-  'Everything this console does goes through the same HTTP API, and an assistant can use it over MCP.': 'Tudo o que este console faz passa pela mesma API HTTP, e um assistente pode usá-la por MCP.',
+  'Everything this console does goes through the same HTTP API.': 'Tudo o que este console faz passa pela mesma API HTTP.',
   'Ways to connect': 'Jeitos de conectar',
   'Send a request': 'Enviar um pedido',
   'What an agent does: hand a task to the rules and read the answer.': 'O que um agente faz: entrega uma tarefa às regras e lê a resposta.',
   'Read and change rules': 'Ler e mudar regras',
   'The same rules this console edits, as one document.': 'As mesmas regras que este console edita, num documento só.',
-  'Connect an assistant': 'Ligar um assistente',
-  'An MCP server that lets an assistant read what is waiting, write rules and run tests. It has no tool that approves or rejects.': 'Um servidor MCP que deixa um assistente ler o que está esperando, escrever regras e rodar testes. Ele não tem ferramenta que aprove ou rejeite.',
   'Copy': 'Copiar',
   'Copied': 'Copiado',
   'An exception was not applied to this request': 'Uma exceção não foi aplicada a este pedido',

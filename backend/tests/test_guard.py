@@ -1,4 +1,4 @@
-"""MandatePay Guard in front of the PayPal Agent Toolkit's `PayPalAPI.run`."""
+"""Payleash Guard in front of the PayPal Agent Toolkit's `PayPalAPI.run`."""
 
 import json
 import threading
@@ -10,9 +10,9 @@ from paypal_agent_toolkit.shared.api import PayPalAPI
 from paypal_agent_toolkit.shared.configuration import Context
 from paypal_agent_toolkit.shared.tools import tools as toolkit_tools
 
-from mandatepay_guard import RISK, Approval, GuardPolicy, Risk, protect, risk_of
-from mandatepay_guard.guard import Guard
-from mandatepay_guard.state import SqliteState
+from payleash_guard import RISK, Approval, GuardPolicy, Risk, protect, risk_of
+from payleash_guard.guard import Guard
+from payleash_guard.state import SqliteState
 
 DISPUTE = {"dispute_id": "PP-D-12345", "note": "customer says item never arrived"}
 ORDER = {

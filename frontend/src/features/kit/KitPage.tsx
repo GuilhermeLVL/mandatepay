@@ -58,7 +58,7 @@ const TEXT = {
     currency: 'USD',
     note: 'The same amount was approved for this merchant a moment ago.',
     button: 'Approve',
-    code: 'curl -X POST http://127.0.0.1:8000/requests -H "Authorization: Bearer $MANDATEPAY_KEY"',
+    code: 'curl -X POST http://127.0.0.1:8000/requests -H "Authorization: Bearer $PAYLEASH_KEY"',
   },
   worst: {
     name: 'Agente-de-contas-a-pagar-da-filial-de-São-José-dos-Campos-e-região-metropolitana-número-2',
@@ -69,7 +69,7 @@ const TEXT = {
     currency: 'BRL',
     note: 'تمت الموافقة على نفس المبلغ لهذا التاجر منذ لحظة — 同一商户刚刚批准过相同金额。 The same amount was approved for this merchant a moment ago, and before that, and before that as well.',
     button: 'Aprovar um valor menor do que o que foi pedido',
-    code: 'curl -X POST http://127.0.0.1:8000/requests -H "Authorization: Bearer $MANDATEPAY_KEY" -H "Content-Type: application/json" -d \'{"agent":"payables","action":"money_out","summary":"Pay invoice INV-2041","amount":"1840.00"}\'',
+    code: 'curl -X POST http://127.0.0.1:8000/requests -H "Authorization: Bearer $PAYLEASH_KEY" -H "Content-Type: application/json" -d \'{"agent":"payables","action":"money_out","summary":"Pay invoice INV-2041","amount":"1840.00"}\'',
   },
 }
 

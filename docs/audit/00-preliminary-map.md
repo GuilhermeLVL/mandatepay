@@ -29,7 +29,7 @@ parts that follow, this section is right.
 - **Translation entries with no source: 94 of 862 by a second count**, searching the frontend
   outside `i18n/` and the backend `.py` and `.json` files; five of those are backend f-string
   reasons. Entries can originate in the backend (`backend/app/catalog.py` labels, reasons in
-  `backend/mandatepay_guard/policy.py`), so a search limited to `frontend/src` overstates the
+  `backend/payleash_guard/policy.py`), so a search limited to `frontend/src` overstates the
   orphans.
 - **The translation test is narrower than part 1 implies.** `i18n.test.ts:85-88` checks that
   `es` and `pt-BR` hold the same keys and patterns; `:90-114` checks only JSX text nodes of the
@@ -58,7 +58,7 @@ parts that follow, this section is right.
 
 # Part 1. Screens, flows and vocabulary
 
-# MandatePay console: fact map for the audit brief
+# Payleash console: fact map for the audit brief
 
 Read-only pass. Nothing was created, edited, started or installed. Every behaviour below was read from code, not observed in a running app.
 
@@ -72,7 +72,7 @@ Repo context: 50 commits, all dated 2026-10-05 and 2026-10-06 (`git log`). The r
 ## 1. Entry sequence
 
 1. **Address with no hash → Landing.** `parse()` returns `console: false` for any hash whose first segment is not `console` (`FE\route.ts:34-36`), and App returns `<Landing>` (`FE\App.tsx:157-159`). Landing shows the brand, language switch and "Open the console" (`FE\Landing.tsx:120-123`), the hero "Let your AI agent pay. / Keep the final say." (`:133-134`), a looping three-story animation (`:30-70`, `:230-277`), "How it works" in three steps (`:158-181`) and a second "Open the console" band (`:184-196`). App's data loading and the live event stream start even while Landing is shown (`FE\App.tsx:76-99` runs before the early return).
-2. **"Open the console" → Intro on a first visit, Inbox otherwise.** `navigate(firstVisit() ? 'intro' : 'home')` (`FE\App.tsx:158`). `firstVisit()` is true while localStorage `mandatepay.welcomed` is null (`FE\Intro.tsx:4-13`).
+2. **"Open the console" → Intro on a first visit, Inbox otherwise.** `navigate(firstVisit() ? 'intro' : 'home')` (`FE\App.tsx:158`). `firstVisit()` is true while localStorage `payleash.welcomed` is null (`FE\Intro.tsx:4-13`).
 3. **Direct arrival at `#console` on a first visit is redirected to `#console/intro`** (`FE\App.tsx:59-62`). This is computed once at mount and only for the `home` view; a first visit straight to `#console/test` gets no welcome.
 4. **Intro (`#console/intro`).** "Welcome", "Agents propose. Rules decide.", three outcomes, a line saying simulated or sandbox, and two buttons (`FE\Intro.tsx:36-95`). "Start" goes to `#console/test`; "Connect my own accounts" goes to `#console/learn/paypal` (`FE\App.tsx:301-305`). The `welcomed` key is written only when one of these two buttons is clicked (`FE\Intro.tsx:15-21`, `:77-90`); leaving through the side bar does not set it. The side bar and top bar are already visible on Intro, with "Test" highlighted (`FE\Sidebar.tsx:26`).
 5. **SignIn is not a screen.** It is an inline form in the console top bar, rendered only when the backend reports `sign_in_required` (`FE\App.tsx:197`; `BE\app\main.py:210-216`). It shows a password field "Approver code" and "Sign in", then "Approving as {name}" and "Sign out" (`FE\SignIn.tsx:29-66`). The console is fully visible without signing in.
@@ -83,11 +83,11 @@ State that controls the sequence:
 | Key | Storage | Effect | Source |
 | :-- | :-- | :-- | :-- |
 | hash `#console[/view[/id]]` | URL | which screen | `FE\route.ts:5-45` |
-| `mandatepay.welcomed` | localStorage | Intro shown or skipped | `FE\Intro.tsx:4` |
-| `mandatepay.lang` | localStorage | language; falls back to browser language | `FE\i18n\index.ts:21-34` |
-| `mandatepay.mode` | localStorage | Test: examples or own test | `FE\TestView.tsx:11-19` |
-| `mandatepay.sidebar` | localStorage | side bar narrow or wide | `FE\Sidebar.tsx:28-36` |
-| `mandatepay.approver-code` | sessionStorage | approver bearer token | `FE\api.ts:19-37` |
+| `payleash.welcomed` | localStorage | Intro shown or skipped | `FE\Intro.tsx:4` |
+| `payleash.lang` | localStorage | language; falls back to browser language | `FE\i18n\index.ts:21-34` |
+| `payleash.mode` | localStorage | Test: examples or own test | `FE\TestView.tsx:11-19` |
+| `payleash.sidebar` | localStorage | side bar narrow or wide | `FE\Sidebar.tsx:28-36` |
+| `payleash.approver-code` | sessionStorage | approver bearer token | `FE\api.ts:19-37` |
 
 ## 2. Screen inventory
 
@@ -346,7 +346,7 @@ Beside these, a support request is an "action" ("PayPal actions the agent asked 
 
 # Part 2. Visual sources of truth
 
-# MandatePay AI console: visual sources of truth and how consistently they are applied (read-only fact map)
+# Payleash console: visual sources of truth and how consistently they are applied (read-only fact map)
 
 **Paths.** ROOT = `.`. Below, `src/` means `ROOT\frontend\src\` and `design/` means `ROOT\design\`. Main files:
 - `.\frontend\src\index.css` (415 lines, the only stylesheet imported)

@@ -2,7 +2,7 @@
 
 Dois subagentes do tipo Explore, um por idioma, cada um com duas imagens de nome neutro. Os dois
 declararam não ter recebido `CLAUDE.md` nem descrição do projeto. Vazamento registrado: o caminho
-da pasta de trabalho, que o ambiente informa, termina em `HackTon\mandatepay`, então o nome do
+da pasta de trabalho, que o ambiente informa, termina em `HackTon\payleash`, então o nome do
 produto e a palavra "hackathon" chegaram a eles. Nenhum dos dois soube o que o produto faz por
 esse caminho. O teste vale, com essa ressalva.
 
@@ -24,7 +24,7 @@ ficou sem resposta.
 ## O que os dois não conseguiram responder (texto deles, resumido)
 
 - **Para quem é.** Nenhuma das duas telas diz. Um leu "negócio ou desenvolvedor", o outro "público técnico".
-- **Quem é o agente e como ele se liga ao produto.** "É um que eu já tenho, um que o MandatePay fornece, ou qualquer um?"
+- **Quem é o agente e como ele se liga ao produto.** "É um que eu já tenho, um que o Payleash fornece, ou qualquer um?"
 - **"O orçamento que você assinou".** Assinou onde, como? Assinatura digital, contrato, um clique?
 - **"Adulterado" (tampered).** Por quem, como se detecta? A segunda tela troca por "Proibido" (Forbidden) e não fica claro se é a mesma coisa.
 - **PayPal** só aparece na segunda tela. A página inicial não cita.
@@ -39,7 +39,7 @@ ficou sem resposta.
 
 ## Termos apontados como jargão (união das duas listas)
 
-"MandatePay" (mandate nunca é explicado); "AI agent" / "Agents propose."; "the console"; "the budget
+"Payleash" (mandate nunca é explicado); "AI agent" / "Agents propose."; "the console"; "the budget
 you signed" / "A signed budget"; "Anything tampered with never leaves."; "10,000 API credits";
 "Checking"; "Every rule passed"; "fixed rules answer"; "The agent never touches PayPal directly.";
 "the agent that buys" / "the agent that answers customers" (dois agentes nunca apresentados);

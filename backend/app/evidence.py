@@ -110,7 +110,7 @@ def _digest(packet: dict[str, Any]) -> str:
 
 def build(run: dict[str, Any], events: list[AuditEvent], signer: Signer) -> dict[str, Any]:
     packet: dict[str, Any] = {
-        "kind": "mandatepay.evidence",
+        "kind": "payleash.evidence",
         "version": VERSION,
         "generated_at": utcnow().isoformat(),
         "run": run,

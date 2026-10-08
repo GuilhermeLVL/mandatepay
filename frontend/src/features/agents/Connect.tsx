@@ -7,7 +7,7 @@ import { CodeBlock, Filter, Section, TextLink } from '@/ui'
 
 // The guard goes in front of the one place every adapter of the PayPal Agent Toolkit calls.
 const PYTHON = `from paypal_agent_toolkit.langchain.toolkit import PayPalToolkit
-from mandatepay_guard import Approval, GuardPolicy, protect
+from payleash_guard import Approval, GuardPolicy, protect
 
 toolkit = PayPalToolkit(client_id, secret, configuration)
 

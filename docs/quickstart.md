@@ -11,8 +11,8 @@ Everything runs in simulated mode: no PayPal account, no model, no API key.
 ## 1. Start the backend
 
 ```bash
-git clone <repository-url> mandatepay
-cd mandatepay/backend
+git clone <repository-url> payleash
+cd payleash/backend
 uv run uvicorn app.main:app --port 8000
 ```
 
@@ -37,7 +37,7 @@ Run the backend as a single process. Pauses and locks are held in memory.
 In a second terminal:
 
 ```bash
-cd mandatepay/frontend
+cd payleash/frontend
 npm install
 npm run dev -- --host 127.0.0.1
 ```
@@ -194,4 +194,4 @@ See [Configuration](configuration.md) for every variable and its default.
 - [Concepts](concepts.md): how a request travels and who decides what.
 - [Rules](rules.md): what the limits and conditional rules mean.
 - [HTTP API](api.md): every endpoint, and [keys](api.md#keys) for your own agents and scripts.
-- [MCP server](mcp.md): configure and test MandatePay from an assistant.
+- [MCP server](mcp.md): configure and test Payleash from an assistant.

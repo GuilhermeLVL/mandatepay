@@ -67,7 +67,7 @@
   <a href="regras.html">Regras</a><a href="acesso.html">Chaves</a><a data-go="agentes" href="#">Agentes</a><a data-go="agentes-novo" href="#">Novo agente</a><a data-go="agentes-ligar" href="#">Ligar</a>
 </div>
 <header class="top">
-  <div class="logo"><i data-lucide="shield-check"></i> MandatePay</div>
+  <div class="logo"><i data-lucide="shield-check"></i> Payleash</div>
   <nav><a href="#">Decidir</a><a href="#">Histórico</a><a href="regras.html">Regras</a><a class="on" href="#">Agentes</a><a href="#">Testar</a></nav>
   <div class="mode">Simulado: nenhum dinheiro real</div>
 </header>
@@ -80,7 +80,7 @@
     <div class="ag"><div class="ic"><i data-lucide="shopping-cart"></i></div><div><b>Compras</b><small>LangGraph · orçamento assinado (AP2)</small></div><div class="chips"><span class="tok b">PayPal: pagamentos</span><span class="tok">1 regra</span><span class="tok">teto US$ 1.000</span></div><div class="n"><b class="num">86</b><small>pedidos · 3 parados</small></div></div>
     <div class="ag"><div class="ic"><i data-lucide="receipt"></i></div><div><b>Cobrança</b><small>sem código · gateway MCP</small></div><div class="chips"><span class="tok b">PayPal: faturas</span><span class="tok hold">só observando</span></div><div class="n"><b class="num">12</b><small>pedidos · 0 parados</small></div></div>
   </div>
-  <p class="note" style="margin:12px 4px">O MandatePay não roda o seu agente. Ele fica entre o agente e o PayPal, e é por isso que funciona com qualquer um.</p>
+  <p class="note" style="margin:12px 4px">O Payleash não roda o seu agente. Ele fica entre o agente e o PayPal, e é por isso que funciona com qualquer um.</p>
 </div></section>
 
 <!-- NOVO -->
@@ -90,7 +90,7 @@
   <div class="way3">
     <a class="card" data-go="agentes-ligar" href="#"><div class="ic"><i data-lucide="plug"></i></div><h3>Já tenho um agente</h3><p>Uma linha no seu código, em qualquer framework.</p></a>
     <a class="card" data-go="agentes-ligar" href="#"><div class="ic"><i data-lucide="waypoints"></i></div><h3>Sem mexer em código</h3><p>Aponte o seu cliente MCP para o nosso endereço em vez do PayPal.</p></a>
-    <a class="card" href="#"><div class="ic"><i data-lucide="sparkles"></i></div><h3>Peça ao assistente</h3><p>Com a skill do MandatePay, o Claude monta o agente e as regras com você.</p></a>
+    <a class="card" href="#"><div class="ic"><i data-lucide="sparkles"></i></div><h3>Peça ao assistente</h3><p>Com a skill do Payleash, o Claude monta o agente e as regras com você.</p></a>
   </div>
 
   <h2 class="grp">Agentes prontos <small>código aberto, já com a guarda ligada e um pacote de regras</small></h2>
@@ -107,33 +107,33 @@
 <!-- LIGAR -->
 <section data-screen="agentes-ligar" hidden><div class="stage" style="max-width:780px">
   <div class="hd"><a class="btn sm" data-go="agentes-novo" href="#"><i data-lucide="arrow-left"></i> Novo agente</a></div>
-  <div class="hd"><div><h1>Suporte ao cliente</h1><p>Baseado no quickstart de atendimento da Anthropic, com a guarda do MandatePay na frente de cada chamada ao PayPal.</p></div></div>
+  <div class="hd"><div><h1>Suporte ao cliente</h1><p>Baseado no quickstart de atendimento da Anthropic, com a guarda do Payleash na frente de cada chamada ao PayPal.</p></div></div>
   <div class="card steps">
     <div class="blk"><h2>Baixe o agente</h2>
-<pre>npx create-mandatepay-agent suporte --template support --sdk claude</pre>
+<pre>npx create-payleash-agent suporte --template support --sdk claude</pre>
       <p class="note">Cria uma pasta com o agente, a skill de atendimento e um <span class="mono">.env</span> já com a chave deste agente.</p></div>
     <div class="blk"><h2>Ou ligue o que você já tem</h2>
       <div class="seg"><a class="on" data-show="#f-claude" data-hide=".fs" href="#">Claude Agent SDK</a><a data-show="#f-oai" data-hide=".fs" href="#">OpenAI Agents</a><a data-show="#f-lg" data-hide=".fs" href="#">LangGraph</a><a data-show="#f-ai" data-hide=".fs" href="#">Vercel AI SDK</a><a data-show="#f-mcp" data-hide=".fs" href="#">Só MCP</a></div>
 <pre class="fs" id="f-claude">from claude_agent_sdk import ClaudeAgentOptions
-from mandatepay.claude import guard
+from payleash.claude import guard
 
 options = ClaudeAgentOptions(
     mcp_servers={"paypal": PAYPAL_MCP},
     <b>hooks={"PreToolUse": [guard()]},</b>   <i># passa pelas suas regras</i>
 )</pre>
 <pre class="fs" id="f-oai" hidden>from agents import Agent
-from mandatepay.openai import guarded
+from payleash.openai import guarded
 
 agent = Agent(name="Suporte", tools=<b>guarded(paypal_tools)</b>)</pre>
-<pre class="fs" id="f-lg" hidden>from mandatepay.langgraph import guarded_tool_node
+<pre class="fs" id="f-lg" hidden>from payleash.langgraph import guarded_tool_node
 
 graph.add_node("tools", <b>guarded_tool_node(paypal_tools)</b>)
 <i># um pedido parado vira um interrupt() do próprio LangGraph</i></pre>
-<pre class="fs" id="f-ai" hidden>import { guarded } from 'mandatepay/ai-sdk'
+<pre class="fs" id="f-ai" hidden>import { guarded } from 'payleash/ai-sdk'
 
 const result = await generateText({ model, tools: <b>guarded(paypalTools)</b> })</pre>
 <pre class="fs" id="f-mcp" hidden><i># Sem código: troque o endereço do PayPal pelo do gateway.</i>
-claude mcp add --transport http paypal <b>https://gateway.mandatepay.example/paypal</b>
+claude mcp add --transport http paypal <b>https://gateway.payleash.example/paypal</b>
 <i># As ferramentas são as mesmas do PayPal; cada chamada passa pelas regras antes.</i></pre>
       <p class="note">Em todos os casos, um pedido parado devolve ao agente “esperando uma pessoa”, e a resposta volta sozinha quando alguém decide.</p></div>
     <div class="blk"><h2>Regras que entram junto</h2>

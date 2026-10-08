@@ -170,7 +170,7 @@ function TestLine({
           fit
           aria-label={tr('Name of your field')}
           translate="no"
-          list="mandatepay-custom-fields"
+          list="payleash-custom-fields"
           value={test.field.slice(CUSTOM_PREFIX.length)}
           onChange={(e) =>
             onChange({ ...test, field: CUSTOM_PREFIX + e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })
@@ -263,7 +263,7 @@ export function ConditionRows({
   const customs = catalog.filter((f) => f.custom)
   return (
     <div className="flex flex-col gap-2">
-      <datalist id="mandatepay-custom-fields">
+      <datalist id="payleash-custom-fields">
         {customs.map((f) => (
           <option key={f.name} value={f.name.slice(CUSTOM_PREFIX.length)} />
         ))}

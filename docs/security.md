@@ -1,6 +1,6 @@
 # Security
 
-This page states what MandatePay defends against, what it guarantees, how to check its
+This page states what Payleash defends against, what it guarantees, how to check its
 signatures and its log yourself, and where the guarantees end.
 
 ## Threat model
@@ -31,18 +31,18 @@ signatures and its log yourself, and where the guarantees end.
    stranger.
 3. Without a control in between, the proposal reaches PayPal.
 
-MandatePay does not try to stop step 2. It assumes the agent can be talked into anything, and
+Payleash does not try to stop step 2. It assumes the agent can be talked into anything, and
 places a deterministic check at step 3.
 
 ## What the rules guarantee
 
-These hold for requests that go through MandatePay. Each one names where the code enforces it.
+These hold for requests that go through Payleash. Each one names where the code enforces it.
 
 ### For both agents
 
 | Guarantee | Where |
 | :-- | :-- |
-| No model takes part in a decision. | `backend/app/policy/engine.py`, `backend/mandatepay_guard/policy.py`, `backend/app/routing.py` |
+| No model takes part in a decision. | `backend/app/policy/engine.py`, `backend/payleash_guard/policy.py`, `backend/app/routing.py` |
 | A DENY cannot be approved by anyone. | Graphs in `backend/app/graph/build.py` and `backend/app/toolkit/graph.py` route DENY to the end. |
 | A paused request survives a restart and resumes without repeating earlier steps. | LangGraph checkpoints in `checkpoints.db`; guard state in `guard.db`. |
 | A run the server was stopped in the middle of is not left hanging. One whose answer had been claimed and not yet applied waits again (`run_recovered` in the log); one that was working is marked `failed`, with the reason `The server stopped while this run was working.` | `Runtime.recover`, at startup |
@@ -130,7 +130,7 @@ threshold, it needs a person.
 | An approval is good only for the call id and the facts fingerprint the person was shown. | `Guard._refusal` |
 | A repeated identical call inside a run returns the first result. Each real call carries a `PayPal-Request-Id`. | `Guard.execute`, `_send_request_ids` |
 | Only a 4xx answer from PayPal is reported as "did not happen". Anything else is reported as unknown. | `Guard._perform` |
-| A tool the guard has not classified is treated as `money_out`. | `backend/mandatepay_guard/catalog.py` |
+| A tool the guard has not classified is treated as `money_out`. | `backend/payleash_guard/catalog.py` |
 | A conditional rule cannot lift a DENY, and an `allow` exception does not apply to an unconfirmed, off-record or manipulated-looking request; the rules below it are then tried. | `backend/app/routing.py` |
 | An `allow` exception names its actions and a maximum amount, or it is not saved. | `Rule` in `backend/app/routing.py` |
 | A blocked call returns a result that tells the model not to retry. | `Guard._blocked` |
@@ -354,7 +354,7 @@ because a packet holds the entries of one run only.
 
 ### Rules
 
-- **A request of a registered agent is the agent's own word.** MandatePay does not execute
+- **A request of a registered agent is the agent's own word.** Payleash does not execute
   it and checks none of it with the payment account: the amount, the recipient and the class
   of action are what the agent wrote. An agent that asks for one thing and does another is
   not stopped here. The same goes for what it leaves out: without `message` there is no
@@ -372,7 +372,7 @@ because a packet holds the entries of one run only.
   never interpolated into anything that is executed; no rule can read them; only
   `executed`/`failed` reaches the CSV export, and every CSV cell is defused. An agent can
   report `executed: true` for something it never did, or report nothing.
-- **A yes for a smaller amount is a record, not an enforcement.** MandatePay executes nothing
+- **A yes for a smaller amount is a record, not an enforcement.** Payleash executes nothing
   for a registered agent: the agent has to read `approved_amount`. One that only checks for
   `completed` pays what it asked. The rules are not run again for the smaller amount, so a
   rule that treats small amounts more strictly does not get a second look.
@@ -435,6 +435,8 @@ because a packet holds the entries of one run only.
   from this server.
 - **An assistant connected through MCP reads untrusted text** (tasks, customer messages) and,
   with an approver code or a key that has `rules:write`, can change rules. The MCP server has no
-  tool to approve. Treat its rule changes as you
+  tool to approve. Run with `--http` it has no sign-in of its own: it passes each caller's
+  `Authorization` header to the backend, and lends its own credential only to callers on the
+  same machine. Treat its rule changes as you
   would any change proposed by an agent: they are logged as `routing_changed` and
   `guard_policy_changed`.

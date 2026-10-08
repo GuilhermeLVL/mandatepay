@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator, model_v
 from app import dossier
 from app.catalog import MERCHANTS
 from app.schemas import FIELD_KEY, AuditEvent, new_id, utcnow
-from mandatepay_guard import Risk
+from payleash_guard import Risk
 
 log = logging.getLogger(__name__)
 

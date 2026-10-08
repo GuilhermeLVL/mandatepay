@@ -20,9 +20,9 @@ from app.planner import model_usage
 from app.schemas import RunStatus
 from app.store import Store
 from app.toolkit.demo import SCENARIOS, custom_calls
-from mandatepay_guard import Approval, Guard, GuardPolicy, Risk, ToolCall, Verdict
-from mandatepay_guard.guard import Runner
-from mandatepay_guard.state import GuardState
+from payleash_guard import Approval, Guard, GuardPolicy, Risk, ToolCall, Verdict
+from payleash_guard.guard import Runner
+from payleash_guard.state import GuardState
 
 MAX_CALLS = 6
 

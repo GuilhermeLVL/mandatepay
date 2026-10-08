@@ -4,7 +4,7 @@ This page describes the rules as the code implements them. There are three sets:
 
 | Set | Applies to | Where it lives | How you change it |
 | :-- | :-- | :-- | :-- |
-| [Support agent policy](#support-agent-policy) | Every PayPal tool call of the support agent | `backend/mandatepay_guard/policy.py` | `PUT /toolkit/policy` |
+| [Support agent policy](#support-agent-policy) | Every PayPal tool call of the support agent | `backend/payleash_guard/policy.py` | `PUT /toolkit/policy` |
 | [Conditional rules](#conditional-rules) | Support agent calls, and payments of the buying agent | `backend/app/routing.py` | `PUT /routing` |
 | [Mandate limits](#mandate-limits) | Payments of the buying agent | `backend/app/policy/engine.py` | `POST /mandates` (a new signed budget) |
 

@@ -5,8 +5,9 @@ from typing import get_args
 
 import pytest
 from fastapi.testclient import TestClient
+from mcp.server.mcpserver.exceptions import ToolError
 
-import mandatepay_mcp as mcp
+import payleash_mcp as mcp
 from app.config import Settings
 from app.main import create_app
 
@@ -60,9 +61,9 @@ def test_a_company_can_be_set_up_and_tried_through_the_tools(api):
 
 
 def test_a_change_the_api_refuses_is_reported_not_swallowed(api):
-    with pytest.raises(RuntimeError, match="does not exist"):
+    with pytest.raises(ToolError, match="does not exist"):
         mcp.save_rule(name="x", then="review", route=[{"group": "Nobody", "approvals": 1}])
-    with pytest.raises(RuntimeError, match="422"):
+    with pytest.raises(ToolError, match="422"):
         mcp.remove_group("Finance")  # a demo rule still routes to it
 
 
@@ -70,7 +71,7 @@ def test_a_rule_about_purchases_can_be_saved_and_an_unbounded_exception_cannot(a
     assert "payment" in get_args(mcp.Action)  # what an assistant is told it may pass
     rules = mcp.save_rule(name="Payments over 100 wait", then="review", actions=["payment"])
     assert rules["rules"][0]["when"]["actions"] == ["payment"]
-    with pytest.raises(RuntimeError, match="name its actions and a maximum amount"):
+    with pytest.raises(ToolError, match="name its actions and a maximum amount"):
         mcp.save_rule(name="Anything goes", then="allow", tiers=["enterprise"])
     mcp.save_rule(name="Small refunds", then="allow", actions=["money_out"], amount_max=30)
 
@@ -88,11 +89,11 @@ def test_with_sign_in_on_the_tools_work_only_with_a_code(tmp_path, monkeypatch):
     )
     with TestClient(create_app(settings)) as client:
         monkeypatch.setattr(mcp, "http", client)
-        with pytest.raises(RuntimeError, match="401"):
+        with pytest.raises(ToolError, match="401"):
             mcp.status()
-        with pytest.raises(RuntimeError, match="401"):
+        with pytest.raises(ToolError, match="401"):
             mcp.preview_purchase("api-credits-10k")
-        # What MANDATEPAY_CODE does: the code goes with every request, reads included.
+        # What PAYLEASH_CODE does: the code goes with every request, reads included.
         client.headers["Authorization"] = "Bearer secret"
         assert mcp.status()["waiting_for_a_person"] == 0
         assert mcp.get_rules()["rules"]
@@ -110,14 +111,14 @@ def test_with_sign_in_on_the_tools_work_with_a_key_inside_its_scopes(tmp_path, m
         person = {"Authorization": "Bearer secret"}
         body = {"name": "assistant", "scopes": ["rules:read", "requests:read"]}
         key = client.post("/keys", json=body, headers=person).json()
-        # What MANDATEPAY_CODE does with a key in it: the same header, held to the key's scopes.
+        # What PAYLEASH_CODE does with a key in it: the same header, held to the key's scopes.
         client.headers["Authorization"] = f"Bearer {key['secret']}"
         assert mcp.status()["waiting_for_a_person"] == 0
         assert mcp.get_rules()["rules"]
         assert mcp.verify_audit_log()["valid"] is True
-        with pytest.raises(RuntimeError, match="403.*rules:write"):
+        with pytest.raises(ToolError, match="403.*rules:write"):
             mcp.set_observe_only(True)
-        with pytest.raises(RuntimeError, match="403.*requests:write"):
+        with pytest.raises(ToolError, match="403.*requests:write"):
             mcp.preview_purchase("api-credits-10k")
 
 
@@ -178,7 +179,7 @@ def test_open_conditions_can_be_written_tried_and_explained_through_the_tools(ap
         observe=True,
     )
     assert rules["rules"][0]["match"] == night and rules["rules"][0]["observe"] is True
-    with pytest.raises(RuntimeError, match="tests a field that does not exist: channel"):
+    with pytest.raises(ToolError, match="tests a field that does not exist: channel"):
         mcp.save_rule(name="x", then="deny", match={"field": "channel", "op": "is", "value": "a"})
     # An exception may take its bounds from the top of the tree.
     bounded = {
@@ -234,9 +235,9 @@ def test_an_agent_is_registered_and_asks_through_the_tools(api):
     assert waiting["route"] == [{"group": "Finance", "approvals": 2}] and waiting["reasons"]
     assert mcp.get_dossier(big["id"])["subject"]["id"] == "a@acme.example"
 
-    with pytest.raises(RuntimeError, match="404"):
+    with pytest.raises(ToolError, match="404"):
         mcp.send_request("nobody", "x")
-    with pytest.raises(RuntimeError, match="422"):
+    with pytest.raises(ToolError, match="422"):
         mcp.save_agent("support", "x")
     assert mcp.remove_agent("payables")["id"] == "payables"
     assert mcp.list_agents() == {"agents": []}
@@ -269,7 +270,7 @@ def test_an_outcome_is_reported_through_the_tools_and_nothing_is_sent_again(api)
     assert done["outcome"]["error"] == "bank declined"
     assert done["outcome"]["usage"]["duration_ms"] == 900
     assert mcp.get_run(paid["id"])["outcome"] == done["outcome"]
-    with pytest.raises(RuntimeError, match="409"):
+    with pytest.raises(ToolError, match="409"):
         mcp.report_outcome(paid["id"], executed=True)
 
     # A copy a person made through the API shows up as one in what is waiting.
@@ -277,3 +278,45 @@ def test_an_outcome_is_reported_through_the_tools_and_nothing_is_sent_again(api)
     [waiting] = mcp.list_waiting()
     assert waiting["run_id"] == copy["id"] and waiting["rerun_of"] == paid["id"]
     assert waiting["rerun_by"] == "gui" and waiting["forwards"] == []
+
+
+def test_over_http_each_caller_is_held_to_the_credential_it_sent(tmp_path, monkeypatch):
+    settings = Settings(
+        _env_file=None, data_dir=tmp_path, payment_gateway="mock", approvers="ana:secret"
+    )
+    with TestClient(create_app(settings)) as client:
+        monkeypatch.setattr(mcp, "http", client)
+        # What the server was started with: an approver code, good for everything.
+        client.headers["Authorization"] = "Bearer secret"
+        body = {"name": "assistant", "scopes": ["rules:read", "requests:read"]}
+        key = client.post("/keys", json=body).json()
+
+        token = mcp._sent.set(f"Bearer {key['secret']}")
+        try:
+            assert mcp.get_rules()["rules"]
+            with pytest.raises(ToolError, match="403.*rules:write"):
+                mcp.set_observe_only(True)
+        finally:
+            mcp._sent.reset(token)
+        # A caller that sent nothing borrows the server's code on this machine, and only there.
+        assert mcp.set_observe_only(False) == {"observe_only": False}
+        monkeypatch.setattr(mcp, "_lend_code", False)
+        with pytest.raises(ToolError, match="401"):
+            mcp.get_rules()
+
+
+def test_the_guide_for_an_agent_names_the_agent_and_code_that_runs(api):
+    assert mcp.agent_guide("billing_bot")["registered"] is False
+    mcp.save_agent("billing_bot", "Billing bot", alone_below=50)
+    guide = mcp.agent_guide("billing_bot")
+    assert guide["registered"] is True and guide["register_with"] is None
+    assert guide["ask"]["body"]["agent"] == "billing_bot"
+    compile(guide["python"], "guide", "exec")
+    # What the guide says to send is what the server takes.
+    assert mcp.send_request(**guide["ask"]["body"])["status"] == "awaiting_approval"
+
+
+def test_why_the_api_refused_reaches_the_assistant(api):
+    # Only a ToolError's words are passed on; any other failure reads "Error executing tool".
+    with pytest.raises(ToolError, match="Payleash answered 422: .*does not exist$"):
+        asyncio.run(mcp.server.call_tool("remove_group", {"name": "Finance"}))

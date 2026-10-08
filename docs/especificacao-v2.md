@@ -1,4 +1,4 @@
-# MandatePay — especificação da versão 2
+# Payleash — especificação da versão 2
 
 Estado de cada item: **feito** (com teste), **nesta rodada** (em construção agora) ou **depois**.
 

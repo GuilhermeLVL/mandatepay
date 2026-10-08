@@ -22,6 +22,7 @@ import {
   TextLink,
   toast,
 } from '@/ui'
+import { Assistants } from './Assistants'
 import { Keys } from './Keys'
 
 // The copy here is looked up with `tr` (checked by i18n/phrases.test.ts).
@@ -228,24 +229,16 @@ curl ${api_()}/approvals   # what stopped for a person`,
 curl -X PUT ${api_()}/routing \\
   -H "Content-Type: application/json" -d @rules.json`,
   },
-  assistant: {
-    label: 'Connect an assistant',
-    intro:
-      'An MCP server that lets an assistant read what is waiting, write rules and run tests. It has no tool that approves or rejects.',
-    code: () => `claude mcp add mandatepay \\
-  --env MANDATEPAY_URL=${api_()} \\
-  -- uv run --directory /path/to/mandatepay/backend python mandatepay_mcp.py`,
-  },
 } as const
 type Way = keyof typeof WAYS
 
-/** The three ways to use the server without this console, each ready to copy. */
+/** The two ways to call the server from a program, each ready to copy. */
 function WithoutConsole({ signIn }: { signIn: boolean }) {
   const [way, setWay] = useState<Way>('agent')
   return (
     <Section
       title={tr('Without the console')}
-      lead={tr('Everything this console does goes through the same HTTP API, and an assistant can use it over MCP.')}
+      lead={tr('Everything this console does goes through the same HTTP API.')}
     >
       <Filter
         label={tr('Ways to connect')}
@@ -254,7 +247,7 @@ function WithoutConsole({ signIn }: { signIn: boolean }) {
         options={(Object.keys(WAYS) as Way[]).map((id) => ({ id, label: tr(WAYS[id].label) }))}
       />
       <p className="max-w-prose text-sm text-muted">{tr(WAYS[way].intro)}</p>
-      <CodeBlock code={WAYS[way].code()} label={way === 'assistant' ? 'MCP' : 'curl'} />
+      <CodeBlock code={WAYS[way].code()} label="curl" />
       <p className="max-w-prose text-xs text-muted">
         {tr(
           signIn
@@ -323,6 +316,9 @@ export function SettingsPage() {
             <Connections setup={data} />
             <Card className="px-5 py-6 sm:px-8">
               <Keys />
+            </Card>
+            <Card className="px-5 py-6 sm:px-8">
+              <Assistants signIn={data.people.sign_in} />
             </Card>
             <Card className="px-5 py-6 sm:px-8">
               <WithoutConsole signIn={data.people.sign_in} />

@@ -1,4 +1,4 @@
-# MandatePay AI
+# Payleash
 
 Financial firewall between an AI agent and a payment API: the agent proposes a `SpendIntent`,
 deterministic rules decide ALLOW / REVIEW / DENY, REVIEW pauses the LangGraph run until a human

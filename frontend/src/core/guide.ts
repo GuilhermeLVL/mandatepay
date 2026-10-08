@@ -350,7 +350,7 @@ export const TOPICS: Topic[] = [
               'O seu agente pergunta antes de cada ação com uma chamada, dizendo o que quer fazer, quanto, para quem, e os campos do seu negócio que as regras leem. A resposta é sim, não ou espere. Este servidor julga e guarda o registro; o seu sistema executa a ação e pode informar depois o que aconteceu.',
               'Tu agente pregunta antes de cada acción con una llamada, diciendo lo que quiere hacer, cuánto, a quién, y los campos de tu negocio que leen las reglas. La respuesta es sí, no o espera. Este servidor juzga y guarda el registro; tu propio sistema ejecuta la acción y puede informar después de lo que pasó.',
             ),
-            code: 'curl -X POST http://127.0.0.1:8000/requests \\\n  -H "Authorization: Bearer $MANDATEPAY_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d \'{"agent": "payables", "action": "money_out", "summary": "Pay invoice INV-2041", "amount": "1840.00", "recipient": "billing@acme.example", "fields": {"invoice_number": "INV-2041"}}\'',
+            code: 'curl -X POST http://127.0.0.1:8000/requests \\\n  -H "Authorization: Bearer $PAYLEASH_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d \'{"agent": "payables", "action": "money_out", "summary": "Pay invoice INV-2041", "amount": "1840.00", "recipient": "billing@acme.example", "fields": {"invoice_number": "INV-2041"}}\'',
           },
         ],
       },
@@ -732,9 +732,9 @@ export const TOPICS: Topic[] = [
     id: 'mcp',
     title: t('Use it from an AI assistant', 'Use a partir de um assistente de IA', 'Úsalo desde un asistente de IA'),
     lead: t(
-      'An assistant that speaks MCP (Claude Desktop, Claude Code, Cursor and others) can set up rules, groups and customers and run test cases for you.',
-      'Um assistente que fala MCP (Claude Desktop, Claude Code, Cursor e outros) pode configurar regras, grupos e clientes e rodar casos de teste para você.',
-      'Un asistente que habla MCP (Claude Desktop, Claude Code, Cursor y otros) puede configurar reglas, grupos y clientes y ejecutar casos de prueba por ti.',
+      'An assistant that speaks MCP (Claude Code, Cursor, VS Code, LM Studio and others, on a hosted model or on one running on your machine) can set up rules, groups and customers, run test cases and put your own agent behind the rules.',
+      'Um assistente que fala MCP (Claude Code, Cursor, VS Code, LM Studio e outros, com um modelo hospedado ou com um rodando na sua máquina) pode configurar regras, grupos e clientes, rodar casos de teste e colocar o seu agente atrás das regras.',
+      'Un asistente que habla MCP (Claude Code, Cursor, VS Code, LM Studio y otros, con un modelo alojado o con uno en tu máquina) puede configurar reglas, grupos y clientes, ejecutar casos de prueba y poner tu agente detrás de las reglas.',
     ),
     time: t('5 minutes', '5 minutos', '5 minutos'),
     parts: [
@@ -742,17 +742,24 @@ export const TOPICS: Topic[] = [
         steps: [
           {
             text: t(
-              "Add this to your assistant's MCP settings, with the real path to the backend folder, and keep the backend running.",
-              'Acrescente isto às configurações de MCP do seu assistente, com o caminho real da pasta backend, e mantenha o backend rodando.',
-              'Añade esto a la configuración de MCP de tu asistente, con la ruta real de la carpeta backend, y mantén el backend en marcha.',
+              'Open Connections and find "Connect an AI assistant". Choose your assistant and copy the block: it already carries the address of this server. Put the real path of the project in it and keep the backend running.',
+              'Abra Conexões e procure "Conectar um assistente de IA". Escolha o seu assistente e copie o bloco: ele já traz o endereço deste servidor. Troque pelo caminho real do projeto e mantenha o backend rodando.',
+              'Abre Conexiones y busca "Conectar un asistente de IA". Elige tu asistente y copia el bloque: ya trae la dirección de este servidor. Pon la ruta real del proyecto y mantén el backend en marcha.',
             ),
-            code: '{\n  "mcpServers": {\n    "mandatepay": {\n      "command": "uv",\n      "args": ["run", "--directory", "/path/to/mandatepay/backend", "python", "mandatepay_mcp.py"],\n      "env": { "MANDATEPAY_URL": "http://127.0.0.1:8000" }\n    }\n  }\n}',
+            code: '{\n  "mcpServers": {\n    "payleash": {\n      "command": "uv",\n      "args": ["run", "--script", "/path/to/payleash/backend/payleash_mcp.py"],\n      "env": { "PAYLEASH_URL": "http://127.0.0.1:8000" }\n    }\n  }\n}',
           },
           {
             text: t(
               'Ask in plain words, for example: "Create a finance group with Ana and Rui and require two of them for refunds above $100, then show me what happens to a $150 refund".',
               'Peça em palavras comuns, por exemplo: "Crie um grupo financeiro com Ana e Rui e exija dois deles para reembolsos acima de US$ 100, depois me mostre o que acontece com um reembolso de US$ 150".',
               'Pide con palabras normales, por ejemplo: "Crea un grupo de finanzas con Ana y Rui y exige a dos de ellos para reembolsos de más de US$ 100, luego muéstrame qué pasa con un reembolso de US$ 150".',
+            ),
+          },
+          {
+            text: t(
+              'To put an agent you wrote behind the rules, open its code in the assistant and ask: "Make this agent ask Payleash before it refunds anyone". The assistant registers the agent, adds the call to your code and tries a few requests. You create the key for the agent, in Connections.',
+              'Para colocar um agente seu atrás das regras, abra o código dele no assistente e peça: "Faça este agente perguntar ao Payleash antes de reembolsar alguém". O assistente registra o agente, acrescenta a chamada no seu código e testa alguns pedidos. A chave do agente quem cria é você, em Conexões.',
+              'Para poner un agente tuyo detrás de las reglas, abre su código en el asistente y pide: "Haz que este agente pregunte a Payleash antes de reembolsar a alguien". El asistente registra el agente, añade la llamada a tu código y prueba algunas solicitudes. La clave del agente la creas tú, en Conexiones.',
             ),
           },
         ],

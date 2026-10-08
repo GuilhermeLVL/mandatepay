@@ -58,8 +58,8 @@ from app.toolkit.demo import POLICY, DemoPayPalAPI, HybridAPI, custom_calls
 from app.toolkit.demo import SCENARIOS as TOOLKIT_SCENARIOS
 from app.toolkit.graph import ToolkitDeps
 from app.toolkit.planner import ToolkitPlanner
-from mandatepay_guard import RISK, Guard, GuardPolicy
-from mandatepay_guard.state import SqliteState
+from payleash_guard import RISK, Guard, GuardPolicy
+from payleash_guard.state import SqliteState
 
 
 class SetupCheck(BaseModel):
@@ -157,6 +157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         signer = Signer.load_or_create(settings.signing_key_path)
+        settings.adopt_old_database()
         store = Store(settings.db_path, signer)
         gateway = make_gateway(settings)
         deps = Deps(
@@ -216,7 +217,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         fall through to an open server would hide that it stopped working.
         """
         sent = bearer(request)
-        if not sent.startswith(keys.PREFIX):
+        if not sent.startswith(keys.PREFIXES):
             return None
         store = request.app.state.runtime.store
         key = store.find_key(keys.digest(sent))
@@ -295,7 +296,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             require_approver(request)
 
     app = FastAPI(
-        title="MandatePay AI", version="0.1.0", lifespan=lifespan, dependencies=[Depends(gate)]
+        title="Payleash", version="0.1.0", lifespan=lifespan, dependencies=[Depends(gate)]
     )
     app.add_middleware(
         CORSMiddleware,
@@ -697,7 +698,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ),
             ]
             writer.writerow([cell(v) for v in row])
-        headers = {"Content-Disposition": 'attachment; filename="mandatepay-history.csv"'}
+        headers = {"Content-Disposition": 'attachment; filename="payleash-history.csv"'}
         return Response(out.getvalue(), media_type="text/csv", headers=headers)
 
     @app.post("/toolkit/preview")

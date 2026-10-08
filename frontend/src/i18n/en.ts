@@ -20,7 +20,7 @@ export const en = {
 
   // The frame around every screen
   'shell.skip': 'Skip to the content',
-  'shell.home': 'MandatePay, back to the start page',
+  'shell.home': 'Payleash, back to the start page',
   'shell.sections': 'Sections',
   'shell.more': 'More',
   'nav.decide': 'Decide',
@@ -451,7 +451,33 @@ export const en = {
   'landing.story.3.label': 'Blocked',
   'landing.story.3.line': 'A hidden instruction on the page changed the payee. No money moved.',
   'landing.lead':
-    'For whoever answers for the money of a business that lets AI agents use its PayPal account. MandatePay stands between the agent and PayPal: what fits your rules goes through on its own, anything unusual waits for you, and what is forbidden never leaves.',
+    'For whoever answers for the money of a business that lets AI agents use its PayPal account. Payleash stands between the agent and PayPal: what fits your rules goes through on its own, anything unusual waits for you, and what is forbidden never leaves.',
+
+  // Connections: an AI assistant over MCP
+  'settings.assistant.title': 'Connect an AI assistant',
+  'settings.assistant.lead':
+    'An assistant in your editor, or a model running on your machine, can set this server up, write rules, try them and put your own agents behind them. It has no tool that approves or rejects: that stays with a person.',
+  'settings.assistant.choose': 'Which assistant',
+  'settings.assistant.shared': 'Cursor, LM Studio, Claude Desktop',
+  'settings.assistant.http': 'By address',
+  'settings.assistant.claude.intro':
+    'The first command adds the tools. The other two add the plugin instead: the same tools plus three skills (put an agent behind the rules, write a rule, what is waiting).',
+  'settings.assistant.shared.intro':
+    'These apps, and Cline, Windsurf and Gemini CLI, read the same block. Paste it into the MCP settings file of the app.',
+  'settings.assistant.vscode.intro':
+    'Save it as .vscode/mcp.json in your project. Copilot\'s agent mode then lists the tools.',
+  'settings.assistant.codex.intro': 'Add it to ~/.codex/config.toml.',
+  'settings.assistant.http.intro':
+    'For an app that asks for an address instead of a command, and for several assistants sharing one server. Start it once, then give each assistant the address in the last line.',
+  'settings.assistant.path':
+    '/path/to/payleash is the folder with this project. The assistant\'s machine needs uv and nothing else: the command installs what the tools use, apart from the server\'s.',
+  'settings.assistant.local':
+    'A model on your machine (Ollama, LM Studio, llama.cpp) connects the same way: it is the app around the model that speaks MCP. Pick one that calls tools reliably.',
+  'settings.assistant.key.on':
+    'Sign-in is on: create a key above and put it in PAYLEASH_CODE. The assistant can then do what the key\'s scopes allow and no more.',
+  'settings.assistant.key.off':
+    'Sign-in is off, so no key is needed. To limit what the assistant may do, create a key above and put it in PAYLEASH_CODE.',
+  'settings.assistant.guide': 'What to ask it, step by step',
 
   // The component kit (development only)
   'kit.title': 'Component kit',

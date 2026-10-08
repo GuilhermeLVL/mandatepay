@@ -1,6 +1,6 @@
-# MandatePay documentation
+# Payleash documentation
 
-MandatePay is a control layer between AI agents and a PayPal account. These pages describe the
+Payleash is a control layer between AI agents and a PayPal account. These pages describe the
 product as the code implements it today.
 
 ## Get started
@@ -44,7 +44,7 @@ When they do, the pages above follow the code.
 | :-- | :-- |
 | [spec.md](spec.md) | First scope of the project. |
 | [especificacao-v2.md](especificacao-v2.md) | Requirements for customers, groups and conditional rules (Portuguese). |
-| [guard.md](guard.md) | Notes on the `mandatepay_guard` package and what the PayPal Agent Toolkit lacks. |
+| [guard.md](guard.md) | Notes on the `payleash_guard` package and what the PayPal Agent Toolkit lacks. |
 | [eval-injection.md](eval-injection.md) | Results of the prompt-injection evaluation against hosted models. |
 | [backlog.md](backlog.md) | What was left to do. |
 | [devpost-draft.md](devpost-draft.md) | Draft of the hackathon submission. |

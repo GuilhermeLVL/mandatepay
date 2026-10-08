@@ -68,7 +68,7 @@ def url_of(path: str) -> str:
 def test_creating_a_key_returns_the_secret_once_and_nothing_keeps_it(client, tmp_path):
     key = make(client, "ci", ["rules:read"])
     secret = key["secret"]
-    assert secret.startswith("mp_test_") and len(secret) > 40
+    assert secret.startswith("pl_test_") and len(secret) > 40
     assert key["id"].startswith("key_")
     assert key["prefix"] == secret[:12] and key["last4"] == secret[-4:]
     assert key["status"] == "active" and key["scopes"] == ["rules:read"]
@@ -83,7 +83,7 @@ def test_creating_a_key_returns_the_secret_once_and_nothing_keeps_it(client, tmp
     # Not in the list, not in the log, not in the database: only its hash is stored.
     assert secret not in listed.text
     assert secret not in client.get("/audit").text
-    assert secret.encode() not in (tmp_path / "mandatepay.db").read_bytes()
+    assert secret.encode() not in (tmp_path / "payleash.db").read_bytes()
     assert store(client).list_keys()[0].hash == keys.digest(secret)
 
 
@@ -276,7 +276,7 @@ def test_a_route_with_no_declared_scope_is_closed_to_keys(client, monkeypatch):
 
 
 def test_a_bad_key_is_refused_even_with_sign_in_off(client):
-    unknown = {"Authorization": "Bearer mp_test_" + "0" * 43}
+    unknown = {"Authorization": "Bearer pl_test_" + "0" * 43}
     for path in ("/runs", "/routing", "/me", "/health", "/keys"):
         resp = client.get(path, headers=unknown)
         assert resp.status_code == 401, path

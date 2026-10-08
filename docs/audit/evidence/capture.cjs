@@ -138,8 +138,8 @@ async function shoot(browser, list, width, lang, log) {
     // Each screen starts from clean storage; only the first-visit screens keep it that way.
     await context.addInitScript(
       ([language, welcomed]) => {
-        localStorage.setItem('mandatepay.lang', language)
-        if (welcomed) localStorage.setItem('mandatepay.welcomed', '1')
+        localStorage.setItem('payleash.lang', language)
+        if (welcomed) localStorage.setItem('payleash.welcomed', '1')
       },
       [lang, !screen.first],
     )

@@ -123,7 +123,7 @@
   <a data-go="regras" href="#">Lista</a><a data-go="regras-editor" href="#">Editor</a><a data-go="regras-modelos" href="#">Modelos</a><a data-go="regras-dados" href="#">Listas e pessoas</a><a data-go="regras-instalar" href="#">Instalar modelo</a><a data-go="regras-simular" href="#">Simular</a><a data-go="regras-campos" href="#">Campos</a><a data-go="regras-alteracoes" href="#">Alterações</a><a data-go="regras-integrar" href="#">API e MCP</a><a href="acesso.html">Chaves →</a>
 </div>
 <header class="top">
-  <div class="logo"><i data-lucide="shield-check"></i> MandatePay</div>
+  <div class="logo"><i data-lucide="shield-check"></i> Payleash</div>
   <nav><a href="#">Decidir</a><a href="#">Histórico</a><a class="on" href="#">Regras</a><a href="#">Testar</a></nav>
   <div class="mode">Simulado: nenhum dinheiro real</div>
 </header>
@@ -372,7 +372,7 @@ PUT  /rules            # substitui o conjunto
 POST /rules/simulate   # qual regra decide
 GET  /rules/export     # YAML para o seu git
 
-mandatepay rules apply regras.yaml --observe</pre><p style="font-size:14px;color:var(--muted);margin-top:10px">Para quem prefere revisar regra em pull request em vez de na tela.</p></div>
+payleash rules apply regras.yaml --observe</pre><p style="font-size:14px;color:var(--muted);margin-top:10px">Para quem prefere revisar regra em pull request em vez de na tela.</p></div>
     <div class="card pad"><h2>Pelo assistente (MCP)</h2>
 <pre>get_rules()            list_templates()
 save_rule(...)         install_template(id, answers)

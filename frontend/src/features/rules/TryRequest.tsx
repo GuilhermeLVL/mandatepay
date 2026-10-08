@@ -171,13 +171,13 @@ export function TryRequest({ fields }: { fields: FieldInfo[] }) {
                   <Input
                     type="email"
                     translate="no"
-                    list="mandatepay-directory"
+                    list="payleash-directory"
                     value={customer}
                     onChange={(e) => setCustomer(e.target.value)}
                     placeholder={directory[0]?.email ?? 'someone@example.com'}
                   />
                 </Field>
-                <datalist id="mandatepay-directory">
+                <datalist id="payleash-directory">
                   {directory.map((c) => (
                     <option key={c.email} value={c.email} />
                   ))}
@@ -214,7 +214,7 @@ export function TryRequest({ fields }: { fields: FieldInfo[] }) {
                   <Input
                     aria-label={tr('Name of your field')}
                     translate="no"
-                    list="mandatepay-sim-fields"
+                    list="payleash-sim-fields"
                     value={name}
                     onChange={(e) => setRow(i, [e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'), value])}
                     placeholder="team"
@@ -226,7 +226,7 @@ export function TryRequest({ fields }: { fields: FieldInfo[] }) {
                   </IconButton>
                 </div>
               ))}
-              <datalist id="mandatepay-sim-fields">
+              <datalist id="payleash-sim-fields">
                 {custom.map((f) => (
                   <option key={f.name} value={f.name.replace(/^fields\./, '')} />
                 ))}

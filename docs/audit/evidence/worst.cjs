@@ -140,8 +140,8 @@ async function main() {
   for (const width of WIDTHS) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, locale: 'pt-BR' })
     await context.addInitScript(() => {
-      localStorage.setItem('mandatepay.lang', 'pt-BR')
-      localStorage.setItem('mandatepay.welcomed', '1')
+      localStorage.setItem('payleash.lang', 'pt-BR')
+      localStorage.setItem('payleash.welcomed', '1')
     })
     const page = await context.newPage()
     const errors = []

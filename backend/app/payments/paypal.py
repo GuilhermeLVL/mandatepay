@@ -61,7 +61,7 @@ class PayPalGateway:
                 # PayPal rejects a repeated sender_batch_id, which makes the payout idempotent.
                 "sender_batch_header": {
                     "sender_batch_id": idempotency_key,
-                    "email_subject": "Payment authorized by MandatePay AI",
+                    "email_subject": "Payment authorized by Payleash",
                 },
                 "items": [
                     {

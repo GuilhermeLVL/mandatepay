@@ -1,8 +1,8 @@
 # Concepts
 
-## What MandatePay is
+## What Payleash is
 
-MandatePay sits between an AI agent and a PayPal account. The agent proposes an action. Fixed
+Payleash sits between an AI agent and a PayPal account. The agent proposes an action. Fixed
 rules answer **ALLOW**, **REVIEW** or **DENY**. A person decides every REVIEW. Only then does
 anything reach PayPal.
 
@@ -110,7 +110,7 @@ name and the amount up to which it may act alone (`PUT /agents/{agent_id}`).
 Such an agent runs elsewhere and asks before it acts: it sends `POST /requests` with what it
 is about to do (a class of action, a one-line summary, an amount, a recipient, the outside
 text it read, custom fields) and gets back a run that says `completed`, `awaiting_approval`
-or `denied`. MandatePay judges and records the request. It executes nothing and calls no
+or `denied`. Payleash judges and records the request. It executes nothing and calls no
 payment account for it; the agent's own system acts once the answer is `completed`.
 
 Because everything in such a request is the agent's own word, the answer is ALLOW only inside
@@ -149,7 +149,7 @@ Only someone who may approve the step that is waiting can give any of them.
 The support agent works on a shop's PayPal account by calling tools of the
 [PayPal Agent Toolkit](https://github.com/paypal/agent-toolkit): read a dispute, accept a claim,
 send an invoice, create an order. Every call goes through the **guard**
-(`backend/mandatepay_guard`), which:
+(`backend/payleash_guard`), which:
 
 - classifies each tool by what it can do: `read`, `draft`, `ledger`, `customer_facing`,
   `money_in`, `money_out`, `destructive`. A tool the guard does not know is treated as
@@ -171,7 +171,7 @@ The guard is also a library. You can put it in front of your own toolkit instanc
 
 ```python
 from paypal_agent_toolkit.langchain.toolkit import PayPalToolkit
-from mandatepay_guard import Approval, GuardPolicy, protect
+from payleash_guard import Approval, GuardPolicy, protect
 
 toolkit = PayPalToolkit(client_id, secret, configuration)
 protect(

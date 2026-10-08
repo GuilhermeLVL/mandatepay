@@ -94,7 +94,7 @@ async def test_real_sandbox_payout():
             payee=os.environ["PAYPAL_SANDBOX_RECEIVER"],
             amount=Decimal("1.00"),
             currency="USD",
-            note="MandatePay sandbox test",
+            note="Payleash sandbox test",
             idempotency_key=f"test_{uuid4().hex[:12]}",
         )
     finally:

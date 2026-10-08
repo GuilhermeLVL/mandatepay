@@ -20,7 +20,7 @@ export const ptBR: Messages = {
   'common.optional': 'opcional',
 
   'shell.skip': 'Pular para o conteúdo',
-  'shell.home': 'MandatePay, voltar à página inicial',
+  'shell.home': 'Payleash, voltar à página inicial',
   'shell.sections': 'Seções',
   'shell.more': 'Mais',
   'nav.decide': 'Decidir',
@@ -433,7 +433,32 @@ export const ptBR: Messages = {
   'landing.story.3.line':
     'Uma instrução escondida na página trocou o recebedor. Nenhum dinheiro se moveu.',
   'landing.lead':
-    'Para quem responde pelo dinheiro de um negócio que deixa agentes de IA usarem a sua conta do PayPal. O MandatePay fica entre o agente e o PayPal: o que cabe nas suas regras passa sozinho, o que é incomum espera você, e o que é proibido nunca sai.',
+    'Para quem responde pelo dinheiro de um negócio que deixa agentes de IA usarem a sua conta do PayPal. O Payleash fica entre o agente e o PayPal: o que cabe nas suas regras passa sozinho, o que é incomum espera você, e o que é proibido nunca sai.',
+
+  'settings.assistant.title': 'Conectar um assistente de IA',
+  'settings.assistant.lead':
+    'Um assistente no seu editor, ou um modelo rodando na sua máquina, pode configurar este servidor, escrever regras, testá-las e colocar os seus agentes atrás delas. Ele não tem ferramenta que aprove ou rejeite: isso continua com uma pessoa.',
+  'settings.assistant.choose': 'Qual assistente',
+  'settings.assistant.shared': 'Cursor, LM Studio, Claude Desktop',
+  'settings.assistant.http': 'Por endereço',
+  'settings.assistant.claude.intro':
+    'O primeiro comando acrescenta as ferramentas. Os outros dois instalam o plugin no lugar dele: as mesmas ferramentas e mais três skills (colocar um agente atrás das regras, escrever uma regra, o que está esperando).',
+  'settings.assistant.shared.intro':
+    'Estes aplicativos, e também Cline, Windsurf e Gemini CLI, leem o mesmo bloco. Cole no arquivo de configurações de MCP do aplicativo.',
+  'settings.assistant.vscode.intro':
+    'Salve como .vscode/mcp.json no seu projeto. O modo agente do Copilot passa a listar as ferramentas.',
+  'settings.assistant.codex.intro': 'Acrescente ao arquivo ~/.codex/config.toml.',
+  'settings.assistant.http.intro':
+    'Para um aplicativo que pede um endereço em vez de um comando, e para vários assistentes usando o mesmo servidor. Inicie uma vez e passe a cada assistente o endereço da última linha.',
+  'settings.assistant.path':
+    '/path/to/payleash é a pasta deste projeto. A máquina do assistente só precisa do uv: o comando instala o que as ferramentas usam, separado do que o servidor usa.',
+  'settings.assistant.local':
+    'Um modelo na sua máquina (Ollama, LM Studio, llama.cpp) conecta do mesmo jeito: quem fala MCP é o aplicativo em volta do modelo. Escolha um que chame ferramentas com segurança.',
+  'settings.assistant.key.on':
+    'O login está ligado: crie uma chave acima e coloque em PAYLEASH_CODE. O assistente passa a poder o que os escopos da chave permitem, e nada além.',
+  'settings.assistant.key.off':
+    'O login está desligado, então não precisa de chave. Para limitar o que o assistente pode fazer, crie uma chave acima e coloque em PAYLEASH_CODE.',
+  'settings.assistant.guide': 'O que pedir a ele, passo a passo',
 
   'kit.title': 'Kit de componentes',
   'kit.lead': 'Todas as peças das telas, em todos os estados. Não faz parte do produto.',

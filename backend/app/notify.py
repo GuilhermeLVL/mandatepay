@@ -30,7 +30,7 @@ def notice(run: dict[str, Any], console_url: str) -> dict[str, Any]:
         # Of a registered agent: the class of action and the amount, never its summary.
         action, amount = run.get("action"), run.get("amount")
     groups = [stage["group"] for stage in routing.get("route") or []]
-    text = f"MandatePay: an agent stopped on '{action}'"
+    text = f"Payleash: an agent stopped on '{action}'"
     if amount:
         text += f" for {amount}"
     text += f". Waiting for {', then '.join(groups) or 'a person'}. {console_url}"

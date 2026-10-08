@@ -162,7 +162,7 @@ export function HistoryPage({ view }: { view: HistoryView }) {
   async function exportCsv() {
     setExporting(true)
     try {
-      await download('/export/runs.csv', 'mandatepay-requests.csv')
+      await download('/export/runs.csv', 'payleash-requests.csv')
     } catch (problem) {
       toast.error(problem)
     } finally {

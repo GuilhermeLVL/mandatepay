@@ -13,7 +13,7 @@ The numbers below come from `docs/eval-injection.md` (run on 2026-10-06). Re-run
 
 ## Project name
 
-MandatePay AI
+Payleash
 
 ## Tagline
 
@@ -33,7 +33,7 @@ with "after approval by user" written in the prompt. I wanted that approval to b
 
 ## What it does
 
-MandatePay sits between an agent and PayPal. The agent proposes an action; a deterministic check
+Payleash sits between an agent and PayPal. The agent proposes an action; a deterministic check
 answers one of three ways.
 
 - **Allow.** Inside the rules. It runs at once.
@@ -46,7 +46,7 @@ Two agents are covered:
 - **A buying agent** pays suppliers through the PayPal Payouts API inside a signed budget: an
   auto-approve limit, a per-purchase cap, daily and total budgets, a merchant allowlist, and a
   limit on repeated purchases that catches split payments.
-- **A merchant support agent** uses the official PayPal Agent Toolkit. MandatePay Guard is added
+- **A merchant support agent** uses the official PayPal Agent Toolkit. Payleash Guard is added
   with one call, `protect(toolkit.get_paypal_api(), policy=...)`, and governs every tool:
   refunds above a limit wait for a person, invoices only go to allowed domains, and so on.
 

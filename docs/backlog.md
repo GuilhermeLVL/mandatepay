@@ -22,7 +22,7 @@ Sprint plan: `C:\Users\Guilh\.claude\plans\docs-floating-moth.md`. Research: `..
       Payouts API, batch followed to SUCCESS. Needs a US sandbox business account (USD
       balance) and a US personal account as receiver; BR accounts only hold BRL
 - [x] Receipt records the account PayPal actually paid (`delivered_to`) when it differs
-- [x] MandatePay Guard for the PayPal Agent Toolkit (`backend/mandatepay_guard/`, see
+- [x] Payleash Guard for the PayPal Agent Toolkit (`backend/payleash_guard/`, see
       `docs/guard.md`): risk classes, policy, approval bound to facts, idempotency, audit.
       Hardened after two adversarial review rounds (06/Oct)
 - [x] Merchant-side agent in the console: toolkit calls through the guard, pausable approvals

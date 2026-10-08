@@ -1,6 +1,6 @@
 # Architecture
 
-MandatePay is one backend process, a web console, and an optional MCP server. This page says
+Payleash is one backend process, a web console, and an optional MCP server. This page says
 what each part does, where it lives in the tree, where data is kept and how to run the tests.
 
 For the ideas behind it, read [Concepts](concepts.md) first.
@@ -12,7 +12,7 @@ flowchart LR
     subgraph clients["Clients"]
         console["React console<br/>frontend/"]
         assistant["MCP client<br/>(an assistant)"]
-        mcp["MCP server<br/>backend/mandatepay_mcp.py"]
+        mcp["MCP server<br/>backend/payleash_mcp.py"]
         http["Any HTTP client"]
     end
 
@@ -23,14 +23,14 @@ flowchart LR
         support["Support agent graph<br/>toolkit/graph.py"]
         engine["Mandate rules<br/>policy/engine.py"]
         routing["Conditional rules<br/>routing.py"]
-        guard["Guard<br/>backend/mandatepay_guard"]
+        guard["Guard<br/>backend/payleash_guard"]
         gateways["Payment gateways<br/>payments/"]
         store["Store and audit log<br/>store.py"]
         signer["Signer, Ed25519<br/>policy/signing.py"]
     end
 
     subgraph disk["Data directory"]
-        maindb[("mandatepay.db")]
+        maindb[("payleash.db")]
         ckpt[("checkpoints.db")]
         guarddb[("guard.db")]
         key["signing_key.pem"]
@@ -43,7 +43,7 @@ flowchart LR
 
     console -->|"/api, HTTP and SSE"| api
     http --> api
-    assistant -->|"MCP over stdio"| mcp
+    assistant -->|"MCP over stdio or HTTP"| mcp
     mcp -->|"HTTP"| api
     api --> runtime
     runtime --> buy
@@ -73,7 +73,7 @@ flowchart LR
 | Support agent graph | `backend/app/toolkit/graph.py` | LangGraph workflow: plan tool calls, then check, pause and execute each one through the guard. |
 | Mandate rules | `backend/app/policy/engine.py` | Pure function from an intent and a mandate to a decision. No I/O, no model. |
 | Conditional rules | `backend/app/routing.py` | Customers, groups and rules with conditions, applied on top of the base answer. |
-| Guard | `backend/mandatepay_guard/` | A standalone package: risk class per toolkit tool, facts read back from PayPal, policy, approval binding, idempotency. Does not import `app`. |
+| Guard | `backend/payleash_guard/` | A standalone package: risk class per toolkit tool, facts read back from PayPal, policy, approval binding, idempotency. Does not import `app`. |
 | Payment gateways | `backend/app/payments/` | `mock.py` (simulated) and `paypal.py` (PayPal Payouts API), behind one interface in `gateway.py`. |
 | Planners | `backend/app/planner.py`, `backend/app/toolkit/planner.py` | Turn a task into a proposal: scripted, hand-built, or a model (Ollama, Gemini, any OpenAI-compatible endpoint). Their output is untrusted. |
 | Store | `backend/app/store.py` | SQLite persistence and the hash-chained audit log. |
@@ -82,13 +82,13 @@ flowchart LR
 | Setup, notify | `backend/app/setup.py`, `notify.py` | Connection status and tests; the webhook notice. |
 | Demo data | `backend/app/catalog.py`, `backend/app/toolkit/demo.py` | Merchant registry, offers and scripted scenarios; simulated PayPal disputes and invoices. |
 | Self-test | `backend/app/toolkit/selftest.py` | Hostile and harmless messages run against a policy. |
-| MCP server | `backend/mandatepay_mcp.py` | A stdio MCP server that calls the HTTP API. See [MCP server](mcp.md). |
+| MCP server | `backend/payleash_mcp.py` | An MCP server, over stdio or HTTP, that calls the HTTP API. One file, runnable apart from the backend. See [MCP server](mcp.md). |
 | Console | `frontend/` | React 19, TypeScript, Vite, Tailwind v4. Talks to the API under `/api`. |
 
 ## Repository layout
 
 ```text
-mandatepay/
+payleash/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py            HTTP API and application wiring
@@ -108,8 +108,8 @@ mandatepay/
 │   │   ├── policy/            engine.py (mandate rules), signing.py
 │   │   ├── payments/          gateway.py, mock.py, paypal.py
 │   │   └── toolkit/           graph.py, planner.py, demo.py, selftest.py
-│   ├── mandatepay_guard/      guard.py, policy.py, catalog.py, state.py
-│   ├── mandatepay_mcp.py      MCP server
+│   ├── payleash_guard/        guard.py, policy.py, catalog.py, state.py
+│   ├── payleash_mcp.py        MCP server
 │   ├── scripts/               print_graph.py, guard_sandbox_check.py, injection_eval.py
 │   ├── tests/
 │   ├── pyproject.toml
@@ -119,6 +119,8 @@ mandatepay/
 │   ├── vite.config.ts
 │   ├── nginx.conf
 │   └── Dockerfile
+├── .claude-plugin/            plugin.json, marketplace.json: the Claude Code plugin
+├── skills/                    what the plugin teaches an assistant
 ├── docs/
 ├── docker-compose.yml
 └── .env.example
@@ -188,7 +190,7 @@ There is no external database.
 
 | File | Written by | Content |
 | :-- | :-- | :-- |
-| `mandatepay.db` | `Store` | Tables `mandates`, `runs`, `payments`, `config` (the routing document) and `events` (the audit log). |
+| `payleash.db` | `Store` | Tables `mandates`, `runs`, `payments`, `config` (the routing document) and `events` (the audit log). |
 | `checkpoints.db` | LangGraph `AsyncSqliteSaver` | The state of every run at each step. Lets a paused run resume after a restart. |
 | `guard.db` | `SqliteState` | Table `guard_calls`: each state-changing call claimed or finished, with its result. |
 | `signing_key.pem` | `Signer` | The Ed25519 private key, created on first start. |
