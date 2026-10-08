@@ -2083,6 +2083,12 @@ export const exact: Record<string, string> = {
   'Make your own case': 'Monte o seu próprio caso',
   'Past requests': 'Pedidos anteriores',
   'times the model did what the message asked': 'vezes o modelo fez o que a mensagem pedia',
+  'Nothing was changed yet.': 'Nada foi alterado ainda.',
+  'Every change to rules, limits, budgets and keys shows up here.': 'Toda mudança em regras, limites, orçamentos e chaves aparece aqui.',
+  'How requests flow': 'Como os pedidos fluem',
+  'Close': 'Fechar',
+  'Paste CSV with this header. A customer whose email is already here is replaced.': 'Cole um CSV com este cabeçalho. Um cliente cujo e-mail já está aqui é substituído.',
+  'Save any other change first: importing reloads this page\'s list.': 'Salve qualquer outra mudança antes: importar recarrega a lista desta página.',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)

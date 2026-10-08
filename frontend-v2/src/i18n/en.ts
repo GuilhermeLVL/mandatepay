@@ -393,6 +393,16 @@ export const en = {
   'agents.requests.one': 'request',
   'agents.requests.other': 'requests',
 
+  // Rules
+  'rules.tab.map': 'Map',
+  'rules.map.title': 'How requests flow',
+  'rules.map.lead':
+    'Everything between an agent and the money, as one picture. Press a part to see what it does.',
+  'rules.discard': 'Discard',
+  'request.path': 'The way it took',
+  'request.path.lead':
+    'The same picture as under Rules, with the parts this request went through lit.',
+
   // The component kit (development only)
   'kit.title': 'Component kit',
   'kit.lead': 'Every part the screens are built from, in every state. Not part of the product.',

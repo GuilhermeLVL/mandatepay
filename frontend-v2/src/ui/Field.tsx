@@ -48,7 +48,7 @@ export function Field({
 }
 
 const CONTROL =
-  'target w-full rounded-sm border border-line bg-sheet px-3 py-2 text-sm text-ink placeholder:text-muted hover:border-muted disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-stop'
+  'target rounded-sm border border-line bg-sheet px-3 py-2 text-sm text-ink placeholder:text-muted hover:border-muted disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-stop'
 
 function wiring(props: { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: unknown }, field: ReturnType<typeof useField>) {
   return {
@@ -60,22 +60,23 @@ function wiring(props: { id?: string; 'aria-describedby'?: string; 'aria-invalid
 
 const useField = () => useContext(FieldContext)
 
-export function Input({ className, ...props }: ComponentProps<'input'>) {
+// `fit` makes a control as wide as what it holds, for one that sits in a line with others.
+export function Input({ className, fit, ...props }: ComponentProps<'input'> & { fit?: boolean }) {
   const field = useField()
-  return <input {...props} {...wiring(props, field)} className={cx(CONTROL, className)} />
+  return <input {...props} {...wiring(props, field)} className={cx(CONTROL, !fit && 'w-full', className)} />
 }
 
 export function Textarea({ className, rows = 3, ...props }: ComponentProps<'textarea'>) {
   const field = useField()
-  return <textarea rows={rows} {...props} {...wiring(props, field)} className={cx(CONTROL, 'resize-y', className)} />
+  return <textarea rows={rows} {...props} {...wiring(props, field)} className={cx(CONTROL, 'w-full resize-y', className)} />
 }
 
 /** The platform's own list: the right one on a phone, and it needs no help with a keyboard. */
-export function Select({ className, children, ...props }: ComponentProps<'select'>) {
+export function Select({ className, children, fit, ...props }: ComponentProps<'select'> & { fit?: boolean }) {
   const field = useField()
   return (
-    <span className={cx('relative inline-flex w-full', className)}>
-      <select {...props} {...wiring(props, field)} className={cx(CONTROL, 'appearance-none pr-9')}>
+    <span className={cx('relative inline-flex max-w-full', !fit && 'w-full', className)}>
+      <select {...props} {...wiring(props, field)} className={cx(CONTROL, 'w-full appearance-none pr-9')}>
         {children}
       </select>
       <ChevronDown

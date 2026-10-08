@@ -377,6 +377,15 @@ export const ptBR: Messages = {
   'agents.requests.one': 'pedido',
   'agents.requests.other': 'pedidos',
 
+  'rules.tab.map': 'Mapa',
+  'rules.map.title': 'Como os pedidos fluem',
+  'rules.map.lead':
+    'Tudo o que fica entre um agente e o dinheiro, em uma figura só. Pressione uma parte para ver o que ela faz.',
+  'rules.discard': 'Descartar',
+  'request.path': 'O caminho que ele fez',
+  'request.path.lead':
+    'A mesma figura de Regras, com as partes por onde este pedido passou destacadas.',
+
   'kit.title': 'Kit de componentes',
   'kit.lead': 'Todas as peças das telas, em todos os estados. Não faz parte do produto.',
   'kit.data': 'Dados de exemplo',

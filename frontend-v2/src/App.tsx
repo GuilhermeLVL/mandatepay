@@ -6,6 +6,7 @@ import { DecidePage } from '@/features/decide/DecidePage'
 import { HistoryPage } from '@/features/history/HistoryPage'
 import { Landing } from '@/features/landing/Landing'
 import { RequestPage } from '@/features/request/RequestPage'
+import { RulesPage } from '@/features/rules/RulesPage'
 import { Soon } from '@/features/Soon'
 import { useLang } from '@/i18n'
 import { AppShell } from '@/shell/AppShell'
@@ -23,9 +24,13 @@ function Screen({ route }: { route: Route }) {
     case 'history':
       // `insights` and `log` are views of the history; anything else after it is a request.
       if (route.parts[0] === 'insights' || route.parts[0] === 'log') return <HistoryPage view={route.parts[0]} />
-      return route.parts[0] ? <RequestPage id={route.parts[0]} /> : <HistoryPage view="requests" />
+      return route.parts[0] ? (
+        <RequestPage id={route.parts[0]} toPath={route.parts[1] === 'path'} />
+      ) : (
+        <HistoryPage view="requests" />
+      )
     case 'rules':
-      return <Soon title="rules.title" lead="rules.lead" />
+      return <RulesPage part={route.parts[0]} />
     case 'agents':
       return <AgentsPage parts={route.parts} />
     case 'settings':

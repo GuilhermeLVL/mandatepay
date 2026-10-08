@@ -1,4 +1,5 @@
 import { FileCheck2, SearchX } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { narrate, related, statusOf } from '@/core/lib'
 import type { Run } from '@/core/types'
 import { eventsOf, useEvents } from '@/data/live'
@@ -22,6 +23,7 @@ import {
   Status,
   Time,
 } from '@/ui'
+import { FlowMap } from '../rules/FlowMap'
 import { agentOf, amountOf, currencyOf, partyOf, titleOf, turnOf } from './model'
 import { Progress } from './Progress'
 import { useProof } from './proof'
@@ -36,7 +38,7 @@ import { useMine } from './turn'
  * and every step. The same page for every agent, and the same whether the request is still
  * running or ended last month. It is read-only: a waiting request is answered under Decide.
  */
-export function RequestPage({ id }: { id: string }) {
+export function RequestPage({ id, toPath = false }: { id: string; toPath?: boolean }) {
   const runs = useRuns()
   const back = { ...link('history'), label: t('nav.history') }
   return (
@@ -52,7 +54,7 @@ export function RequestPage({ id }: { id: string }) {
       {(all) => {
         const run = all.find((r) => r.id === id)
         return run ? (
-          <Found run={run} runs={all} />
+          <Found run={run} runs={all} toPath={toPath} />
         ) : (
           <Page>
             <PageHeader title={t('request.missing.title')} back={back} />
@@ -68,8 +70,9 @@ export function RequestPage({ id }: { id: string }) {
   )
 }
 
-function Found({ run, runs }: { run: Run; runs: Run[] }) {
-  const events = eventsOf(useEvents(), run.id)
+function Found({ run, runs, toPath }: { run: Run; runs: Run[]; toPath: boolean }) {
+  const allEvents = useEvents()
+  const events = eventsOf(allEvents, run.id)
   const mine = useMine()
   const [busy, download] = useProof(run.id)
   const status = statusOf(run)
@@ -80,6 +83,11 @@ function Found({ run, runs }: { run: Run; runs: Run[] }) {
   const story = narrate(run)
   const turn = turnOf(run)
   const { before, after } = related(run, runs)
+  // A link to the way a request took lands on that part of the page.
+  const path = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (toPath) path.current?.scrollIntoView()
+  }, [toPath])
 
   return (
     <Page>
@@ -182,6 +190,12 @@ function Found({ run, runs }: { run: Run; runs: Run[] }) {
       <Card className="px-5 py-6 sm:px-8">
         <Section title={t('timeline.title')} lead={t('timeline.lead')}>
           <Timeline run={run} events={events} />
+        </Section>
+      </Card>
+
+      <Card ref={path} className="px-5 py-6 sm:px-8">
+        <Section title={t('request.path')} lead={t('request.path.lead')}>
+          <FlowMap runs={runs} events={allEvents} run={run} />
         </Section>
       </Card>
 
