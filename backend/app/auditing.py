@@ -48,6 +48,8 @@ SPLIT_UNLIKELY = 0.01
 PIECES = 4
 # How far from the middle, in robust deviations of the logarithm, an amount stands out.
 FAR = 3.5
+# The natural logarithm of the largest amount the test for far amounts will reason about.
+MAX_LOG = 230.0
 # An approval given in fewer seconds than this was not read.
 FAST_SECONDS = 3.0
 MIN_FAST = 3
@@ -205,6 +207,16 @@ def _people(approver: Any) -> list[str]:
     return [n for n in names if n not in _NOT_PEOPLE and not n.startswith("rule:")]
 
 
+def _money(value: Any) -> Decimal | None:
+    """An amount from the log, or None when it is not a number anything can be compared with.
+
+    The log holds what callers sent. "NaN" and "Infinity" are numbers to a decimal and break
+    every comparison made with them, so they are left out here, once, for every test.
+    """
+    amount = routing._amount(value)
+    return amount if amount is not None and amount.is_finite() else None
+
+
 def collect(events: list[AuditEvent]) -> History:
     """Everything asked for and everything answered, as the log tells it."""
     started: dict[str | None, dict[str, Any]] = {}
@@ -247,7 +259,7 @@ def collect(events: list[AuditEvent]) -> History:
 
     asked: list[Asked] = []
     for run, (at, intent) in purchases.items():
-        amount = routing._amount(intent.get("amount"))
+        amount = _money(intent.get("amount"))
         if amount is not None:
             outcome = ended(run, run in paid)
             asked.append(
@@ -263,7 +275,7 @@ def collect(events: list[AuditEvent]) -> History:
                 )
             )
     for run, (at, sent) in requests.items():
-        amount = routing._amount(sent.get("amount"))
+        amount = _money(sent.get("amount"))
         if amount is not None:
             alone = sent.get("verdict") == "ALLOW" and finished.get(run) == "completed"
             asked.append(
@@ -278,7 +290,7 @@ def collect(events: list[AuditEvent]) -> History:
                 )
             )
     for call in dossier._past_calls(events, ""):
-        amount = routing._amount(call["amount"])
+        amount = _money(call["amount"])
         if amount is not None:
             outcome = {"allowed": "alone"}.get(call["outcome"], call["outcome"])
             asked.append(
@@ -546,12 +558,19 @@ def _far_amount(history: History) -> list[dict[str, Any]]:
             continue
         # Amounts differ by multiples, not by sums: ten times the usual is what stands out,
         # so they are compared on a logarithmic scale.
-        logs = [log(float(a.amount)) for a in paid]
+        # An amount with hundreds of digits is still a number here: its logarithm is taken
+        # from the decimal itself, which no size overflows.
+        logs = [float(a.amount.ln()) for a in paid]
         middle = _middle(logs)
         spread = _middle([abs(x - middle) for x in logs])
         if not spread:
             continue  # more than half the amounts are the same: there is no "usual range"
-        fence = Decimal(ceil(exp(middle + FAR * spread / 0.6745)))
+        height = middle + FAR * spread / 0.6745
+        if height > MAX_LOG:
+            # Amounts spread over hundreds of orders of magnitude: there is no usual range
+            # to stand out from, and no float to hold where it would end.
+            continue
+        fence = Decimal(ceil(exp(height)))
         # Only what nobody looked at: a large amount a person approved was looked at.
         far = [a for a in paid if a.outcome == "alone" and a.amount > fence]
         if not far:

@@ -95,6 +95,33 @@ def test_a_flood_of_payments_is_a_finding_and_not_a_way_to_break_or_blind_the_au
     assert auditing._tail(0, 5000) == 1.0
 
 
+def test_an_absurd_amount_in_the_log_is_never_an_error():
+    from datetime import timedelta
+    from decimal import Decimal
+
+    from tests.golden import START
+
+    base = ordinary(6)
+
+    def row(n, amount, outcome="alone"):
+        at = START + timedelta(days=3, hours=n)
+        return auditing.Asked(
+            f"run_x{n}", at, "money_out", "x@payee.example", amount, "USD", outcome
+        )
+
+    # One payment with four hundred digits that nobody looked at: found, not a crash.
+    huge = auditing.History(sorted([*base.asked, row(1, Decimal("1e400"))], key=lambda a: a.at), [])
+    finding = found(huge, "far_amount:money_out")
+    assert finding is not None and "run_x1" in finding["runs"]
+    # More than half the history that absurd: there is no usual range, and still no error.
+    many = [row(n, Decimal(10) ** (n * 3)) for n in range(400)]
+    wild = auditing.History(sorted([*base.asked, *many], key=lambda a: a.at), [])
+    assert isinstance(auditing.findings(wild, [LIMIT]), list)
+    # What is not a number never becomes a row at all.
+    assert auditing._money("NaN") is None and auditing._money("Infinity") is None
+    assert auditing._money("12.50") == Decimal("12.50")
+
+
 def test_many_findings_of_one_kind_do_not_push_the_others_off_the_page():
     history, _ = PLANTS["repeats"](ordinary(4), 4)
     history, _ = PLANTS["under_limit"](history, 4, times=40)
