@@ -64,8 +64,8 @@ export const TOPICS: Topic[] = [
         steps: [
           {
             text: t(
-              'Open Test at the top, leave "Ready-made examples" selected and click a card with the green label "Goes through alone".',
-              'Abra Testar no topo, deixe "Exemplos prontos" selecionado e clique em um cartão com a etiqueta verde "Passa sozinho".',
+              'Open Agents at the top, choose the buying agent and open its "Test" view. Under "Ready-made examples", click a card with the green label "Goes through alone".',
+              'Abra Agentes no topo, escolha o agente de compras e abra a visão "Testar" dele. Em "Exemplos prontos", clique em um cartão com a etiqueta verde "Passa sozinho".',
               'Abre Probar arriba, deja "Ejemplos listos" seleccionado y haz clic en una tarjeta con la etiqueta verde "Pasa solo".',
             ),
             shot: 'choose',
@@ -80,8 +80,8 @@ export const TOPICS: Topic[] = [
           },
           {
             text: t(
-              'Go back to Test (step 1 at the top is always clickable) and pick a card labelled "Stops and asks you". The agent freezes. You see the amount, the action and the reasons, and you approve or reject.',
-              'Volte para Testar (o passo 1 no topo é sempre clicável) e pegue um cartão com a etiqueta "Para e pergunta a você". O agente congela. Você vê o valor, a ação e os motivos, e aprova ou rejeita.',
+              'Go back to the "Test" view of the agent and pick a card labelled "Stops and asks you". The request waits. Press "Decide it now": you see the amount, the action and the reasons, and you approve or reject.',
+              'Volte para a visão "Testar" do agente e pegue um cartão com a etiqueta "Para e pergunta a você". O pedido fica esperando. Pressione "Decidir agora": você vê o valor, a ação e os motivos, e aprova ou rejeita.',
               'Vuelve a Probar (el paso 1 de arriba siempre se puede pulsar) y toma una tarjeta con la etiqueta "Se detiene y te pregunta". El agente se congela. Ves el importe, la acción y los motivos, y apruebas o rechazas.',
             ),
             shot: 'decide',
@@ -104,7 +104,7 @@ export const TOPICS: Topic[] = [
         ],
       },
     ],
-    action: { label: t('Open Test', 'Abrir Testar', 'Abrir Probar'), view: 'test' },
+    action: { label: t('Open Agents', 'Abrir Agentes', 'Abrir Agentes'), view: 'agents' },
     next: 'inbox',
   },
   {
@@ -174,8 +174,8 @@ export const TOPICS: Topic[] = [
         steps: [
           {
             text: t(
-              'In Test, switch to "My own test". Three cards show what is connected: the model, PayPal and your rules.',
-              'Em Testar, mude para "Meu próprio teste". Três cartões mostram o que está conectado: o modelo, o PayPal e as suas regras.',
+              'On the page of an agent, open "Test" and go down to "My own test". Two lines say what is connected: the model and PayPal.',
+              'Na página de um agente, abra "Testar" e desça até "Meu próprio teste". Duas linhas dizem o que está conectado: o modelo e o PayPal.',
               'En Probar, cambia a "Mi propia prueba". Tres tarjetas muestran qué está conectado: el modelo, PayPal y tus reglas.',
             ),
             shot: 'own',
@@ -253,7 +253,7 @@ export const TOPICS: Topic[] = [
         ],
       },
     ],
-    action: { label: t('Open Test', 'Abrir Testar', 'Abrir Probar'), view: 'test' },
+    action: { label: t('Open Agents', 'Abrir Agentes', 'Abrir Agentes'), view: 'agents' },
     next: 'rules',
   },
   {
@@ -306,8 +306,8 @@ export const TOPICS: Topic[] = [
           },
           {
             text: t(
-              '"Start over", at the end of the connection page (top right), clears every task and puts budget and rules back to the beginning. Use it when the budget runs out or before showing the product to someone.',
-              '"Recomeçar", no fim da página de conexão (canto superior direito), apaga todas as tarefas e devolve orçamento e regras ao início. Use quando o orçamento acabar ou antes de mostrar o produto a alguém.',
+              '"Start over", at the end of Connections (the "…" menu at the top right), clears every task and puts budget and rules back to the beginning. Use it when the budget runs out or before showing the product to someone.',
+              '"Recomeçar", no fim de Conexões (o menu "…" no canto superior direito), apaga todas as tarefas e devolve orçamento e regras ao início. Use quando o orçamento acabar ou antes de mostrar o produto a alguém.',
               '"Reiniciar", al final de la página de conexión (arriba a la derecha), borra todas las tareas y devuelve presupuesto y reglas al inicio. Úsalo cuando se acabe el presupuesto o antes de mostrar el producto a alguien.',
             ),
           },
@@ -319,7 +319,7 @@ export const TOPICS: Topic[] = [
   },
   {
     id: 'agents',
-    title: t('Your own agents, the Lab and the trace', 'Os seus agentes, o Lab e o rastro', 'Tus agentes, el Lab y el rastro'),
+    title: t('Your own agents, the map and the trace', 'Os seus agentes, o mapa e o rastro', 'Tus agentes, el Lab y el rastro'),
     lead: t(
       'Register an agent of yours, give it rules from a template, and follow what happens to each request.',
       'Registre um agente seu, dê a ele regras a partir de um modelo e acompanhe o que acontece com cada pedido.',
@@ -373,8 +373,8 @@ export const TOPICS: Topic[] = [
         heading: t('Follow what happens', 'Acompanhar o que acontece', 'Seguir lo que pasa'),
         points: [
           t(
-            'Lab draws everything as one picture: who asks, the rules in order, what becomes of a request, how it ends, and how many requests took each way. Click a part to see what it does. Pick a request to light up the way it went.',
-            'O Lab desenha tudo em uma figura só: quem pede, as regras em ordem, o que acontece com o pedido, como termina, e quantos pedidos foram por cada caminho. Clique numa parte para ver o que ela faz. Escolha um pedido para acender o caminho que ele fez.',
+            'The "Map" view of Rules draws everything as one picture: who asks, the rules in order, what becomes of a request, how it ends, and how many requests took each way. Press a part to see what it does. The page of a request shows the same picture with the way it took lit.',
+            'A visão "Mapa", em Regras, desenha tudo em uma figura só: quem pede, as regras em ordem, o que acontece com o pedido, como termina, e quantos pedidos foram por cada caminho. Pressione uma parte para ver o que ela faz. A página de um pedido mostra a mesma figura com o caminho dele destacado.',
             'El Lab lo dibuja todo en una sola figura: quién pide, las reglas en orden, qué pasa con la petición, cómo termina, y cuántas peticiones fueron por cada camino. Haz clic en una parte para ver qué hace. Elige una petición para iluminar el camino que siguió.',
           ),
           t(
@@ -530,8 +530,8 @@ export const TOPICS: Topic[] = [
           { text: RESTART, code: RUN },
           {
             text: t(
-              'Open "Connect PayPal" at the top right and click "Test connection" on the Payments card. The answer shows on the card.',
-              'Abra "Conectar o PayPal" no canto superior direito e clique em "Testar conexão" no cartão Pagamentos. A resposta aparece no cartão.',
+              'Open the "…" menu at the top right, choose Connections and click "Test connection" under Payments. The answer shows right there.',
+              'Abra o menu "…" no canto superior direito, escolha Conexões e clique em "Testar conexão" em Pagamentos. A resposta aparece ali mesmo.',
               'Abre "Conectar PayPal" arriba a la derecha y haz clic en "Probar conexión" en la tarjeta Pagos. La respuesta aparece en la tarjeta.',
             ),
             shot: 'setup',
@@ -672,8 +672,8 @@ export const TOPICS: Topic[] = [
           { text: RESTART, code: RUN },
           {
             text: t(
-              'Open the connection page (top right) and click "Test" next to the provider. "It answered" means it is ready.',
-              'Abra a página de conexão (canto superior direito) e clique em "Testar" ao lado do provedor. "Respondeu" quer dizer que está pronto.',
+              'Open Connections (the "…" menu at the top right) and click "Test" next to the provider. "It answered" means it is ready.',
+              'Abra Conexões (o menu "…" no canto superior direito) e clique em "Testar" ao lado do provedor. "Respondeu" quer dizer que está pronto.',
               'Abre la página de conexión (arriba a la derecha) y haz clic en "Probar" junto al proveedor. "Respondió" significa que está listo.',
             ),
           },

@@ -1,5 +1,8 @@
 # Design
 
+> This file describes `frontend/`. The rebuilt console in `frontend-v2/` follows
+> `frontend-v2/DESIGN.md`, which takes this file's place when that console does.
+
 The one source of visual decisions for the console. A value that is not here is not used. It
 describes the interface as it is since the owner chose the "one decision at a time" direction on
 2026-10-07 (the three directions considered are in `design/v3/`).

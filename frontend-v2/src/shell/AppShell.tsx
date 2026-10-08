@@ -1,5 +1,5 @@
 import { BookOpen, Bot, Ellipsis, History, Inbox, LogOut, Plug, Scale } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { signIn, useRuns, useSession, useWorld, waitingOf, type World } from '@/data/queries'
 import { useLiveStatus } from '@/data/live'
 import { LANGUAGES, getLang, setLang, t, tn, type Key, type Lang } from '@/i18n'
@@ -13,6 +13,15 @@ const SECTIONS: { id: Section; label: Key; icon: typeof Inbox }[] = [
   { id: 'rules', label: 'nav.rules', icon: Scale },
   { id: 'agents', label: 'nav.agents', icon: Bot },
 ]
+
+const TITLE: Partial<Record<Section, Key>> = {
+  decide: 'nav.decide',
+  history: 'nav.history',
+  rules: 'nav.rules',
+  agents: 'nav.agents',
+  settings: 'nav.settings',
+  guide: 'nav.guide',
+}
 
 /** How many requests wait, on the section where they are answered. */
 function Waiting({ count, className }: { count: number; className?: string }) {
@@ -98,6 +107,12 @@ export function AppShell({ section, children }: { section: Section; children: Re
   const world = useWorld()
   const live = useLiveStatus()
   const waiting = runs.data ? waitingOf(runs.data).length : 0
+
+  // The tab says where you are, and how much is waiting, without being opened.
+  useEffect(() => {
+    const here = TITLE[section] ? t(TITLE[section]) : null
+    document.title = [waiting > 0 ? `(${waiting})` : null, here, 'MandatePay'].filter(Boolean).join(' · ').replace(') · ', ') ')
+  }, [section, waiting])
 
   return (
     <div className="flex min-h-dvh flex-col">

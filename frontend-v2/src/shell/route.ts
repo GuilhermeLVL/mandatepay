@@ -140,6 +140,9 @@ export function link(section: Section, ...parts: (string | null | undefined)[]) 
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return
       e.preventDefault()
       navigate(section, ...parts)
+      // A link opens another screen: reading starts at its top, for a keyboard and a screen
+      // reader as much as for the eye.
+      document.getElementById('content')?.focus({ preventScroll: true })
     },
   }
 }

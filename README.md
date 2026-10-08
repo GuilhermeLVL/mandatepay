@@ -176,6 +176,22 @@ npm run dev -- --host 127.0.0.1
 Open <http://127.0.0.1:5500>. With no configuration the app uses simulated payments and needs
 no API key: every scenario has a scripted agent.
 
+### The new console
+
+`frontend-v2/` is a rebuilt console over the same server, kept beside `frontend/` until it
+takes its place. It has four sections (Decide, History, Rules, Agents), with Connections and
+the Guide under the "…" menu, in English and Portuguese. Its design rules are in
+`frontend-v2/DESIGN.md`.
+
+```bash
+cd frontend-v2
+npm install
+npm run dev -- --host 127.0.0.1    # http://127.0.0.1:5502, same backend on :8000
+```
+
+Add `http://127.0.0.1:5502` to `CORS_ORIGINS` for "Start over" to work from it. `API_TARGET`
+points it at another backend. `#/_kit` shows every component in every state.
+
 The console opens on **Decide**: the requests an agent could not do alone, one in front of
 you at a time and the rest queued under it, most urgent first. The card says which agent wants
 what, how much and to whom, and why it stopped. Approving and rejecting take the same two

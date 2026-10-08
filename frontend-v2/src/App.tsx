@@ -1,20 +1,22 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
 import { queryClient, useAgents, useLiveFeed, useSession } from '@/data/queries'
-import { AgentsPage } from '@/features/agents/AgentsPage'
 import { DecidePage } from '@/features/decide/DecidePage'
-import { GuidePage } from '@/features/guide/GuidePage'
 import { HistoryPage } from '@/features/history/HistoryPage'
-import { Landing } from '@/features/landing/Landing'
 import { RequestPage } from '@/features/request/RequestPage'
-import { RulesPage } from '@/features/rules/RulesPage'
-import { SettingsPage } from '@/features/settings/SettingsPage'
 import { useLang } from '@/i18n'
 import { AppShell } from '@/shell/AppShell'
 import { useRoute, type Route } from '@/shell/route'
 import { SignInCard } from '@/shell/SignInCard'
 import { ErrorState, Page, SkeletonRows, Toaster, TooltipProvider } from '@/ui'
 
+// What is waiting and the history load with the console: they are what it is opened for. Each
+// other section is fetched the first time it is opened.
+const AgentsPage = lazy(() => import('@/features/agents/AgentsPage').then((m) => ({ default: m.AgentsPage })))
+const GuidePage = lazy(() => import('@/features/guide/GuidePage').then((m) => ({ default: m.GuidePage })))
+const RulesPage = lazy(() => import('@/features/rules/RulesPage').then((m) => ({ default: m.RulesPage })))
+const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const Landing = lazy(() => import('@/features/landing/Landing').then((m) => ({ default: m.Landing })))
 // Only whoever builds the console opens it, so nobody else downloads it.
 const KitPage = lazy(() => import('@/features/kit/KitPage').then((m) => ({ default: m.KitPage })))
 
@@ -82,7 +84,15 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <div key={lang}>{route.landing ? <Landing /> : <Console route={route} />}</div>
+        <div key={lang}>
+          {route.landing ? (
+            <Suspense fallback={null}>
+              <Landing />
+            </Suspense>
+          ) : (
+            <Console route={route} />
+          )}
+        </div>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

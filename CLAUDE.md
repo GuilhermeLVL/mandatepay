@@ -14,6 +14,10 @@ answers. Target: PayPal AI Hackathon.
 - Backend tests / lint: `cd backend && uv run pytest -q` / `uv run ruff check . && uv run ruff format .`
 - Frontend: `cd frontend && npm run dev -- --host 127.0.0.1` (port 5500, proxies `/api` to :8000)
 - Frontend tests / build: `cd frontend && npm test` / `npm run build`
+- New console: `cd frontend-v2 && npm run dev -- --host 127.0.0.1` (port 5502); same `npm test`,
+  `npm run lint`, `npm run build`. It replaces `frontend/` once the owner says so; until then both
+  stay. Its rules are in `frontend-v2/DESIGN.md`: controls come from `src/ui/`, logic from
+  `src/core/` (copied from `frontend/src`, with its tests), text from `src/i18n/`.
 
 ## Rules that must not be broken
 - `app/policy/engine.py` is pure and deterministic. No LLM call, no I/O. Every rule has a test.
