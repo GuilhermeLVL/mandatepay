@@ -366,6 +366,17 @@ export const ptBR: Messages = {
   'log.showing': 'Mostrando {shown} de {total}',
   'log.more': 'Mostrar mais',
 
+  'agents.views': 'Visões deste agente',
+  'agents.view.overview': 'Visão geral',
+  'agents.view.test': 'Testar',
+  'agents.view.connect': 'Conectar',
+  'agents.id.taken':
+    'Use letras minúsculas, dígitos e sublinhados, e um id que nenhum outro agente tenha.',
+  'agents.missing.title': 'Não existe agente com este id',
+  'agents.missing.body': 'Ele pode ter sido removido, ou o endereço está errado.',
+  'agents.requests.one': 'pedido',
+  'agents.requests.other': 'pedidos',
+
   'kit.title': 'Kit de componentes',
   'kit.lead': 'Todas as peças das telas, em todos os estados. Não faz parte do produto.',
   'kit.data': 'Dados de exemplo',

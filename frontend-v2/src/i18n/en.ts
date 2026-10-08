@@ -382,6 +382,17 @@ export const en = {
   'log.showing': 'Showing {shown} of {total}',
   'log.more': 'Show more',
 
+  // Agents
+  'agents.views': 'Views of this agent',
+  'agents.view.overview': 'Overview',
+  'agents.view.test': 'Test',
+  'agents.view.connect': 'Connect',
+  'agents.id.taken': 'Use lowercase letters, digits and underscores, and an id no other agent has.',
+  'agents.missing.title': 'There is no agent with this id',
+  'agents.missing.body': 'It may have been removed, or the address is mistyped.',
+  'agents.requests.one': 'request',
+  'agents.requests.other': 'requests',
+
   // The component kit (development only)
   'kit.title': 'Component kit',
   'kit.lead': 'Every part the screens are built from, in every state. Not part of the product.',

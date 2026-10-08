@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
 import { queryClient, useAgents, useLiveFeed, useSession } from '@/data/queries'
+import { AgentsPage } from '@/features/agents/AgentsPage'
 import { DecidePage } from '@/features/decide/DecidePage'
 import { HistoryPage } from '@/features/history/HistoryPage'
 import { Landing } from '@/features/landing/Landing'
@@ -26,7 +27,7 @@ function Screen({ route }: { route: Route }) {
     case 'rules':
       return <Soon title="rules.title" lead="rules.lead" />
     case 'agents':
-      return <Soon title="agents.title" lead="agents.lead" />
+      return <AgentsPage parts={route.parts} />
     case 'settings':
       return <Soon title="settings.title" lead="settings.lead" />
     case 'guide':

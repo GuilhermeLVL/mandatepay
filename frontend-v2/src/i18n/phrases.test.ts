@@ -50,7 +50,7 @@ describe('sentences looked up with tr', () => {
     for (const pattern of PATTERNS) {
       for (const match of source.matchAll(pattern)) texts.add(match[1].replace(/\\'/g, "'").replace(/\s+/g, ' ').trim())
     }
-    const missing = [...texts].filter((text) => /[a-z]{3}/i.test(text) && !known(text))
+    const missing = [...texts].filter((text) => /[a-z]/i.test(text) && !known(text))
     expect(missing).toEqual([])
   })
 })

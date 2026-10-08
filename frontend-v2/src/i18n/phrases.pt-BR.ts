@@ -2067,6 +2067,22 @@ export const exact: Record<string, string> = {
   'The payment provider did not give its record. Try again.': 'O provedor de pagamento não entregou o registro. Tente de novo.',
   'This run made no payment, so there is no record to read.': 'Este pedido não fez pagamento, então não há registro para ler.',
   'This simulated payment was made before the server last started, so its made-up record is gone.': 'Este pagamento simulado foi feito antes de o servidor reiniciar, então o registro inventado dele não existe mais.',
+
+  // Written for the new console
+  'Each request is judged on its own against these two limits; running budgets and purchase frequency are left out. Nothing was changed.': 'Cada pedido é julgado sozinho em relação a estes dois limites; os orçamentos acumulados e a frequência de compras ficam de fora. Nada foi alterado.',
+  'Budget signed': 'Orçamento assinado',
+  'Budget revoked': 'Orçamento revogado',
+  'Any other shop stops and asks.': 'Qualquer outra loja para e pergunta.',
+  'Revoke this budget?': 'Revogar este orçamento?',
+  'The buying agent stops paying at once. A revoked budget cannot be brought back: you sign a new one.': 'O agente de compras para de pagar na hora. Um orçamento revogado não volta: você assina um novo.',
+  'Agent added': 'Agente adicionado',
+  'Agent removed': 'Agente removido',
+  'Remove this agent?': 'Remover este agente?',
+  'An empty amount means no limit.': 'Um valor vazio significa sem limite.',
+  'No domain means any address.': 'Nenhum domínio significa qualquer endereço.',
+  'Make your own case': 'Monte o seu próprio caso',
+  'Past requests': 'Pedidos anteriores',
+  'times the model did what the message asked': 'vezes o modelo fez o que a mensagem pedia',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
