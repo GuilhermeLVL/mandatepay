@@ -35,7 +35,7 @@ export function Tabs<T extends string>({
     <Base.Root value={value} onValueChange={(next) => onChange(next as T)} className={className}>
       <Base.List
         aria-label={label}
-        className="scroll-thin -mx-1 flex gap-1 overflow-x-auto border-b border-line px-1"
+        className="scroll-thin flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line"
       >
         {items.map((item) => (
           <Base.Tab

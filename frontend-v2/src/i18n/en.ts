@@ -342,6 +342,46 @@ export const en = {
   'timeline.model': 'Model',
   'timeline.failed': 'Something failed along the way. The steps in red say where.',
 
+  // History
+  'history.tab.requests': 'Requests',
+  'history.tab.insights': 'Insights',
+  'history.tab.log': 'Audit log',
+  'history.export': 'Export as CSV',
+  'history.filter': 'Filter the requests',
+  'history.filter.all': 'All',
+  'history.filter.waiting': 'Waiting',
+  'history.filter.completed': 'Completed',
+  'history.filter.refused': 'Not allowed',
+  'history.filter.failed': 'Failed',
+  'history.search': 'Search the history',
+  'history.search.placeholder': 'Request, customer, merchant or person',
+  'history.today': 'Today',
+  'history.yesterday': 'Yesterday',
+  'history.none.title': 'Nothing matches',
+  'history.none.body': 'No request fits this filter and this search.',
+  'history.none.clear': 'Clear the filter and the search',
+
+  // The signed log
+  'log.title': 'Audit log',
+  'log.intact': 'Intact: no entry was altered',
+  'log.altered': 'Altered at entry {seq}',
+  'log.how':
+    'Each entry is hashed together with the one before it, so editing or deleting any past entry breaks every hash after it.',
+  'log.key': 'Budgets and receipts are signed with the Ed25519 key',
+  'log.unsigned.one':
+    'The first entry was written before this log was signed. The signature does not cover it.',
+  'log.unsigned.other':
+    'The first {count} entries were written before this log was signed. The signature does not cover them.',
+  'log.empty': 'Nothing has been recorded yet',
+  'log.entry': 'Entry',
+  'log.time': 'Time',
+  'log.event': 'Event',
+  'log.request': 'Request',
+  'log.previous': 'Previous hash',
+  'log.hash': 'Hash',
+  'log.showing': 'Showing {shown} of {total}',
+  'log.more': 'Show more',
+
   // The component kit (development only)
   'kit.title': 'Component kit',
   'kit.lead': 'Every part the screens are built from, in every state. Not part of the product.',

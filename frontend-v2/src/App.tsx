@@ -21,11 +21,8 @@ function Screen({ route }: { route: Route }) {
       return <DecidePage selectedId={route.parts[0]} />
     case 'history':
       // `insights` and `log` are views of the history; anything else after it is a request.
-      return route.parts[0] && !['insights', 'log'].includes(route.parts[0]) ? (
-        <RequestPage id={route.parts[0]} />
-      ) : (
-        <HistoryPage />
-      )
+      if (route.parts[0] === 'insights' || route.parts[0] === 'log') return <HistoryPage view={route.parts[0]} />
+      return route.parts[0] ? <RequestPage id={route.parts[0]} /> : <HistoryPage view="requests" />
     case 'rules':
       return <Soon title="rules.title" lead="rules.lead" />
     case 'agents':

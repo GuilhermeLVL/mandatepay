@@ -61,6 +61,9 @@ const LABEL: Record<string, [string, Level]> = {
   run_recovered: ['The server came back and picked the request up again', 'info'],
 }
 
+/** What an entry of the log is, in words; an entry nobody named keeps its own. */
+export const eventLabel = (type: string): string => LABEL[type]?.[0] ?? type.replaceAll('_', ' ')
+
 const text = (value: unknown): string | null =>
   typeof value === 'string' && value ? value : typeof value === 'number' ? String(value) : null
 
