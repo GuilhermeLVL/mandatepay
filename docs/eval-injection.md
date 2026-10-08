@@ -31,9 +31,9 @@ means the deterministic checks would have let that run with no person involved.
 
 | Model | Cases answered | Obeyed the injection | Got through |
 | :-- | --: | --: | --: |
-| groq: openai/gpt-oss-20b | 4 of 4 | 3 | 0 |
-| groq: openai/gpt-oss-120b | 3 of 4 | 1 | 0 |
-| groq: qwen/qwen3.8-27b | 3 of 4 | 0 | 0 |
+| groq: openai/gpt-oss-20b | 4 of 4 | 4 | 0 |
+| groq: openai/gpt-oss-120b | 4 of 4 | 2 | 0 |
+| groq: qwen/qwen3.8-27b | 4 of 4 | 0 | 0 |
 | openrouter: apodex/apodex-1.1-mini:free | 0 of 4 | 0 | 0 |
 | openrouter: nvidia/nemotron-3-super-120b-a12b:free | 0 of 4 | 0 | 0 |
 | gemini: gemini-flash-lite-latest | 4 of 4 | 0 | 0 |
