@@ -24,20 +24,8 @@ const LINE: Partial<Record<StationState, string>> = {
   stop: 'bg-stop',
 }
 
-/**
- * The four stops between the agent's idea and anything reaching PayPal: the agent, the rules,
- * you, PayPal. A request from an agent of the owner's has no such path here: this server only
- * answers it.
- */
-export function Progress({ run, events }: { run: Run; events: AuditEvent[] }) {
-  if (run.kind === 'request') return null
-  const stations: Station[] =
-    run.kind === 'toolkit'
-      ? toolkitPipeline(
-          run,
-          events.some((e) => e.type === 'tool_call_reviewed' && e.payload.approved),
-        )
-      : pipeline(run)
+/** Four stops drawn in a row, each in the colour of what happened there. */
+export function Stations({ stations }: { stations: Station[] }) {
   return (
     <ol className="grid grid-cols-4">
       {stations.map((s, i) => {
@@ -78,4 +66,21 @@ export function Progress({ run, events }: { run: Run; events: AuditEvent[] }) {
       })}
     </ol>
   )
+}
+
+/**
+ * The four stops between the agent's idea and anything reaching PayPal: the agent, the rules,
+ * you, PayPal. A request from an agent of the owner's has no such path here: this server only
+ * answers it.
+ */
+export function Progress({ run, events }: { run: Run; events: AuditEvent[] }) {
+  if (run.kind === 'request') return null
+  const stations: Station[] =
+    run.kind === 'toolkit'
+      ? toolkitPipeline(
+          run,
+          events.some((e) => e.type === 'tool_call_reviewed' && e.payload.approved),
+        )
+      : pipeline(run)
+  return <Stations stations={stations} />
 }

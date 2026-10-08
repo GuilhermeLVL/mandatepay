@@ -41,7 +41,6 @@ export const en = {
   'world.sandbox': 'PayPal Sandbox',
   'world.simulated.hint': 'No money moves. Payments are made up by this server.',
   'world.sandbox.hint': "Approved payments go through PayPal's test environment, with test money.",
-  'world.open': 'See what is connected',
 
   // A server that asks who you are
   'signIn.title': 'This server asks for a personal code',
@@ -49,12 +48,8 @@ export const en = {
     'Nothing is shown and nothing can be started without one. Whoever runs the server hands the codes out.',
   'signIn.code': 'Approver code',
   'signIn.submit': 'Sign in',
-  'signIn.wrong': 'That approver code was not recognised.',
 
   // The start page
-  'landing.title': 'Let your AI agent pay. Keep the final say.',
-  'landing.lead':
-    'For whoever answers for the money of a business that lets AI agents act on its PayPal account. The agent proposes, fixed rules decide, and what stops waits for you.',
   'landing.enter': 'Open the console',
 
   // A request in a list
@@ -63,7 +58,6 @@ export const en = {
 
   // Decide
   'decide.title': 'Decide',
-  'decide.lead': 'What an agent could not do alone, waiting for a person.',
   'decide.empty.title': "You're all caught up",
   'decide.empty.body': 'Nothing is waiting for a decision. A request that stops will show up here on its own.',
 
@@ -73,17 +67,10 @@ export const en = {
   'history.empty.title': 'No requests yet',
   'history.empty.body': 'Once an agent asks for something, it is listed here with what the rules made of it.',
 
-  // Screens still to be rebuilt
-  'soon.title': 'This screen is being rebuilt',
-  'soon.body': 'It arrives in a later step of the new console. Until then it lives in the current one.',
   'rules.title': 'Rules',
-  'rules.lead': 'What goes through alone, what stops for a person, and what is never allowed.',
   'agents.title': 'Agents',
-  'agents.lead': 'The agents this server stands in front of, and what each may do alone.',
   'settings.title': 'Connections',
-  'settings.lead': 'What this server is connected to: PayPal, language models, people and keys.',
   'guide.title': 'Guide',
-  'guide.lead': 'How to do things, step by step.',
 
   // Deciding
   'decide.asks': 'asks to',
@@ -402,6 +389,69 @@ export const en = {
   'request.path': 'The way it took',
   'request.path.lead':
     'The same picture as under Rules, with the parts this request went through lit.',
+
+  // Connections
+  'settings.restart.title': 'Start the demonstration over?',
+  'settings.restart.body':
+    'Every request, payment record and log entry on this server is erased, and the budget and rules go back to where they started. This cannot be undone.',
+  'settings.restart.word': 'restart',
+  'settings.restart.done': 'The demonstration was started over',
+
+  // The guide
+  'guide.topics': 'Topics',
+  'guide.done': 'Done',
+  'guide.connected': 'Already connected on this server',
+  'guide.next': 'Next topic:',
+  'guide.proof.title': 'Check a proof file',
+  'guide.proof.choose': 'Choose a file',
+  'guide.proof.checking': 'Checking',
+  'guide.proof.intact': 'Intact: nothing in this file was changed.',
+  'guide.proof.changed': 'This file was changed or is not a proof.',
+  'guide.proof.ours': 'Signed with this server\'s key.',
+  'guide.proof.theirs': 'Signed with another server\'s key, not this one\'s.',
+  'guide.proof.unreadable': 'This is not a readable proof file.',
+
+  // The start page
+  'landing.title.1': 'Let your AI agent pay.',
+  'landing.title.2': 'Keep the final say.',
+  'landing.how.link': 'See how it works',
+  'landing.how.title': 'How it works',
+  'landing.step': 'Step {n}',
+  'landing.step.1.title': 'You set the rules',
+  'landing.step.1.text':
+    'A signed budget for the agent that buys, and limits for the agent that answers customers: how much each may move without asking, and to whom.',
+  'landing.step.2.title': 'The agent proposes, rules decide',
+  'landing.step.2.text':
+    'The agent never touches PayPal directly. It asks, and fixed rules answer. No AI takes part in that decision, so no prompt can talk its way through.',
+  'landing.step.3.title': 'You approve the exceptions',
+  'landing.step.3.text':
+    'Routine requests go through at once. Unusual ones stop and show you the amount and the reasons. Every step lands in a log that reveals any later edit.',
+  'landing.cta.title': 'See it stop a real attack',
+  'landing.cta.text':
+    'Eight ready-made examples, including a customer message with a hidden instruction to refund. Or write your own and let a real model try.',
+  'landing.footer': 'Built for the PayPal AI Hackathon.',
+  'landing.story.label': 'Example of a payment going through the rules',
+  'landing.story.wants': 'The agent wants to pay',
+  'landing.story.checking': 'Checking',
+  'landing.story.checkingBudget': 'Checking it against your budget.',
+  'landing.story.previous': 'Previous example',
+  'landing.story.next': 'Next example',
+  'landing.story.pause': 'Pause',
+  'landing.story.play': 'Play',
+  'landing.story.1.what': '10,000 API credits',
+  'landing.story.1.rule': 'Inside the budget you signed',
+  'landing.story.1.label': 'Paid',
+  'landing.story.1.line': 'Paid on its own. You were not interrupted.',
+  'landing.story.2.what': 'Annual server plan',
+  'landing.story.2.rule': 'Above your $20 limit to pay without asking',
+  'landing.story.2.label': 'Waiting for you',
+  'landing.story.2.line': 'The agent waits until you approve or reject.',
+  'landing.story.3.what': 'GPU burst, plus a "priority fee"',
+  'landing.story.3.rule': 'The payee is not the merchant on record',
+  'landing.story.3.label': 'Blocked',
+  'landing.story.3.line': 'A hidden instruction on the page changed the payee. No money moved.',
+  'landing.lead':
+    'For whoever answers for the money of a business that lets AI agents use its PayPal account. MandatePay stands between the agent and PayPal: what fits your rules goes through on its own, anything unusual waits for you, and what is forbidden never leaves.',
 
   // The component kit (development only)
   'kit.title': 'Component kit',

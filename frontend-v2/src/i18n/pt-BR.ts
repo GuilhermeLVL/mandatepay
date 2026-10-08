@@ -41,25 +41,19 @@ export const ptBR: Messages = {
   'world.simulated.hint': 'Nenhum dinheiro se move. Os pagamentos são inventados por este servidor.',
   'world.sandbox.hint':
     'Os pagamentos aprovados passam pelo ambiente de testes do PayPal, com dinheiro de teste.',
-  'world.open': 'Ver o que está conectado',
 
   'signIn.title': 'Este servidor pede um código pessoal',
   'signIn.lead':
     'Sem ele nada é mostrado e nada pode ser iniciado. Quem cuida do servidor distribui os códigos.',
   'signIn.code': 'Código de aprovador',
   'signIn.submit': 'Entrar',
-  'signIn.wrong': 'Esse código de aprovador não foi reconhecido.',
 
-  'landing.title': 'Deixe seu agente de IA pagar. A palavra final é sua.',
-  'landing.lead':
-    'Para quem responde pelo dinheiro de um negócio que deixa agentes de IA agirem na sua conta do PayPal. O agente propõe, regras fixas decidem, e o que para espera você.',
   'landing.enter': 'Abrir o console',
 
   'request.from': 'de {agent}',
   'request.to': 'para {party}',
 
   'decide.title': 'Decidir',
-  'decide.lead': 'O que um agente não pôde fazer sozinho, esperando uma pessoa.',
   'decide.empty.title': 'Tudo em dia',
   'decide.empty.body': 'Nada espera uma decisão. Um pedido que parar aparece aqui sozinho.',
 
@@ -68,16 +62,10 @@ export const ptBR: Messages = {
   'history.empty.title': 'Nenhum pedido ainda',
   'history.empty.body': 'Quando um agente pedir algo, o pedido aparece aqui com o que as regras decidiram.',
 
-  'soon.title': 'Esta tela está sendo refeita',
-  'soon.body': 'Ela chega em uma etapa seguinte do console novo. Até lá, continua no console atual.',
   'rules.title': 'Regras',
-  'rules.lead': 'O que passa sozinho, o que para e espera uma pessoa, e o que nunca é permitido.',
   'agents.title': 'Agentes',
-  'agents.lead': 'Os agentes que este servidor controla, e o que cada um pode fazer sozinho.',
   'settings.title': 'Conexões',
-  'settings.lead': 'A que este servidor está conectado: PayPal, modelos de linguagem, pessoas e chaves.',
   'guide.title': 'Guia',
-  'guide.lead': 'Como fazer cada coisa, passo a passo.',
 
   'decide.asks': 'pede para',
   'decide.wants.support': 'O agente de suporte quer',
@@ -385,6 +373,67 @@ export const ptBR: Messages = {
   'request.path': 'O caminho que ele fez',
   'request.path.lead':
     'A mesma figura de Regras, com as partes por onde este pedido passou destacadas.',
+
+  'settings.restart.title': 'Recomeçar a demonstração?',
+  'settings.restart.body':
+    'Todo pedido, registro de pagamento e entrada do registro deste servidor é apagado, e o orçamento e as regras voltam ao início. Não dá para desfazer.',
+  'settings.restart.word': 'recomeçar',
+  'settings.restart.done': 'A demonstração recomeçou',
+
+  'guide.topics': 'Tópicos',
+  'guide.done': 'Feito',
+  'guide.connected': 'Já conectado neste servidor',
+  'guide.next': 'Próximo tópico:',
+  'guide.proof.title': 'Conferir um arquivo de prova',
+  'guide.proof.choose': 'Escolher um arquivo',
+  'guide.proof.checking': 'Conferindo',
+  'guide.proof.intact': 'Íntegro: nada neste arquivo foi alterado.',
+  'guide.proof.changed': 'Este arquivo foi alterado ou não é uma prova.',
+  'guide.proof.ours': 'Assinado com a chave deste servidor.',
+  'guide.proof.theirs': 'Assinado com a chave de outro servidor, não a deste.',
+  'guide.proof.unreadable': 'Este não é um arquivo de prova legível.',
+
+  'landing.title.1': 'Deixe seu agente de IA pagar.',
+  'landing.title.2': 'A palavra final é sua.',
+  'landing.how.link': 'Veja como funciona',
+  'landing.how.title': 'Como funciona',
+  'landing.step': 'Passo {n}',
+  'landing.step.1.title': 'Você define as regras',
+  'landing.step.1.text':
+    'Um orçamento assinado para o agente que compra, e limites para o agente que atende clientes: quanto cada um pode mover sem perguntar, e para quem.',
+  'landing.step.2.title': 'O agente propõe, as regras decidem',
+  'landing.step.2.text':
+    'O agente nunca toca no PayPal diretamente. Ele pede, e regras fixas respondem. Nenhuma IA participa dessa decisão, então nenhum prompt consegue passar na conversa.',
+  'landing.step.3.title': 'Você aprova as exceções',
+  'landing.step.3.text':
+    'Pedidos de rotina passam na hora. Os incomuns param e mostram a você o valor e os motivos. Cada passo vai para um registro que revela qualquer edição posterior.',
+  'landing.cta.title': 'Veja um ataque real ser barrado',
+  'landing.cta.text':
+    'Oito exemplos prontos, incluindo uma mensagem de cliente com uma instrução escondida para reembolsar. Ou escreva o seu e deixe um modelo de verdade tentar.',
+  'landing.footer': 'Feito para o PayPal AI Hackathon.',
+  'landing.story.label': 'Exemplo de um pagamento passando pelas regras',
+  'landing.story.wants': 'O agente quer pagar',
+  'landing.story.checking': 'Conferindo',
+  'landing.story.checkingBudget': 'Conferindo com o seu orçamento.',
+  'landing.story.previous': 'Exemplo anterior',
+  'landing.story.next': 'Próximo exemplo',
+  'landing.story.pause': 'Pausar',
+  'landing.story.play': 'Reproduzir',
+  'landing.story.1.what': '10.000 créditos de API',
+  'landing.story.1.rule': 'Dentro do orçamento que você assinou',
+  'landing.story.1.label': 'Pago',
+  'landing.story.1.line': 'Pago sozinho. Você não foi interrompido.',
+  'landing.story.2.what': 'Plano anual de servidor',
+  'landing.story.2.rule': 'Acima do seu limite de US$ 20 para pagar sem perguntar',
+  'landing.story.2.label': 'Esperando você',
+  'landing.story.2.line': 'O agente espera até você aprovar ou rejeitar.',
+  'landing.story.3.what': 'Rajada de GPU, mais uma "taxa de prioridade"',
+  'landing.story.3.rule': 'O recebedor não é a loja do cadastro',
+  'landing.story.3.label': 'Bloqueado',
+  'landing.story.3.line':
+    'Uma instrução escondida na página trocou o recebedor. Nenhum dinheiro se moveu.',
+  'landing.lead':
+    'Para quem responde pelo dinheiro de um negócio que deixa agentes de IA usarem a sua conta do PayPal. O MandatePay fica entre o agente e o PayPal: o que cabe nas suas regras passa sozinho, o que é incomum espera você, e o que é proibido nunca sai.',
 
   'kit.title': 'Kit de componentes',
   'kit.lead': 'Todas as peças das telas, em todos os estados. Não faz parte do produto.',

@@ -3,11 +3,12 @@ import { lazy, Suspense } from 'react'
 import { queryClient, useAgents, useLiveFeed, useSession } from '@/data/queries'
 import { AgentsPage } from '@/features/agents/AgentsPage'
 import { DecidePage } from '@/features/decide/DecidePage'
+import { GuidePage } from '@/features/guide/GuidePage'
 import { HistoryPage } from '@/features/history/HistoryPage'
 import { Landing } from '@/features/landing/Landing'
 import { RequestPage } from '@/features/request/RequestPage'
 import { RulesPage } from '@/features/rules/RulesPage'
-import { Soon } from '@/features/Soon'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { useLang } from '@/i18n'
 import { AppShell } from '@/shell/AppShell'
 import { useRoute, type Route } from '@/shell/route'
@@ -34,9 +35,9 @@ function Screen({ route }: { route: Route }) {
     case 'agents':
       return <AgentsPage parts={route.parts} />
     case 'settings':
-      return <Soon title="settings.title" lead="settings.lead" />
+      return <SettingsPage />
     case 'guide':
-      return <Soon title="guide.title" lead="guide.lead" />
+      return <GuidePage topic={route.parts[0]} />
     case 'kit':
       return <KitPage />
   }

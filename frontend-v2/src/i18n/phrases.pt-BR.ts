@@ -2089,6 +2089,10 @@ export const exact: Record<string, string> = {
   'Close': 'Fechar',
   'Paste CSV with this header. A customer whose email is already here is replaced.': 'Cole um CSV com este cabeçalho. Um cliente cujo e-mail já está aqui é substituído.',
   'Save any other change first: importing reloads this page\'s list.': 'Salve qualquer outra mudança antes: importar recarrega a lista desta página.',
+  'Key revoked': 'Chave revogada',
+  'Key': 'Chave',
+  'Revoke this key?': 'Revogar esta chave?',
+  'Whatever uses this key stops being answered at once. A revoked key cannot be brought back.': 'O que usa esta chave deixa de ser atendido na hora. Uma chave revogada não volta.',
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
