@@ -58,8 +58,8 @@ from app.toolkit.demo import POLICY, DemoPayPalAPI, HybridAPI, custom_calls
 from app.toolkit.demo import SCENARIOS as TOOLKIT_SCENARIOS
 from app.toolkit.graph import ToolkitDeps
 from app.toolkit.planner import ToolkitPlanner
-from payleash_guard import RISK, Guard, GuardPolicy
-from payleash_guard.state import SqliteState
+from tollsign_guard import RISK, Guard, GuardPolicy
+from tollsign_guard.state import SqliteState
 
 
 class SetupCheck(BaseModel):
@@ -296,7 +296,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             require_approver(request)
 
     app = FastAPI(
-        title="Payleash", version="0.1.0", lifespan=lifespan, dependencies=[Depends(gate)]
+        title="Tollsign", version="0.1.0", lifespan=lifespan, dependencies=[Depends(gate)]
     )
     app.add_middleware(
         CORSMiddleware,
@@ -698,7 +698,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ),
             ]
             writer.writerow([cell(v) for v in row])
-        headers = {"Content-Disposition": 'attachment; filename="payleash-history.csv"'}
+        headers = {"Content-Disposition": 'attachment; filename="tollsign-history.csv"'}
         return Response(out.getvalue(), media_type="text/csv", headers=headers)
 
     @app.post("/toolkit/preview")

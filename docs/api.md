@@ -2,7 +2,7 @@
 
 The backend is a FastAPI application (`backend/app/main.py`). This page is written from that
 file and from the OpenAPI document the server publishes, saved as [openapi.json](openapi.json)
-(OpenAPI 3.1.0, title "Payleash", version 0.1.0).
+(OpenAPI 3.1.0, title "Tollsign", version 0.1.0).
 
 A running server also serves the document at `/openapi.json` and interactive pages at `/docs`
 and `/redoc`.
@@ -81,11 +81,11 @@ A key is a credential for a program: an agent that sends requests, a script that
 history, a pipeline that applies rules. It is sent the same way as a code:
 
 ```http
-Authorization: Bearer $PAYLEASH_KEY
+Authorization: Bearer $TOLLSIGN_KEY
 ```
 
-A token that starts with `pl_` is treated as a key (so is one that starts with `mp_`, which is
-how keys began before the product was renamed). The server stores only its SHA-256 hash.
+A token that starts with `ts_` is treated as a key (so is one that starts with `pl_` or `mp_`,
+which is how keys began under the product's earlier names). The server stores only its SHA-256 hash.
 Unlike a code, a key opens only the endpoints of its scopes, expires, can be revoked, and is
 named in the log as `key:<name>`. Wherever this page says an endpoint requires an approver code,
 a key with that endpoint's scope is accepted too. Scopes, rules and the endpoints that manage
@@ -272,7 +272,7 @@ A key lets a program call the API with less than a person's rights. It is sent a
 `Authorization: Bearer <key>`; see [Authentication](#api-keys).
 
 ```bash
-curl $BASE/runs -H "Authorization: Bearer $PAYLEASH_KEY"
+curl $BASE/runs -H "Authorization: Bearer $TOLLSIGN_KEY"
 ```
 
 ### Scopes
@@ -349,7 +349,7 @@ program reads its secrets; the server keeps a hash and cannot show it again.
 
 | Field | Type | Meaning |
 | :-- | :-- | :-- |
-| `secret` | string | The key itself: `pl_test_` followed by 43 characters. |
+| `secret` | string | The key itself: `ts_test_` followed by 43 characters. |
 
 **Errors** `401`; `403` a key was sent; `409` an active key already has that name; `422`
 validation, `requests:write` together with `decisions:write` or `rules:write`, or an `agent`
@@ -821,7 +821,7 @@ curl -X POST $BASE/toolkit/selftest -H "Content-Type: application/json" -d '{"mo
 ## Registered agents
 
 Besides the two built-in agents, the owner can register agents of their own: a program that
-runs somewhere else and asks before it acts. Payleash **judges and records** what such an
+runs somewhere else and asks before it acts. Tollsign **judges and records** what such an
 agent asks; it executes nothing. The agent's own system does the action once the answer is
 `completed`.
 
@@ -939,7 +939,7 @@ how a repeat is caught.
 
 ```bash
 curl -X POST $BASE/requests -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $PAYLEASH_KEY" -d '{
+  -H "Authorization: Bearer $TOLLSIGN_KEY" -d '{
   "agent": "payables",
   "action": "money_out",
   "summary": "Pay invoice INV-2041 from Acme Supplies",
@@ -1015,7 +1015,7 @@ Log entry: `request_outcome`, with the `outcome` object.
 
 ```bash
 curl -X POST $BASE/requests/<run-id>/outcome -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $PAYLEASH_KEY" \
+  -H "Authorization: Bearer $TOLLSIGN_KEY" \
   -d '{"executed": true, "reference": "PAYOUT-7731", "usage": {"duration_ms": 840}}'
 ```
 
@@ -1312,7 +1312,7 @@ Builds a signed evidence packet for a run. See
 
 | Field | Type | Meaning |
 | :-- | :-- | :-- |
-| `kind` | string | `"payleash.evidence"`. |
+| `kind` | string | `"tollsign.evidence"`. |
 | `version` | integer | `1`. |
 | `generated_at` | datetime | |
 | `run` | object | The [run object](#run-object). |
@@ -1419,7 +1419,7 @@ curl $BASE/runs/<run-id>/dossier
 ### `GET /export/runs.csv`
 
 Every run as one CSV row. The response has `Content-Type: text/csv` and is sent as an attachment
-named `payleash-history.csv`.
+named `tollsign-history.csv`.
 
 Columns: `id`, `started`, `agent` (`buying`, `support`, or the id of a registered agent),
 `status`, `action`, `amount`, `counterparty`, `decided_by`, `rule`, `reason`, `task`, then
@@ -1433,7 +1433,7 @@ A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is prefix
 spreadsheet does not run it as a formula.
 
 ```bash
-curl $BASE/export/runs.csv -o payleash-history.csv
+curl $BASE/export/runs.csv -o tollsign-history.csv
 ```
 
 ---

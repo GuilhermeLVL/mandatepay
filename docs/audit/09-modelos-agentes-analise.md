@@ -184,9 +184,9 @@ recebe e campos. Sem ela, um "agente de contas a pagar" seria só uma página de
 
 ### O desenho
 
-Uma porta nova: o agente descreve a ação, o Payleash responde **passa**, **espera uma
+Uma porta nova: o agente descreve a ação, o Tollsign responde **passa**, **espera uma
 pessoa** ou **bloqueado**, e registra tudo. O que espera entra na mesma fila de Decidir.
-O Payleash **julga e registra; não executa** boleto, Pix nem nota fiscal. Quem executa é o
+O Tollsign **julga e registra; não executa** boleto, Pix nem nota fiscal. Quem executa é o
 sistema do cliente, depois de receber o sim.
 
 ```mermaid

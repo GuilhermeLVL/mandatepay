@@ -1,6 +1,6 @@
-# Payleash Guard for the PayPal Agent Toolkit
+# Tollsign Guard for the PayPal Agent Toolkit
 
-`backend/payleash_guard/` puts policy, human approval, idempotency and an audit trail in front
+`backend/tollsign_guard/` puts policy, human approval, idempotency and an audit trail in front
 of the official [PayPal Agent Toolkit](https://github.com/paypal/agent-toolkit), without forking
 it or changing how an agent uses it.
 
@@ -21,7 +21,7 @@ Read from the toolkit's source (Python 1.11.0) and its issue tracker on 2026-10-
 
 ```python
 from paypal_agent_toolkit.langchain.toolkit import PayPalToolkit
-from payleash_guard import Approval, GuardPolicy, protect
+from tollsign_guard import Approval, GuardPolicy, protect
 
 toolkit = PayPalToolkit(client_id, secret, configuration)
 

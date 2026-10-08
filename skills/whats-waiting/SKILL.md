@@ -1,11 +1,11 @@
 ---
 name: whats-waiting
-description: Report what Payleash is holding for a person and what happened to earlier requests. Use when the user asks what is waiting, why a request stopped, what an agent did, or whether the audit log is intact.
+description: Report what Tollsign is holding for a person and what happened to earlier requests. Use when the user asks what is waiting, why a request stopped, what an agent did, or whether the audit log is intact.
 ---
 
-# What is waiting in Payleash
+# What is waiting in Tollsign
 
-Read-only. Use the `payleash` MCP tools.
+Read-only. Use the `tollsign` MCP tools.
 
 1. `status`: what the server is connected to and how many requests wait for a person.
 2. `list_waiting`: each one with what is asked, the amount, why it stopped, who must answer

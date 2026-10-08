@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from mcp.server.mcpserver.exceptions import ToolError
 
-import payleash_mcp as mcp
+import tollsign_mcp as mcp
 from app.config import Settings
 from app.main import create_app
 
@@ -93,7 +93,7 @@ def test_with_sign_in_on_the_tools_work_only_with_a_code(tmp_path, monkeypatch):
             mcp.status()
         with pytest.raises(ToolError, match="401"):
             mcp.preview_purchase("api-credits-10k")
-        # What PAYLEASH_CODE does: the code goes with every request, reads included.
+        # What TOLLSIGN_CODE does: the code goes with every request, reads included.
         client.headers["Authorization"] = "Bearer secret"
         assert mcp.status()["waiting_for_a_person"] == 0
         assert mcp.get_rules()["rules"]
@@ -111,7 +111,7 @@ def test_with_sign_in_on_the_tools_work_with_a_key_inside_its_scopes(tmp_path, m
         person = {"Authorization": "Bearer secret"}
         body = {"name": "assistant", "scopes": ["rules:read", "requests:read"]}
         key = client.post("/keys", json=body, headers=person).json()
-        # What PAYLEASH_CODE does with a key in it: the same header, held to the key's scopes.
+        # What TOLLSIGN_CODE does with a key in it: the same header, held to the key's scopes.
         client.headers["Authorization"] = f"Bearer {key['secret']}"
         assert mcp.status()["waiting_for_a_person"] == 0
         assert mcp.get_rules()["rules"]
@@ -318,5 +318,5 @@ def test_the_guide_for_an_agent_names_the_agent_and_code_that_runs(api):
 
 def test_why_the_api_refused_reaches_the_assistant(api):
     # Only a ToolError's words are passed on; any other failure reads "Error executing tool".
-    with pytest.raises(ToolError, match="Payleash answered 422: .*does not exist$"):
+    with pytest.raises(ToolError, match="Tollsign answered 422: .*does not exist$"):
         asyncio.run(mcp.server.call_tool("remove_group", {"name": "Finance"}))

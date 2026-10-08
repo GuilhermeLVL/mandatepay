@@ -99,7 +99,7 @@ Notes:
 
 | File | Content |
 | :-- | :-- |
-| `payleash.db` | SQLite: mandates, runs, payments, configuration (customers, groups, rules) and the audit log. |
+| `tollsign.db` | SQLite: mandates, runs, payments, configuration (customers, groups, rules) and the audit log. |
 | `checkpoints.db` | SQLite: LangGraph checkpoints. This is what lets a paused run survive a restart. |
 | `guard.db` | SQLite: calls the guard already claimed or finished, for idempotency. |
 | `signing_key.pem` | The server's Ed25519 private key, PKCS#8 PEM, not encrypted. Created on first start. |
@@ -112,13 +112,13 @@ with the old one fails verification.
 
 ## MCP server
 
-`backend/payleash_mcp.py` reads these from its own environment, and takes `--http`, `--host`
+`backend/tollsign_mcp.py` reads these from its own environment, and takes `--http`, `--host`
 and `--port` on the command line. See [MCP server](mcp.md).
 
 | Variable | Default | Meaning |
 | :-- | :-- | :-- |
-| `PAYLEASH_URL` | `http://127.0.0.1:8000` | Base URL of the backend. |
-| `PAYLEASH_CODE` | empty | An approver code, sent as a bearer token. |
+| `TOLLSIGN_URL` | `http://127.0.0.1:8000` | Base URL of the backend. |
+| `TOLLSIGN_CODE` | empty | An approver code, sent as a bearer token. |
 
 ## Console dev server
 
@@ -141,7 +141,7 @@ and forwarding `/api` to the backend. It reads `backend/.env` if the file exists
 | :-- | :-- |
 | `CORS_ORIGINS` | `["http://localhost:8080", "http://127.0.0.1:8080"]` |
 | `CONSOLE_URL` | `http://localhost:8080/#console` |
-| `DATA_DIR` | `/data`, on the volume `payleash-data` (set in the image) |
+| `DATA_DIR` | `/data`, on the volume `tollsign-data` (set in the image) |
 
 ```bash
 docker compose up --build

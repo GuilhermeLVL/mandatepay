@@ -79,8 +79,8 @@ async function main() {
       reducedMotion: 'reduce',
     })
     await context.addInitScript((language) => {
-      localStorage.setItem('payleash.lang', language)
-      localStorage.setItem('payleash.welcomed', '1')
+      localStorage.setItem('tollsign.lang', language)
+      localStorage.setItem('tollsign.welcomed', '1')
     }, lang)
     const page = await context.newPage()
     for (const [name, hash, act] of shots) {

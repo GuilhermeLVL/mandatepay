@@ -26,7 +26,7 @@ of `docs/roteiro-video.md`.
 
 ## Product Purpose
 
-Payleash stands between AI agents and a PayPal account. The agent proposes, fixed rules decide
+Tollsign stands between AI agents and a PayPal account. The agent proposes, fixed rules decide
 (goes through, stops, never), and what stops waits for a person who sees the facts. Success is a
 person approving or rejecting with confidence: they know exactly what will run, with which
 money, in which world (simulated or Sandbox), what PayPal itself reports and what is only text

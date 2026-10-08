@@ -12,7 +12,7 @@ from typing import Any
 
 from app.schemas import AuditEvent
 from app.toolkit.demo import SCENARIOS
-from payleash_guard import RISK
+from tollsign_guard import RISK
 
 RELATED = 5
 

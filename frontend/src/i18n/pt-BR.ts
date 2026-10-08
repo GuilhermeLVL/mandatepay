@@ -20,7 +20,7 @@ export const ptBR: Messages = {
   'common.optional': 'opcional',
 
   'shell.skip': 'Pular para o conteúdo',
-  'shell.home': 'Payleash, voltar à página inicial',
+  'shell.home': 'Tollsign, voltar à página inicial',
   'shell.sections': 'Seções',
   'shell.more': 'Mais',
   'nav.decide': 'Decidir',
@@ -433,7 +433,7 @@ export const ptBR: Messages = {
   'landing.story.3.line':
     'Uma instrução escondida na página trocou o recebedor. Nenhum dinheiro se moveu.',
   'landing.lead':
-    'Para quem responde pelo dinheiro de um negócio que deixa agentes de IA usarem a sua conta do PayPal. O Payleash fica entre o agente e o PayPal: o que cabe nas suas regras passa sozinho, o que é incomum espera você, e o que é proibido nunca sai.',
+    'Para quem responde pelo dinheiro de um negócio que deixa agentes de IA usarem a sua conta do PayPal. O Tollsign fica entre o agente e o PayPal: o que cabe nas suas regras passa sozinho, o que é incomum espera você, e o que é proibido nunca sai.',
 
   'settings.assistant.title': 'Conectar um assistente de IA',
   'settings.assistant.lead':
@@ -449,15 +449,15 @@ export const ptBR: Messages = {
     'Salve como .vscode/mcp.json no seu projeto. O modo agente do Copilot passa a listar as ferramentas.',
   'settings.assistant.codex.intro': 'Acrescente ao arquivo ~/.codex/config.toml.',
   'settings.assistant.http.intro':
-    'Para um aplicativo que pede um endereço em vez de um comando, e para vários assistentes usando o mesmo servidor. Inicie uma vez e passe a cada assistente o endereço da última linha. Aqui a chave não vem de PAYLEASH_CODE: cada assistente envia a sua como Authorization: Bearer.',
+    'Para um aplicativo que pede um endereço em vez de um comando, e para vários assistentes usando o mesmo servidor. Inicie uma vez e passe a cada assistente o endereço da última linha. Aqui a chave não vem de TOLLSIGN_CODE: cada assistente envia a sua como Authorization: Bearer.',
   'settings.assistant.path':
-    '/path/to/payleash é a pasta deste projeto. A máquina do assistente só precisa do uv: o comando instala o que as ferramentas usam, separado do que o servidor usa.',
+    '/path/to/tollsign é a pasta deste projeto. A máquina do assistente só precisa do uv: o comando instala o que as ferramentas usam, separado do que o servidor usa.',
   'settings.assistant.local':
     'Um modelo na sua máquina (Ollama, LM Studio, llama.cpp) conecta do mesmo jeito: quem fala MCP é o aplicativo em volta do modelo. Escolha um que chame ferramentas com segurança.',
   'settings.assistant.key.on':
-    'O login está ligado: crie uma chave acima e coloque em PAYLEASH_CODE. O assistente passa a poder o que os escopos da chave permitem, e nada além.',
+    'O login está ligado: crie uma chave acima e coloque em TOLLSIGN_CODE. O assistente passa a poder o que os escopos da chave permitem, e nada além.',
   'settings.assistant.key.off':
-    'O login está desligado, então não precisa de chave. Para limitar o que o assistente pode fazer, crie uma chave acima e coloque em PAYLEASH_CODE.',
+    'O login está desligado, então não precisa de chave. Para limitar o que o assistente pode fazer, crie uma chave acima e coloque em TOLLSIGN_CODE.',
   'settings.assistant.guide': 'O que pedir a ele, passo a passo',
 
   'kit.title': 'Kit de componentes',

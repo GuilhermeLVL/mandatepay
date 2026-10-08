@@ -1,7 +1,7 @@
 # MCP server
 
-`backend/payleash_mcp.py` is a [Model Context Protocol](https://modelcontextprotocol.io)
-server. It lets an assistant configure and test Payleash: read status, edit customers, groups
+`backend/tollsign_mcp.py` is a [Model Context Protocol](https://modelcontextprotocol.io)
+server. It lets an assistant configure and test Tollsign: read status, edit customers, groups
 and rules, preview and run test cases, register an agent and get the code that puts it behind
 the rules, and read what is waiting for a person. It runs over stdio or over HTTP, and the
 repository is also a Claude Code plugin.
@@ -20,8 +20,8 @@ The MCP server needs a running backend. Start the backend first (see
 `uv run --script` installs aside from the backend's:
 
 ```bash
-uv run --script backend/payleash_mcp.py            # stdio
-uv run --script backend/payleash_mcp.py --http     # HTTP, at http://127.0.0.1:8765/mcp
+uv run --script backend/tollsign_mcp.py            # stdio
+uv run --script backend/tollsign_mcp.py --http     # HTTP, at http://127.0.0.1:8765/mcp
 ```
 
 Over **stdio** you do not start it by hand: your assistant starts it from the configuration
@@ -35,17 +35,17 @@ for an app that asks for a URL instead of a command, or for a team sharing one s
 
 | Variable | Default | Meaning |
 | :-- | :-- | :-- |
-| `PAYLEASH_URL` | `http://127.0.0.1:8000` | Base URL of the backend. |
-| `PAYLEASH_CODE` | empty | An [API key](api.md#keys) or an approver code, sent as `Authorization: Bearer <value>`. Set it when the backend has sign-in on (`APPROVERS`). |
+| `TOLLSIGN_URL` | `http://127.0.0.1:8000` | Base URL of the backend. |
+| `TOLLSIGN_CODE` | empty | An [API key](api.md#keys) or an approver code, sent as `Authorization: Bearer <value>`. Set it when the backend has sign-in on (`APPROVERS`). |
 
-Without `PAYLEASH_CODE`, on a backend with sign-in on, every tool fails with
-`Payleash answered 401`: the backend answers nothing but `/health` and `/me` without a code
+Without `TOLLSIGN_CODE`, on a backend with sign-in on, every tool fails with
+`Tollsign answered 401`: the backend answers nothing but `/health` and `/me` without a code
 or a key.
 
 Prefer a key. With a code the assistant can do everything its owner can; with a key it can do
 what the key's scopes allow. The reading tools need `rules:read` and `requests:read`, the
 editing tools `rules:write`, and the test cases `requests:write` (`test_rules` needs
-`rules:write`). A tool outside the key's scopes fails with `Payleash answered 403`.
+`rules:write`). A tool outside the key's scopes fails with `Tollsign answered 403`.
 
 ### Whose credential is used over HTTP
 
@@ -53,16 +53,16 @@ Over HTTP each assistant sends its own key as `Authorization: Bearer <key>` to t
 server, which passes it on to the backend. The assistant is held to that key and named in the
 log by it.
 
-`PAYLEASH_CODE` is not used over HTTP, on any `--host`. A port answers whatever reaches it,
+`TOLLSIGN_CODE` is not used over HTTP, on any `--host`. A port answers whatever reaches it,
 another program on the same machine included, so a caller that sends no header reaches the
 backend with no credential: it works on a backend in demo mode and gets
-`Payleash answered 401` on one with sign-in on. The HTTP server has no sign-in of its own,
+`Tollsign answered 401` on one with sign-in on. The HTTP server has no sign-in of its own,
 so on a network put it behind what you already use to close a service.
 
 ## Add it to an assistant
 
 The console has every block below with the address of your server already in it: the menu at
-the top right, **Connections**, **Connect an AI assistant**. Replace `/path/to/payleash` with
+the top right, **Connections**, **Connect an AI assistant**. Replace `/path/to/tollsign` with
 the absolute path of the project.
 
 ### Claude Code
@@ -70,24 +70,24 @@ the absolute path of the project.
 Tools only:
 
 ```bash
-claude mcp add payleash --env PAYLEASH_URL=http://127.0.0.1:8000 \
-  -- uv run --script /path/to/payleash/backend/payleash_mcp.py
+claude mcp add tollsign --env TOLLSIGN_URL=http://127.0.0.1:8000 \
+  -- uv run --script /path/to/tollsign/backend/tollsign_mcp.py
 ```
 
 Or the plugin, which brings the same tools and three skills:
 
 ```bash
-claude plugin marketplace add /path/to/payleash
-claude plugin install payleash@payleash
+claude plugin marketplace add /path/to/tollsign
+claude plugin install tollsign@tollsign
 ```
 
 | Skill | Use it to |
 | :-- | :-- |
-| `payleash:guard-an-agent` | Put an agent you wrote behind the rules: register it, add the call to its code, try requests. |
-| `payleash:write-rules` | Turn a policy said in words into a rule, saved observing first, tried, then switched on. |
-| `payleash:whats-waiting` | Read what is waiting for a person, why, and whether the log is intact. |
+| `tollsign:guard-an-agent` | Put an agent you wrote behind the rules: register it, add the call to its code, try requests. |
+| `tollsign:write-rules` | Turn a policy said in words into a rule, saved observing first, tried, then switched on. |
+| `tollsign:whats-waiting` | Read what is waiting for a person, why, and whether the log is intact. |
 
-The plugin reads `PAYLEASH_URL` and `PAYLEASH_CODE` from the environment Claude Code runs in.
+The plugin reads `TOLLSIGN_URL` and `TOLLSIGN_CODE` from the environment Claude Code runs in.
 Its manifest is `.claude-plugin/plugin.json` and the skills are in `skills/`.
 
 ### Cursor, LM Studio, Claude Desktop, Cline, Windsurf, Gemini CLI
@@ -98,19 +98,19 @@ LM Studio's `mcp.json`, `claude_desktop_config.json`, and so on):
 ```json
 {
   "mcpServers": {
-    "payleash": {
+    "tollsign": {
       "command": "uv",
-      "args": ["run", "--script", "/path/to/payleash/backend/payleash_mcp.py"],
+      "args": ["run", "--script", "/path/to/tollsign/backend/tollsign_mcp.py"],
       "env": {
-        "PAYLEASH_URL": "http://127.0.0.1:8000",
-        "PAYLEASH_CODE": "<your-key-or-approver-code>"
+        "TOLLSIGN_URL": "http://127.0.0.1:8000",
+        "TOLLSIGN_CODE": "<your-key-or-approver-code>"
       }
     }
   }
 }
 ```
 
-Leave `PAYLEASH_CODE` out when the backend runs in demo mode.
+Leave `TOLLSIGN_CODE` out when the backend runs in demo mode.
 
 ### VS Code
 
@@ -119,11 +119,11 @@ Save as `.vscode/mcp.json` in your project:
 ```json
 {
   "servers": {
-    "payleash": {
+    "tollsign": {
       "type": "stdio",
       "command": "uv",
-      "args": ["run", "--script", "/path/to/payleash/backend/payleash_mcp.py"],
-      "env": { "PAYLEASH_URL": "http://127.0.0.1:8000" }
+      "args": ["run", "--script", "/path/to/tollsign/backend/tollsign_mcp.py"],
+      "env": { "TOLLSIGN_URL": "http://127.0.0.1:8000" }
     }
   }
 }
@@ -134,10 +134,10 @@ Save as `.vscode/mcp.json` in your project:
 Add to `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.payleash]
+[mcp_servers.tollsign]
 command = "uv"
-args = ["run", "--script", "/path/to/payleash/backend/payleash_mcp.py"]
-env = { PAYLEASH_URL = "http://127.0.0.1:8000" }
+args = ["run", "--script", "/path/to/tollsign/backend/tollsign_mcp.py"]
+env = { TOLLSIGN_URL = "http://127.0.0.1:8000" }
 ```
 
 ### By address
@@ -146,8 +146,8 @@ Start the server with `--http` and give the assistant `http://127.0.0.1:8765/mcp
 Code:
 
 ```bash
-claude mcp add --transport http payleash http://127.0.0.1:8765/mcp \
-  --header "Authorization: Bearer $PAYLEASH_KEY"
+claude mcp add --transport http tollsign http://127.0.0.1:8765/mcp \
+  --header "Authorization: Bearer $TOLLSIGN_KEY"
 ```
 
 ### A model running on your machine
@@ -170,7 +170,7 @@ No model takes part in a decision, whichever one asks: the rules are fixed.
 
 The server registers 30 tools. A tool that the API refuses fails with a message the
 assistant can read: the HTTP status and what the API said was wrong, as in
-`Payleash answered 422: Rule 'x' names a group that does not exist`. When the backend is not
+`Tollsign answered 422: Rule 'x' names a group that does not exist`. When the backend is not
 running the message says so.
 
 ### Reading
@@ -315,7 +315,7 @@ and then the conditional rules, as a real purchase does.
 
 The server sends these instructions to the client when it connects:
 
-> Configure and test Payleash, a control layer between AI agents and a PayPal account. You can
+> Configure and test Tollsign, a control layer between AI agents and a PayPal account. You can
 > read and change customers, groups, rules and registered agents, preview and run test cases,
 > send requests as a registered agent, and read what is waiting for a person. You cannot
 > approve or reject: only a person can. To put someone's own agent behind the rules:

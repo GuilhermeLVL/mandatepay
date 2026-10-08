@@ -20,9 +20,9 @@ from app.planner import model_usage
 from app.schemas import RunStatus
 from app.store import Store
 from app.toolkit.demo import SCENARIOS, custom_calls
-from payleash_guard import Approval, Guard, GuardPolicy, Risk, ToolCall, Verdict
-from payleash_guard.guard import Runner
-from payleash_guard.state import GuardState
+from tollsign_guard import Approval, Guard, GuardPolicy, Risk, ToolCall, Verdict
+from tollsign_guard.guard import Runner
+from tollsign_guard.state import GuardState
 
 MAX_CALLS = 6
 

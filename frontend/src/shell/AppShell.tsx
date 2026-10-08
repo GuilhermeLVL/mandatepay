@@ -114,7 +114,7 @@ export function AppShell({ section, children }: { section: Section; children: Re
   // The tab says where you are, and how much is waiting, without being opened.
   useEffect(() => {
     const here = TITLE[section] ? t(TITLE[section]) : null
-    document.title = [waiting > 0 ? `(${waiting})` : null, here, 'Payleash'].filter(Boolean).join(' · ').replace(') · ', ') ')
+    document.title = [waiting > 0 ? `(${waiting})` : null, here, 'Tollsign'].filter(Boolean).join(' · ').replace(') · ', ') ')
   }, [section, waiting])
 
   return (
@@ -140,7 +140,7 @@ export function AppShell({ section, children }: { section: Section; children: Re
           >
             <Brand />
             <span translate="no" className="max-sm:sr-only">
-              Payleash
+              Tollsign
             </span>
           </a>
 

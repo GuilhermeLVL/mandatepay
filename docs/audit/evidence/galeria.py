@@ -102,7 +102,7 @@ def main() -> None:
         "Activity (faixa amarela de aprovação, recibo, bloqueio).</p>"
     )
     (HERE / "fase1-opcoes.html").write_text(
-        page("Payleash hoje: todas as telas", intro, "".join(rows)), encoding="utf-8")
+        page("Tollsign hoje: todas as telas", intro, "".join(rows)), encoding="utf-8")
 
     after = screens("depois")
     if after:
@@ -116,7 +116,7 @@ def main() -> None:
                         + figure(f"depois-{name}-390-en.png", "depois, 390")
                         + "</div>")
         (HERE / "index.html").write_text(
-            page("Payleash: antes e depois", "<p>Mesma tela, mesma largura, na mesma linha.</p>",
+            page("Tollsign: antes e depois", "<p>Mesma tela, mesma largura, na mesma linha.</p>",
                  "".join(rows)), encoding="utf-8")
     print("galleries written:", len(screens("antes")), "screens before,", len(after), "after")
 

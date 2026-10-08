@@ -1,4 +1,4 @@
-const KEY = 'payleash.welcomed'
+const KEY = 'tollsign.welcomed'
 
 /** True until the visitor has started something in the console once on this device. */
 export function firstVisit(): boolean {

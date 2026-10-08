@@ -92,9 +92,9 @@ ROUTE_SCOPES: dict[tuple[str, str], str] = {
 AGENT_ROUTES: dict[str, str] = {"buyer": "/agent/", "support": "/toolkit/"}
 REQUESTS = "/requests"
 
-# What marks a token as a key. New keys start with the first; the second is how they started
-# before the product was renamed, and a key made then keeps working until it expires.
-PREFIXES = ("pl_", "mp_")
+# What marks a token as a key. New keys start with the first; the others are how they started
+# under the product's earlier names, and a key made then keeps working until it expires.
+PREFIXES = ("ts_", "pl_", "mp_")
 DEFAULT_DAYS, MAX_DAYS = 90, 365
 
 # Who asks does not approve, and does not write the rules it is held to either: with
@@ -122,7 +122,7 @@ EXPIRED_MESSAGE = "This key has expired"
 
 def new_secret() -> str:
     """A fresh secret. It is shown once to whoever created the key and never stored."""
-    return "pl_test_" + secrets.token_urlsafe(32)
+    return "ts_test_" + secrets.token_urlsafe(32)
 
 
 def digest(secret: str) -> str:

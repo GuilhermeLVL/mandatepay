@@ -1,16 +1,16 @@
 {
-  "name": "payleash",
+  "name": "tollsign",
   "owner": {
-    "name": "Payleash"
+    "name": "Tollsign"
   },
   "metadata": {
-    "description": "Payleash for AI assistants: the tools and skills to put an agent behind rules and a person's approval."
+    "description": "Tollsign for AI assistants: the tools and skills to put an agent behind rules and a person's approval."
   },
   "plugins": [
     {
-      "name": "payleash",
+      "name": "tollsign",
       "source": "./",
-      "description": "Put an AI agent behind Payleash: register it, write the rules it is held to, try them, and read what is waiting for a person."
+      "description": "Put an AI agent behind Tollsign: register it, write the rules it is held to, try them, and read what is waiting for a person."
     }
   ]
 }

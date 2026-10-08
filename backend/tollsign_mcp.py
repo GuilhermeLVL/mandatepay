@@ -2,23 +2,23 @@
 # requires-python = ">=3.12"
 # dependencies = ["httpx>=0.28", "mcp>=2.3.0"]
 # ///
-"""MCP server for Payleash: set it up, test it and put an agent behind it, from an assistant.
+"""MCP server for Tollsign: set it up, test it and put an agent behind it, from an assistant.
 
-    uv run --script payleash_mcp.py            # stdio: the assistant starts it itself
-    uv run --script payleash_mcp.py --http     # one server at http://127.0.0.1:8765/mcp
+    uv run --script tollsign_mcp.py            # stdio: the assistant starts it itself
+    uv run --script tollsign_mcp.py --http     # one server at http://127.0.0.1:8765/mcp
 
 This file is all an assistant's machine needs: `uv run --script` reads the two dependencies
 above and installs them aside, without the backend's.
 
 It talks to a running backend over the same HTTP API the console uses, so every change is
-validated and logged the same way. Set PAYLEASH_URL if the backend is not on
-http://127.0.0.1:8000, and PAYLEASH_CODE to an API key or, when sign-in is on, to an approver
+validated and logged the same way. Set TOLLSIGN_URL if the backend is not on
+http://127.0.0.1:8000, and TOLLSIGN_CODE to an API key or, when sign-in is on, to an approver
 code. A key is the better choice: the assistant can then do what the key's scopes allow and no
 more, where a code gives it everything its owner can do. The tools here need rules:read,
 rules:write, requests:read and requests:write between them.
 
 Over HTTP several assistants share one server, so each sends its own key as
-`Authorization: Bearer` and is held to it. PAYLEASH_CODE is not used then: an open port
+`Authorization: Bearer` and is held to it. TOLLSIGN_CODE is not used then: an open port
 would hand its owner's credential to whatever on the machine, or the network, called it.
 
 One thing is left out on purpose: there is no tool to approve or reject a request. Deciding is
@@ -51,9 +51,9 @@ async def _as_the_caller(ctx, call_next):
 
 
 server = MCPServer(
-    "payleash",
+    "tollsign",
     instructions=(
-        "Configure and test Payleash, a control layer between AI agents and a PayPal account. "
+        "Configure and test Tollsign, a control layer between AI agents and a PayPal account. "
         "You can read and change customers, groups, rules and registered agents, preview and "
         "run test cases, send requests as a registered agent, and "
         "read what is waiting for a person. You cannot approve or reject: only a person can. "
@@ -64,14 +64,14 @@ server = MCPServer(
     middleware=[_as_the_caller],
 )
 
-# An API key (pl_...) or an approver code: the backend tells them apart, the header is the same.
-_code = os.environ.get("PAYLEASH_CODE", "")
+# An API key (ts_...) or an approver code: the backend tells them apart, the header is the same.
+_code = os.environ.get("TOLLSIGN_CODE", "")
 http = httpx.Client(
-    base_url=os.environ.get("PAYLEASH_URL", "http://127.0.0.1:8000"),
+    base_url=os.environ.get("TOLLSIGN_URL", "http://127.0.0.1:8000"),
     headers={"Authorization": f"Bearer {_code}"} if _code else {},
     timeout=60,
 )
-# Whether PAYLEASH_CODE goes with a call. Only over stdio, where the one caller is the
+# Whether TOLLSIGN_CODE goes with a call. Only over stdio, where the one caller is the
 # process that started this server and gave it the code.
 _lend_code = True
 
@@ -94,8 +94,8 @@ def _call(method: str, path: str, body: Any = None) -> Any:
         resp = http.request(method, path, json=body, headers=headers)
     except httpx.TransportError as error:
         raise ToolError(
-            f"Payleash is not answering at {http.base_url}. Is the backend running, and is "
-            "PAYLEASH_URL its address?"
+            f"Tollsign is not answering at {http.base_url}. Is the backend running, and is "
+            "TOLLSIGN_URL its address?"
         ) from error
     if resp.status_code >= 400:
         detail = resp.json().get("detail") if "json" in resp.headers.get("content-type", "") else ""
@@ -104,7 +104,7 @@ def _call(method: str, path: str, body: Any = None) -> Any:
             detail = "; ".join(
                 str(d.get("msg", d)) if isinstance(d, dict) else str(d) for d in detail
             )
-        raise ToolError(f"Payleash answered {resp.status_code}: {detail or resp.text[:200]}")
+        raise ToolError(f"Tollsign answered {resp.status_code}: {detail or resp.text[:200]}")
     return resp.json()
 
 
@@ -589,7 +589,7 @@ def send_request(
     cost: float | None = None,
     duration_ms: int | None = None,
 ) -> dict[str, Any]:
-    """Ask, as a registered agent, whether an action may go ahead. Payleash judges and
+    """Ask, as a registered agent, whether an action may go ahead. Tollsign judges and
     records it and executes nothing. The run that comes back says `completed` (it may go
     ahead), `awaiting_approval` (a person has to answer; read it again with `get_run`) or
     `denied`. Parameters are those of `preview_request`, plus two that change no verdict.
@@ -653,15 +653,15 @@ import time
 
 import httpx
 
-payleash = httpx.Client(
+tollsign = httpx.Client(
     base_url="{url}",
-    headers={{"Authorization": "Bearer " + os.environ["PAYLEASH_KEY"]}},
+    headers={{"Authorization": "Bearer " + os.environ["TOLLSIGN_KEY"]}},
 )
 
 
 def may_i(summary, action="money_out", amount=None, recipient=None, message=""):
     """Ask before acting. Comes back once the rules, or a person, have decided."""
-    run = payleash.post("/requests", json={{
+    run = tollsign.post("/requests", json={{
         "agent": "{agent_id}",
         "summary": summary,          # what the person who decides will read
         "action": action,
@@ -671,13 +671,13 @@ def may_i(summary, action="money_out", amount=None, recipient=None, message=""):
     }}).raise_for_status().json()
     while run["status"] == "awaiting_approval":
         time.sleep(5)                # a person is deciding in the console
-        run = payleash.get("/runs/" + run["id"]).raise_for_status().json()
+        run = tollsign.get("/runs/" + run["id"]).raise_for_status().json()
     return run
 
 
 def done(run, reference=None, error=None):
     """Say what happened after a yes, so the history shows it."""
-    payleash.post("/requests/" + run["id"] + "/outcome", json={{
+    tollsign.post("/requests/" + run["id"] + "/outcome", json={{
         "executed": error is None, "reference": reference, "error": error,
     }})
 
@@ -693,7 +693,7 @@ else:
 
 @server.tool()
 def agent_guide(agent_id: str) -> dict[str, Any]:
-    """How to make an agent ask Payleash before it acts: what to add to the agent's own code.
+    """How to make an agent ask Tollsign before it acts: what to add to the agent's own code.
 
     For an agent somebody wrote themselves, in any framework and on any model, hosted or
     local. Register it first with `save_agent`. The agent keeps doing its own work: it sends
@@ -707,7 +707,7 @@ def agent_guide(agent_id: str) -> dict[str, Any]:
         "key": (
             "A person creates a key for this agent in the console: the menu at the top right, "
             "Connections, Keys. It needs requests:write and requests:read, tied to this agent. "
-            "The agent reads it from the PAYLEASH_KEY environment variable. A server with "
+            "The agent reads it from the TOLLSIGN_KEY environment variable. A server with "
             "sign-in off answers without one."
         ),
         "ask": {
@@ -739,7 +739,7 @@ def agent_guide(agent_id: str) -> dict[str, Any]:
 
 def main() -> None:
     global _lend_code
-    said = argparse.ArgumentParser(description="MCP server for Payleash.")
+    said = argparse.ArgumentParser(description="MCP server for Tollsign.")
     said.add_argument("--http", action="store_true", help="serve over HTTP instead of stdio")
     said.add_argument("--host", default="127.0.0.1", help="with --http (default 127.0.0.1)")
     said.add_argument("--port", type=int, default=8765, help="with --http (default 8765)")

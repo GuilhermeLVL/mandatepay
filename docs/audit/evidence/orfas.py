@@ -20,10 +20,10 @@ def haystack() -> str:
     for path in SRC.rglob("*"):
         if path.suffix in {".ts", ".tsx"} and path not in LOCALES and ".test." not in path.name:
             parts.append(path.read_text(encoding="utf-8"))
-    for root in (Path("backend/app"), Path("backend/payleash_guard")):
+    for root in (Path("backend/app"), Path("backend/tollsign_guard")):
         for path in root.rglob("*.py"):
             parts.append(path.read_text(encoding="utf-8"))
-    parts.append(Path("backend/payleash_mcp.py").read_text(encoding="utf-8"))
+    parts.append(Path("backend/tollsign_mcp.py").read_text(encoding="utf-8"))
     # JSX text wraps across lines in the source; the dictionary key has single spaces.
     return re.sub(r"\s+", " ", "\n".join(parts))
 
@@ -42,7 +42,7 @@ def keys(text: str) -> list[tuple[str, int]]:
 def templates() -> list[re.Pattern]:
     """Backend f-strings as patterns: f"'{risk.value}' actions wait" matches a built sentence."""
     found = []
-    for root in (Path("backend/app"), Path("backend/payleash_guard")):
+    for root in (Path("backend/app"), Path("backend/tollsign_guard")):
         for path in root.rglob("*.py"):
             for body in re.findall(r"""f"((?:[^"\\]|\\.)*)\"""", path.read_text(encoding="utf-8")):
                 if "{" not in body or len(re.sub(r"\{[^}]*\}", "", body).strip()) < 8:

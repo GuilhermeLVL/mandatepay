@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from payleash_guard.catalog import Risk
+from tollsign_guard.catalog import Risk
 
 # Tools that put an amount in front of a customer. Without a known amount they wait.
 _AMOUNT_TOOLS = {

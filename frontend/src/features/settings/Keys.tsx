@@ -320,7 +320,7 @@ export function Keys() {
             <CodeBlock code={made.secret} label={tr('Key')} />
             <p className="text-sm text-muted">{tr('Send it with every request:')}</p>
             <CodeBlock
-              code={`curl ${window.location.origin}/api/me \\\n  -H "Authorization: Bearer $PAYLEASH_KEY"`}
+              code={`curl ${window.location.origin}/api/me \\\n  -H "Authorization: Bearer $TOLLSIGN_KEY"`}
               label="curl"
             />
           </div>

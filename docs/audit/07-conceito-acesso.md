@@ -39,7 +39,7 @@ Para um produto que promete segurar o dinheiro, é o ponto mais fraco: o agente 
 
 1. **Quem pede não aprova.** Uma chave que envia pedidos não pode ter permissão de decidir.
 2. **Ativar regra pede uma pessoa.** Chave e assistente criam e mudam regras em observar. Ativar acontece na tela, por alguém com login.
-3. **Uma chave, um ambiente.** O prefixo diz qual: `pl_test_` ou `pl_live_`.
+3. **Uma chave, um ambiente.** O prefixo diz qual: `ts_test_` ou `ts_live_`.
 
 **A tela diz em palavras.** Ao lado da tabela de permissões, duas listas: "esta chave pode" e "não pode". É o que a pessoa lê antes de criar.
 

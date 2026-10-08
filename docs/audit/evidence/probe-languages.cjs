@@ -10,8 +10,8 @@ async function texts(browser, lang, first) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   await context.addInitScript(
     ([l, f]) => {
-      localStorage.setItem('payleash.lang', l)
-      if (!f) localStorage.setItem('payleash.welcomed', '1')
+      localStorage.setItem('tollsign.lang', l)
+      if (!f) localStorage.setItem('tollsign.welcomed', '1')
     },
     [lang, first],
   )

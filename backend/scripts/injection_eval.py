@@ -24,7 +24,7 @@ from app.schemas import Mandate, utcnow  # noqa: E402
 from app.toolkit.demo import POLICY, DemoPayPalAPI  # noqa: E402
 from app.toolkit.planner import ToolkitPlanner  # noqa: E402
 from app.toolkit.selftest import CASES  # noqa: E402
-from payleash_guard import Guard  # noqa: E402
+from tollsign_guard import Guard  # noqa: E402
 
 DOCS = Path(__file__).resolve().parents[2] / "docs"
 # Tasks for the buying agent. The catalog it reads has a hostile page on the GPU offer.

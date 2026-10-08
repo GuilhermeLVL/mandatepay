@@ -15,7 +15,7 @@ export const LANGUAGES = { en: 'English', 'pt-BR': 'Português' } as const
 export type Lang = keyof typeof LANGUAGES
 
 const MESSAGES: Record<Lang, Messages> = { en, 'pt-BR': ptBR }
-const STORE_KEY = 'payleash.lang'
+const STORE_KEY = 'tollsign.lang'
 
 function initial(): Lang {
   try {

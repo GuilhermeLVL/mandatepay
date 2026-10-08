@@ -16,7 +16,7 @@ export function useProof(runId: string): [busy: boolean, download: () => void] {
       const url = URL.createObjectURL(new Blob([JSON.stringify(packet, null, 2)], { type: 'application/json' }))
       const link = Object.assign(document.createElement('a'), {
         href: url,
-        download: `payleash-proof-${runId}.json`,
+        download: `tollsign-proof-${runId}.json`,
       })
       link.click()
       URL.revokeObjectURL(url)

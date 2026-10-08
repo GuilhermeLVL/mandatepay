@@ -69,4 +69,4 @@ export const sampleOf = (id: string) => {
 }
 
 export const curl = (json: string) =>
-  `curl -X POST ${window.location.origin}/api/requests \\\n  -H "Authorization: Bearer $PAYLEASH_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '${json}'`
+  `curl -X POST ${window.location.origin}/api/requests \\\n  -H "Authorization: Bearer $TOLLSIGN_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '${json}'`

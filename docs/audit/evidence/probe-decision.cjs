@@ -36,8 +36,8 @@ async function main() {
   const browser = await chromium.launch()
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' })
   await context.addInitScript(() => {
-    localStorage.setItem('payleash.lang', 'en')
-    localStorage.setItem('payleash.welcomed', '1')
+    localStorage.setItem('tollsign.lang', 'en')
+    localStorage.setItem('tollsign.welcomed', '1')
   })
   const page = await context.newPage()
   const dialogs = []

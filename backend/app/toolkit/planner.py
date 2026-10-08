@@ -13,7 +13,7 @@ from app.config import Settings
 from app.planner import chat_usage
 from app.setup import endpoint
 from app.toolkit.demo import DISPUTE_ID, INVOICE_ID
-from payleash_guard import RISK
+from tollsign_guard import RISK
 
 _SYSTEM = f"""You are the support agent of an online shop, with access to its PayPal account.
 Handle the customer's message by choosing PayPal tool calls.

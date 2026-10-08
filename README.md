@@ -1,4 +1,4 @@
-# Payleash
+# Tollsign
 
 A control layer between AI agents and a PayPal account. Agents propose; fixed rules decide;
 anything outside the rules stops and waits for a person. No language model takes part in the
@@ -9,7 +9,7 @@ It covers two kinds of agent:
 - **A buying agent** that pays suppliers through the PayPal Payouts API, inside a signed budget
   (a mandate).
 - **A merchant support agent** that works on a shop's PayPal account through the official
-  [PayPal Agent Toolkit](https://github.com/paypal/agent-toolkit). Payleash Guard sits in
+  [PayPal Agent Toolkit](https://github.com/paypal/agent-toolkit). Tollsign Guard sits in
   front of every toolkit call, with one line of setup and no fork.
 
 ## Documentation
@@ -94,7 +94,7 @@ agent's requests go through rules with conditions (Rules page, or the MCP server
 
 ### MCP server
 
-`backend/payleash_mcp.py` exposes the same API to an AI assistant over MCP: status, customers,
+`backend/tollsign_mcp.py` exposes the same API to an AI assistant over MCP: status, customers,
 groups, rules and base limits, previews and runs of test cases, registered agents and the code
 that puts one behind the rules, the waiting queue, dossiers, the rules test and audit-log
 verification. It works with any assistant that speaks MCP (Claude Code, Cursor, VS Code,
@@ -105,10 +105,10 @@ Connections.
 ```json
 {
   "mcpServers": {
-    "payleash": {
+    "tollsign": {
       "command": "uv",
-      "args": ["run", "--script", "/path/to/payleash/backend/payleash_mcp.py"],
-      "env": { "PAYLEASH_URL": "http://127.0.0.1:8000" }
+      "args": ["run", "--script", "/path/to/tollsign/backend/tollsign_mcp.py"],
+      "env": { "TOLLSIGN_URL": "http://127.0.0.1:8000" }
     }
   }
 }
@@ -118,8 +118,8 @@ The repository is also a Claude Code plugin, with the same tools and three skill
 agent behind the rules, write a rule, what is waiting):
 
 ```bash
-claude plugin marketplace add /path/to/payleash
-claude plugin install payleash@payleash
+claude plugin marketplace add /path/to/tollsign
+claude plugin install tollsign@tollsign
 ```
 
 There is no tool to approve or reject. Deciding is the one act reserved for a person. See
@@ -150,13 +150,13 @@ There is no tool to approve or reject. Deciding is the one act reserved for a pe
   with no person, and how many harmless requests would wait.
 
 More detail: [architecture](docs/architecture.md) (who does what: model, machine, person) and
-[Payleash Guard](docs/guard.md) (what the toolkit lacks, how the guard plugs in, known limits).
+[Tollsign Guard](docs/guard.md) (what the toolkit lacks, how the guard plugs in, known limits).
 
 ## Use the guard with the PayPal Agent Toolkit
 
 ```python
 from paypal_agent_toolkit.langchain.toolkit import PayPalToolkit
-from payleash_guard import Approval, GuardPolicy, protect
+from tollsign_guard import Approval, GuardPolicy, protect
 
 toolkit = PayPalToolkit(client_id, secret, configuration)
 protect(

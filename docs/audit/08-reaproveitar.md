@@ -4,17 +4,17 @@ Protótipo clicável: `design/v3/agentes.html` (Agentes, Novo agente, Ligar).
 
 ## A posição que decorre da pesquisa
 
-O Payleash não deve ser um construtor de agentes. Quem faz isso bem já existe, é gratuito e muda rápido. O nosso lugar é o ponto de controle entre o agente e o PayPal, e o trabalho é **encaixar nesse ponto qualquer agente feito com as ferramentas padrão**, com o menor atrito possível.
+O Tollsign não deve ser um construtor de agentes. Quem faz isso bem já existe, é gratuito e muda rápido. O nosso lugar é o ponto de controle entre o agente e o PayPal, e o trabalho é **encaixar nesse ponto qualquer agente feito com as ferramentas padrão**, com o menor atrito possível.
 
 Para o usuário isso vira três coisas:
 
 1. **Agentes prontos**, montados sobre os exemplos oficiais de cada fornecedor, já com a guarda ligada e um pacote de regras.
 2. **Uma linha** para ligar um agente que ele já tem, em qualquer framework.
-3. **Formatos abertos** para tudo o que ele cria aqui (agentes, regras, autorizações), para que nada fique preso ao Payleash.
+3. **Formatos abertos** para tudo o que ele cria aqui (agentes, regras, autorizações), para que nada fique preso ao Tollsign.
 
 ## O que já temos e vale mais do que parece
 
-`payleash_guard.protect(toolkit.get_paypal_api(), ...)` intercepta o ponto único por onde passam todos os adaptadores do PayPal Agent Toolkit em Python (`docs/guard.md`). Ou seja: LangChain, OpenAI Agents SDK, CrewAI e os outros adaptadores Python do toolkit já estão cobertos por uma linha. O que falta é o resto do mundo: TypeScript, Claude Agent SDK e quem usa o PayPal por MCP sem escrever código.
+`tollsign_guard.protect(toolkit.get_paypal_api(), ...)` intercepta o ponto único por onde passam todos os adaptadores do PayPal Agent Toolkit em Python (`docs/guard.md`). Ou seja: LangChain, OpenAI Agents SDK, CrewAI e os outros adaptadores Python do toolkit já estão cobertos por uma linha. O que falta é o resto do mundo: TypeScript, Claude Agent SDK e quem usa o PayPal por MCP sem escrever código.
 
 ## O que reaproveitar, por necessidade
 
@@ -24,7 +24,7 @@ A coluna "Licença" traz o que a pesquisa confirmou. Onde está "confirmar", é 
 
 | Necessidade | Reaproveitar | Licença | Como encaixa | O que ajustar |
 | :-- | :-- | :-- | :-- | :-- |
-| Laço do agente, subagentes, permissões | **Claude Agent SDK** (Python e TypeScript) | confirmar | O gancho `PreToolUse` é o lugar exato da guarda: roda antes de cada ferramenta e pode permitir, negar ou pedir uma pessoa | Escrever o adaptador `payleash.claude.guard()` |
+| Laço do agente, subagentes, permissões | **Claude Agent SDK** (Python e TypeScript) | confirmar | O gancho `PreToolUse` é o lugar exato da guarda: roda antes de cada ferramenta e pode permitir, negar ou pedir uma pessoa | Escrever o adaptador `tollsign.claude.guard()` |
 | Outros frameworks | **OpenAI Agents SDK**, **LangGraph**, **Vercel AI SDK**, **CrewAI** | abertos; confirmar cada um | O PayPal Agent Toolkit já tem adaptador para todos | Em Python já funciona; falta a versão TypeScript da guarda |
 | Ferramentas do PayPal | **PayPal Agent Toolkit** e o **MCP hospedado do PayPal** (`mcp.paypal.com`, `mcp.sandbox.paypal.com`) | toolkit aberto | Continuar usando; não reimplementar nenhuma chamada | Acompanhar as ferramentas novas (assinaturas, rastreio) |
 | Pausar e retomar com uma pessoa | **`interrupt()` do LangGraph**, que o backend já usa | MIT; confirmar | Um pedido parado vira um interrupt no agente do usuário | Devolver a decisão no formato que o LangGraph espera |
@@ -36,18 +36,18 @@ A coluna "Licença" traz o que a pesquisa confirmou. Onde está "confirmar", é 
 | :-- | :-- | :-- |
 | Empacotar o que um agente sabe fazer | **Agent Skills** (`SKILL.md`), padrão aberto desde dezembro de 2025 e adotado por Claude, Cursor, Copilot, Codex, Gemini CLI e outros | Cada agente pronto traz as suas skills. O usuário edita um arquivo de texto, não um formato nosso |
 | Criar skills com qualidade | **skill-creator**, do repositório `anthropics/skills` | É a ferramenta que os usuários usam para escrever as próprias skills; não criamos editor |
-| Fazer o assistente operar o Payleash | Uma **skill do Payleash** distribuída como plugin | Ensina qualquer assistente compatível a criar regras, simular pedidos e instalar modelos pelo nosso MCP |
+| Fazer o assistente operar o Tollsign | Uma **skill do Tollsign** distribuída como plugin | Ensina qualquer assistente compatível a criar regras, simular pedidos e instalar modelos pelo nosso MCP |
 | Ligar assistentes | **MCP com OAuth 2.1**, que a especificação de março de 2026 fixou para servidores remotos | É o "Ligar assistente" do conceito de chaves |
 
 ### Sem código: o gateway
 
-O PayPal publica um servidor MCP hospedado. Se o Payleash expuser **o mesmo conjunto de ferramentas num endereço seu**, repassando ao PayPal só o que as regras deixarem, qualquer cliente MCP fica protegido trocando uma URL. Não exige SDK, framework nem código do usuário. É o caminho de menor atrito e o que mais amplia quem pode usar o produto.
+O PayPal publica um servidor MCP hospedado. Se o Tollsign expuser **o mesmo conjunto de ferramentas num endereço seu**, repassando ao PayPal só o que as regras deixarem, qualquer cliente MCP fica protegido trocando uma URL. Não exige SDK, framework nem código do usuário. É o caminho de menor atrito e o que mais amplia quem pode usar o produto.
 
 ### Autorização e pagamento
 
 | Necessidade | Reaproveitar | Licença | Como encaixa |
 | :-- | :-- | :-- | :-- |
-| Formato do orçamento assinado | **AP2** (Google, com PayPal entre os parceiros): mandatos de intenção, carrinho e pagamento como credenciais verificáveis | Apache 2.0 | O nosso "mandate" é a mesma ideia com formato próprio. Emitir e aceitar o formato do AP2 torna o orçamento válido fora do Payleash |
+| Formato do orçamento assinado | **AP2** (Google, com PayPal entre os parceiros): mandatos de intenção, carrinho e pagamento como credenciais verificáveis | Apache 2.0 | O nosso "mandate" é a mesma ideia com formato próprio. Emitir e aceitar o formato do AP2 torna o orçamento válido fora do Tollsign |
 | Checkout por agente | **ACP** (OpenAI e Stripe) | Apache 2.0 | Só se formos além do PayPal; por ora, acompanhar |
 
 ### Regras
@@ -82,7 +82,7 @@ O PayPal publica um servidor MCP hospedado. Se o Payleash expuser **o mesmo conj
 ## Ordem sugerida
 
 1. **Agentes prontos sobre o que já funciona.** Dois ou três repositórios de exemplo em Python, feitos sobre os quickstarts oficiais, com `protect()` e um pacote de regras. Não exige nada novo no backend.
-2. **A skill do Payleash** para assistentes, sobre o MCP que já existe.
+2. **A skill do Tollsign** para assistentes, sobre o MCP que já existe.
 3. **Gateway MCP**, que abre o produto para quem não programa. Depende das chaves.
 4. **Adaptadores** para Claude Agent SDK e TypeScript.
 5. **Formato AP2** no orçamento assinado.

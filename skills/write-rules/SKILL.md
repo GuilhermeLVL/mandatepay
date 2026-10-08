@@ -1,13 +1,13 @@
 ---
 name: write-rules
-description: Write, change or explain the Payleash rules that decide what an agent may do alone, what waits for a person and what is refused. Use when the user describes a policy in words ("refunds over 500 go to Finance", "never pay a new recipient at night") or asks why a request was stopped or let through.
+description: Write, change or explain the Tollsign rules that decide what an agent may do alone, what waits for a person and what is refused. Use when the user describes a policy in words ("refunds over 500 go to Finance", "never pay a new recipient at night") or asks why a request was stopped or let through.
 ---
 
-# Write a rule in Payleash
+# Write a rule in Tollsign
 
 Rules are tried in order and the first match decides: `allow` (goes through with no person),
 `review` (waits for the people of a group) or `deny`. Under them sit base limits that apply
-when no rule matches. Use the `payleash` MCP tools.
+when no rule matches. Use the `tollsign` MCP tools.
 
 ## Steps
 

@@ -1,4 +1,4 @@
-"""Run the official PayPal Agent Toolkit against the Sandbox with Payleash Guard in front.
+"""Run the official PayPal Agent Toolkit against the Sandbox with Tollsign Guard in front.
 
 Usage (from backend/, credentials in .env): uv run python scripts/guard_sandbox_check.py
 Creates one $40 sandbox order, twice, to show that a retry does not create a second one.
@@ -14,7 +14,7 @@ from paypal_agent_toolkit.shared.api import PayPalAPI  # noqa: E402
 from paypal_agent_toolkit.shared.configuration import Context  # noqa: E402
 
 from app.config import Settings  # noqa: E402
-from payleash_guard import Approval, GuardPolicy, ToolCall, protect  # noqa: E402
+from tollsign_guard import Approval, GuardPolicy, ToolCall, protect  # noqa: E402
 
 settings = Settings()
 assert "sandbox" in settings.paypal_base_url, "sandbox only"

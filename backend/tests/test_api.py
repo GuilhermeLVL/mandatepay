@@ -226,15 +226,17 @@ def test_with_sign_in_off_nothing_asks_for_a_code(client):
     assert run["status"] == "paid"
 
 
-def test_a_database_from_before_the_rename_is_carried_on(tmp_path):
+@pytest.mark.parametrize("earlier", ["mandatepay.db", "payleash.db"])
+def test_a_database_from_before_the_rename_is_carried_on(tmp_path, earlier):
     settings = Settings(_env_file=None, data_dir=tmp_path, payment_gateway="mock")
-    (tmp_path / "mandatepay.db").write_bytes(b"old")
-    (tmp_path / "mandatepay.db-wal").write_bytes(b"pending")
+    (tmp_path / earlier).write_bytes(b"old")
+    (tmp_path / (earlier + "-wal")).write_bytes(b"pending")
     settings.adopt_old_database()
     assert settings.db_path.read_bytes() == b"old"
-    assert (tmp_path / "payleash.db-wal").read_bytes() == b"pending"
-    assert not (tmp_path / "mandatepay.db").exists()
+    assert (tmp_path / "tollsign.db-wal").read_bytes() == b"pending"
+    assert not (tmp_path / earlier).exists()
+    assert not (tmp_path / (earlier + "-wal")).exists()
     # Once there is a database under the new name, an old file is left where it is.
-    (tmp_path / "mandatepay.db").write_bytes(b"stray")
+    (tmp_path / earlier).write_bytes(b"stray")
     settings.adopt_old_database()
     assert settings.db_path.read_bytes() == b"old"

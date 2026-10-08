@@ -10,7 +10,7 @@ from typing import Any
 
 from app.dossier import text_signals, untrusted_text
 from app.schemas import AuditEvent
-from payleash_guard import GuardPolicy, Risk
+from tollsign_guard import GuardPolicy, Risk
 
 # Identical decisions needed before a rule is suggested.
 MIN_APPROVALS = 3

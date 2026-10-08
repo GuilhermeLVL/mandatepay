@@ -10,7 +10,7 @@ from copy import deepcopy
 from decimal import Decimal
 from typing import Any
 
-from payleash_guard import GuardPolicy
+from tollsign_guard import GuardPolicy
 
 DISPUTE_ID = "PP-D-27803"
 INVOICE_ID = "INV2-7QK4-M2PD-9XHT-3LBN"

@@ -20,7 +20,7 @@ export const en = {
 
   // The frame around every screen
   'shell.skip': 'Skip to the content',
-  'shell.home': 'Payleash, back to the start page',
+  'shell.home': 'Tollsign, back to the start page',
   'shell.sections': 'Sections',
   'shell.more': 'More',
   'nav.decide': 'Decide',
@@ -451,7 +451,7 @@ export const en = {
   'landing.story.3.label': 'Blocked',
   'landing.story.3.line': 'A hidden instruction on the page changed the payee. No money moved.',
   'landing.lead':
-    'For whoever answers for the money of a business that lets AI agents use its PayPal account. Payleash stands between the agent and PayPal: what fits your rules goes through on its own, anything unusual waits for you, and what is forbidden never leaves.',
+    'For whoever answers for the money of a business that lets AI agents use its PayPal account. Tollsign stands between the agent and PayPal: what fits your rules goes through on its own, anything unusual waits for you, and what is forbidden never leaves.',
 
   // Connections: an AI assistant over MCP
   'settings.assistant.title': 'Connect an AI assistant',
@@ -468,15 +468,15 @@ export const en = {
     'Save it as .vscode/mcp.json in your project. Copilot\'s agent mode then lists the tools.',
   'settings.assistant.codex.intro': 'Add it to ~/.codex/config.toml.',
   'settings.assistant.http.intro':
-    'For an app that asks for an address instead of a command, and for several assistants sharing one server. Start it once, then give each assistant the address in the last line. Here a key is not read from PAYLEASH_CODE: each assistant sends its own as Authorization: Bearer.',
+    'For an app that asks for an address instead of a command, and for several assistants sharing one server. Start it once, then give each assistant the address in the last line. Here a key is not read from TOLLSIGN_CODE: each assistant sends its own as Authorization: Bearer.',
   'settings.assistant.path':
-    '/path/to/payleash is the folder with this project. The assistant\'s machine needs uv and nothing else: the command installs what the tools use, apart from the server\'s.',
+    '/path/to/tollsign is the folder with this project. The assistant\'s machine needs uv and nothing else: the command installs what the tools use, apart from the server\'s.',
   'settings.assistant.local':
     'A model on your machine (Ollama, LM Studio, llama.cpp) connects the same way: it is the app around the model that speaks MCP. Pick one that calls tools reliably.',
   'settings.assistant.key.on':
-    'Sign-in is on: create a key above and put it in PAYLEASH_CODE. The assistant can then do what the key\'s scopes allow and no more.',
+    'Sign-in is on: create a key above and put it in TOLLSIGN_CODE. The assistant can then do what the key\'s scopes allow and no more.',
   'settings.assistant.key.off':
-    'Sign-in is off, so no key is needed. To limit what the assistant may do, create a key above and put it in PAYLEASH_CODE.',
+    'Sign-in is off, so no key is needed. To limit what the assistant may do, create a key above and put it in TOLLSIGN_CODE.',
   'settings.assistant.guide': 'What to ask it, step by step',
 
   // The component kit (development only)

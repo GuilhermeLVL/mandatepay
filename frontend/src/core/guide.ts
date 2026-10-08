@@ -350,7 +350,7 @@ export const TOPICS: Topic[] = [
               'O seu agente pergunta antes de cada ação com uma chamada, dizendo o que quer fazer, quanto, para quem, e os campos do seu negócio que as regras leem. A resposta é sim, não ou espere. Este servidor julga e guarda o registro; o seu sistema executa a ação e pode informar depois o que aconteceu.',
               'Tu agente pregunta antes de cada acción con una llamada, diciendo lo que quiere hacer, cuánto, a quién, y los campos de tu negocio que leen las reglas. La respuesta es sí, no o espera. Este servidor juzga y guarda el registro; tu propio sistema ejecuta la acción y puede informar después de lo que pasó.',
             ),
-            code: 'curl -X POST http://127.0.0.1:8000/requests \\\n  -H "Authorization: Bearer $PAYLEASH_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d \'{"agent": "payables", "action": "money_out", "summary": "Pay invoice INV-2041", "amount": "1840.00", "recipient": "billing@acme.example", "fields": {"invoice_number": "INV-2041"}}\'',
+            code: 'curl -X POST http://127.0.0.1:8000/requests \\\n  -H "Authorization: Bearer $TOLLSIGN_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d \'{"agent": "payables", "action": "money_out", "summary": "Pay invoice INV-2041", "amount": "1840.00", "recipient": "billing@acme.example", "fields": {"invoice_number": "INV-2041"}}\'',
           },
         ],
       },
@@ -746,7 +746,7 @@ export const TOPICS: Topic[] = [
               'Abra Conexões e procure "Conectar um assistente de IA". Escolha o seu assistente e copie o bloco: ele já traz o endereço deste servidor. Troque pelo caminho real do projeto e mantenha o backend rodando.',
               'Abre Conexiones y busca "Conectar un asistente de IA". Elige tu asistente y copia el bloque: ya trae la dirección de este servidor. Pon la ruta real del proyecto y mantén el backend en marcha.',
             ),
-            code: '{\n  "mcpServers": {\n    "payleash": {\n      "command": "uv",\n      "args": ["run", "--script", "/path/to/payleash/backend/payleash_mcp.py"],\n      "env": { "PAYLEASH_URL": "http://127.0.0.1:8000" }\n    }\n  }\n}',
+            code: '{\n  "mcpServers": {\n    "tollsign": {\n      "command": "uv",\n      "args": ["run", "--script", "/path/to/tollsign/backend/tollsign_mcp.py"],\n      "env": { "TOLLSIGN_URL": "http://127.0.0.1:8000" }\n    }\n  }\n}',
           },
           {
             text: t(
@@ -757,9 +757,9 @@ export const TOPICS: Topic[] = [
           },
           {
             text: t(
-              'To put an agent you wrote behind the rules, open its code in the assistant and ask: "Make this agent ask Payleash before it refunds anyone". The assistant registers the agent, adds the call to your code and tries a few requests. You create the key for the agent, in Connections.',
-              'Para colocar um agente seu atrás das regras, abra o código dele no assistente e peça: "Faça este agente perguntar ao Payleash antes de reembolsar alguém". O assistente registra o agente, acrescenta a chamada no seu código e testa alguns pedidos. A chave do agente quem cria é você, em Conexões.',
-              'Para poner un agente tuyo detrás de las reglas, abre su código en el asistente y pide: "Haz que este agente pregunte a Payleash antes de reembolsar a alguien". El asistente registra el agente, añade la llamada a tu código y prueba algunas solicitudes. La clave del agente la creas tú, en Conexiones.',
+              'To put an agent you wrote behind the rules, open its code in the assistant and ask: "Make this agent ask Tollsign before it refunds anyone". The assistant registers the agent, adds the call to your code and tries a few requests. You create the key for the agent, in Connections.',
+              'Para colocar um agente seu atrás das regras, abra o código dele no assistente e peça: "Faça este agente perguntar ao Tollsign antes de reembolsar alguém". O assistente registra o agente, acrescenta a chamada no seu código e testa alguns pedidos. A chave do agente quem cria é você, em Conexões.',
+              'Para poner un agente tuyo detrás de las reglas, abre su código en el asistente y pide: "Haz que este agente pregunte a Tollsign antes de reembolsar a alguien". El asistente registra el agente, añade la llamada a tu código y prueba algunas solicitudes. La clave del agente la creas tú, en Conexiones.',
             ),
           },
         ],

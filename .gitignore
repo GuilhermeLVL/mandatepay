@@ -22,3 +22,4 @@ backend/data/
 .impeccable/
 docs/audit/evidence/*.png
 .claude/settings.local.json
+backend/.coverage

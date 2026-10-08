@@ -9,7 +9,7 @@ export const exact: Record<string, string> = {
   'Audit log': 'Registro de auditoria',
   Sections: 'Seções',
   Language: 'Idioma',
-  'Payleash, back to the start page': 'Payleash, voltar à página inicial',
+  'Tollsign, back to the start page': 'Tollsign, voltar à página inicial',
   'PayPal Sandbox': 'PayPal Sandbox',
   'Simulated payments': 'Pagamentos simulados',
   'Sign in': 'Entrar',
@@ -1077,8 +1077,8 @@ export const exact: Record<string, string> = {
     "Rodar um exemplo",
   "Keys: J and K move through the list. A and R open the answer; nothing is sent until you confirm.":
     "Teclas: J e K percorrem a lista. A e R abrem a resposta; nada é enviado até você confirmar.",
-  "For whoever answers for the money of a business that lets AI agents use its PayPal account. Payleash stands between the agent and PayPal: what fits your rules goes through on its own, anything unusual waits for you, and what is forbidden never leaves.":
-    "Para quem responde pelo dinheiro de um negócio que deixa agentes de IA usarem a conta PayPal. O Payleash fica entre o agente e o PayPal: o que cabe nas suas regras passa sozinho, o que foge do normal espera por você, e o que é proibido nunca sai.",
+  "For whoever answers for the money of a business that lets AI agents use its PayPal account. Tollsign stands between the agent and PayPal: what fits your rules goes through on its own, anything unusual waits for you, and what is forbidden never leaves.":
+    "Para quem responde pelo dinheiro de um negócio que deixa agentes de IA usarem a conta PayPal. O Tollsign fica entre o agente e o PayPal: o que cabe nas suas regras passa sozinho, o que foge do normal espera por você, e o que é proibido nunca sai.",
   "This request is waiting for an answer.":
     "Este pedido está esperando uma resposta.",
   "Yes, approve":

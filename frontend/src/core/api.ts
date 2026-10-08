@@ -17,7 +17,7 @@ import type {
 } from './types'
 import { UNREACHABLE, problem } from './problems'
 
-const CODE_KEY = 'payleash.approver-code'
+const CODE_KEY = 'tollsign.approver-code'
 
 // The approver code lives for the browser tab only and is sent as a bearer token.
 function storedCode(): string {

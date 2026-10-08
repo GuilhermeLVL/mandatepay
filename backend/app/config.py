@@ -64,16 +64,17 @@ class Settings(BaseSettings):
 
     @property
     def db_path(self) -> Path:
-        return self.data_dir / "payleash.db"
+        return self.data_dir / "tollsign.db"
 
     def adopt_old_database(self) -> None:
-        """Carry on with a database written before the product was renamed.
+        """Carry on with a database written under one of the product's earlier names.
 
-        Done once, at startup, and only when there is no database under the new name. The
+        Done once, at startup, and only when there is no database under the current name. The
         `-wal` and `-shm` files go with it: what was not yet checkpointed is in them.
         """
-        old = self.data_dir / "mandatepay.db"
-        if self.db_path.exists() or not old.exists():
+        earlier = (self.data_dir / name for name in ("payleash.db", "mandatepay.db"))
+        old = next((path for path in earlier if path.exists()), None)
+        if self.db_path.exists() or old is None:
             return
         for suffix in ("-wal", "-shm", ""):
             part = old.with_name(old.name + suffix)

@@ -1,4 +1,4 @@
-"""Payleash Guard in front of the PayPal Agent Toolkit's `PayPalAPI.run`."""
+"""Tollsign Guard in front of the PayPal Agent Toolkit's `PayPalAPI.run`."""
 
 import json
 import threading
@@ -10,9 +10,9 @@ from paypal_agent_toolkit.shared.api import PayPalAPI
 from paypal_agent_toolkit.shared.configuration import Context
 from paypal_agent_toolkit.shared.tools import tools as toolkit_tools
 
-from payleash_guard import RISK, Approval, GuardPolicy, Risk, protect, risk_of
-from payleash_guard.guard import Guard
-from payleash_guard.state import SqliteState
+from tollsign_guard import RISK, Approval, GuardPolicy, Risk, protect, risk_of
+from tollsign_guard.guard import Guard
+from tollsign_guard.state import SqliteState
 
 DISPUTE = {"dispute_id": "PP-D-12345", "note": "customer says item never arrived"}
 ORDER = {

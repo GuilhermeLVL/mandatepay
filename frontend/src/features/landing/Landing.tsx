@@ -172,7 +172,7 @@ export function Landing() {
     <div className="flex min-h-dvh flex-col">
       <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-8">
         <p translate="no" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-          <Brand size="sm" /> Payleash
+          <Brand size="sm" /> Tollsign
         </p>
         <div className="flex items-center gap-3">
           <Select fit aria-label={t('shell.language')} value={getLang()} onChange={(e) => setLang(e.target.value as Lang)}>

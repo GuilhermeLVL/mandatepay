@@ -5,7 +5,7 @@ import { CodeBlock, Filter, Section, TextLink } from '@/ui'
 
 // The address this console reaches the server at, so each block works as pasted.
 const server = () => `${window.location.origin}/api`
-const SCRIPT = '/path/to/payleash/backend/payleash_mcp.py'
+const SCRIPT = '/path/to/tollsign/backend/tollsign_mcp.py'
 const ARGS = `["run", "--script", "${SCRIPT}"]`
 
 const CLIENTS = {
@@ -13,11 +13,11 @@ const CLIENTS = {
     label: () => 'Claude Code',
     intro: 'settings.assistant.claude.intro',
     where: 'terminal',
-    code: () => `claude mcp add payleash --env PAYLEASH_URL=${server()} \\
+    code: () => `claude mcp add tollsign --env TOLLSIGN_URL=${server()} \\
   -- uv run --script ${SCRIPT}
 
-claude plugin marketplace add /path/to/payleash
-claude plugin install payleash@payleash`,
+claude plugin marketplace add /path/to/tollsign
+claude plugin install tollsign@tollsign`,
   },
   shared: {
     label: () => t('settings.assistant.shared'),
@@ -25,10 +25,10 @@ claude plugin install payleash@payleash`,
     where: 'mcp.json',
     code: () => `{
   "mcpServers": {
-    "payleash": {
+    "tollsign": {
       "command": "uv",
       "args": ${ARGS},
-      "env": { "PAYLEASH_URL": "${server()}" }
+      "env": { "TOLLSIGN_URL": "${server()}" }
     }
   }
 }`,
@@ -39,11 +39,11 @@ claude plugin install payleash@payleash`,
     where: '.vscode/mcp.json',
     code: () => `{
   "servers": {
-    "payleash": {
+    "tollsign": {
       "type": "stdio",
       "command": "uv",
       "args": ${ARGS},
-      "env": { "PAYLEASH_URL": "${server()}" }
+      "env": { "TOLLSIGN_URL": "${server()}" }
     }
   }
 }`,
@@ -52,16 +52,16 @@ claude plugin install payleash@payleash`,
     label: () => 'Codex',
     intro: 'settings.assistant.codex.intro',
     where: '~/.codex/config.toml',
-    code: () => `[mcp_servers.payleash]
+    code: () => `[mcp_servers.tollsign]
 command = "uv"
 args = ${ARGS}
-env = { PAYLEASH_URL = "${server()}" }`,
+env = { TOLLSIGN_URL = "${server()}" }`,
   },
   http: {
     label: () => t('settings.assistant.http'),
     intro: 'settings.assistant.http.intro',
     where: 'terminal',
-    code: () => `PAYLEASH_URL=${server()} uv run --script ${SCRIPT} --http
+    code: () => `TOLLSIGN_URL=${server()} uv run --script ${SCRIPT} --http
 
 http://127.0.0.1:8765/mcp`,
   },

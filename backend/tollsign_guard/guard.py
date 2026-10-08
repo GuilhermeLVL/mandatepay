@@ -26,8 +26,8 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
-from payleash_guard.catalog import Risk, lookup_for, needs_lookup, risk_of
-from payleash_guard.policy import (
+from tollsign_guard.catalog import Risk, lookup_for, needs_lookup, risk_of
+from tollsign_guard.policy import (
     Decision,
     Facts,
     GuardPolicy,
@@ -36,7 +36,7 @@ from payleash_guard.policy import (
     decide,
     verified_facts,
 )
-from payleash_guard.state import GuardState, MemoryState
+from tollsign_guard.state import GuardState, MemoryState
 
 
 class ToolCall(BaseModel):
@@ -327,7 +327,7 @@ def protect(
 
     Calling it again on the same object returns the guard already there instead of stacking.
     """
-    existing = getattr(api, "_payleash_guard", None)
+    existing = getattr(api, "_tollsign_guard", None)
     if existing is not None:
         if policy is not None and policy != existing.policy:
             raise ValueError("This PayPalAPI is already protected with a different policy.")
@@ -335,7 +335,7 @@ def protect(
     guard = Guard(api, policy, approver, audit, **options)
     # PayPalAPI is a pydantic model, which refuses ordinary attribute assignment.
     object.__setattr__(api, "run", guard.run)
-    object.__setattr__(api, "_payleash_guard", guard)
+    object.__setattr__(api, "_tollsign_guard", guard)
     return guard
 
 
@@ -345,7 +345,7 @@ def _send_request_ids(client: Any) -> None:
     The toolkit sends none, so PayPal cannot tell a retry from a second order. With the header,
     PayPal itself returns the first result again instead of creating a duplicate.
     """
-    if client is None or getattr(client, "_payleash_request_ids", False):
+    if client is None or getattr(client, "_tollsign_request_ids", False):
         return
     build_headers = client.build_headers
 
@@ -357,4 +357,4 @@ def _send_request_ids(client: Any) -> None:
         return headers
 
     client.build_headers = with_request_id
-    client._payleash_request_ids = True
+    client._tollsign_request_ids = True
