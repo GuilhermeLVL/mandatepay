@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { RoutingRule } from './types'
 import {
+  outranked,
   BUILT_IN,
   agentsOf,
   blank,
@@ -122,5 +124,40 @@ describe('conditions', () => {
     expect(bounded([action])).toBe(false)
     expect(bounded([action, { any: [cap, { field: 'signals', op: 'is', value: false }] }])).toBe(false)
     expect(bounded([action, { ...cap, value: '' }])).toBe(false)
+  })
+})
+
+describe('outranked', () => {
+  const rule = (then: RoutingRule['then'], from: string | null, approvals = 1, more: Partial<RoutingRule> = {}) =>
+    ({
+      name: `${then} from ${from}`,
+      enabled: true,
+      then,
+      route: then === 'review' ? [{ group: 'Finance', approvals }] : [],
+      when: { actions: ['money_out'], amount_min: from },
+      ...more,
+    }) as RoutingRule
+
+  it('names the stricter rule a broad one would answer for', () => {
+    const two = rule('review', '1000', 2)
+    expect(outranked(rule('review', '100'), [two])).toEqual([two])
+    expect(outranked(rule('review', '100'), [rule('deny', '5000')])).toHaveLength(1)
+  })
+
+  it('says nothing when the rule below asks for no more, or is about something else', () => {
+    expect(outranked(rule('review', '100', 2), [rule('review', '1000', 2)])).toEqual([])
+    const invoices = rule('review', '1000', 2, { when: { actions: ['customer_facing'], amount_min: '1000' } })
+    expect(outranked(rule('review', '100'), [invoices])).toEqual([])
+    const small = rule('review', null, 2, { when: { actions: ['money_out'], amount_max: '50' } })
+    expect(outranked(rule('review', '100'), [small])).toEqual([])
+  })
+
+  it('says nothing of a rule that only observes, is off, or has other conditions', () => {
+    const two = rule('review', '1000', 2)
+    expect(outranked(rule('review', '100', 1, { observe: true }), [two])).toEqual([])
+    expect(outranked(rule('review', '100', 1, { enabled: false }), [two])).toEqual([])
+    const tiered = rule('review', '100', 1, { when: { actions: ['money_out'], amount_min: '100', tiers: ['premium'] } })
+    expect(outranked(tiered, [two])).toEqual([])
+    expect(outranked(rule('review', '100'), [{ ...two, observe: true }])).toEqual([])
   })
 })

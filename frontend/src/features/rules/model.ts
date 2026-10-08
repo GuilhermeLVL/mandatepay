@@ -9,7 +9,8 @@ export const THEN_HINT: Record<RoutingRule['then'], string> = {
   deny: 'the agent is told no',
 }
 
-export const EMPTY_RULE: RoutingRule = { name: '', enabled: true, then: 'review', route: [], when: {} }
+// A rule written by hand starts as the templates' do: watching, deciding nothing.
+export const EMPTY_RULE: RoutingRule = { name: '', enabled: true, observe: true, then: 'review', route: [], when: {} }
 
 export const TIERS = ['standard', 'premium', 'enterprise'] as const
 

@@ -1494,7 +1494,7 @@ export const exact: Record<string, string> = {
   'Paid to this recipient in 30 days': 'Pago a este destinatário em 30 dias',
   'Payments of this same amount to this recipient in 30 days': 'Pagamentos deste mesmo valor a este destinatário em 30 dias',
   'was sent before': 'já foi enviado antes',
-  'Money going out': 'Dinheiro saindo',
+  'A refund or a payout': 'Um reembolso ou um pagamento',
   'What the agent asked to do': 'O que o agente pediu para fazer',
   'This server only answers yes, no or wait, and keeps the record. The agent\'s own system carries the action out after a yes.': 'Este servidor só responde sim, não ou espere, e guarda o registro. O sistema do próprio agente executa a ação depois de um sim.',
   'Sent by the agent, not checked': 'Enviado pelo agente, sem conferência',

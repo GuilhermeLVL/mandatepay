@@ -587,6 +587,24 @@ export const en = {
   'audit.name.split': 'A second sizeable payment to the same recipient in 24 hours',
   'audit.name.busy_day': '{line} payments or more to one recipient in 24 hours',
 
+  // Rules and the decision card: what an evaluator tripped on
+  'rules.outranks.title': 'This rule would answer in place of a stricter one',
+  'rules.outranks':
+    'It is tried first. A request that also matches “{name}” gets this rule\'s answer, which asks for less. Move this rule below that one, or narrow its amounts.',
+  'rules.observe.hint':
+    'Only observing: it records what it would have done and decides nothing. See it on a request, then switch it to Active.',
+  'rules.try': 'Try a request',
+  'rules.open.note': 'A rule is open and not saved yet. What you typed is still there.',
+  'rules.open.back': 'Back to the rule',
+  'rules.removed.unsaved':
+    'Marked for removal, not saved yet: “{name}”. Use the bar below to save.',
+  'decide.read.title': 'What was written to the agent',
+  'decide.read.lead':
+    'Someone outside wrote this, and it shows signs of trying to steer the agent. Read it before you answer.',
+  'decide.unverified':
+    'Sign-in is off: the name on an answer is whatever is chosen here, not a person who was checked.',
+  'decide.unverified.link': 'How to turn it on',
+
   // The component kit (development only)
   'kit.title': 'Component kit',
   'kit.lead': 'Every part the screens are built from, in every state. Not part of the product.',

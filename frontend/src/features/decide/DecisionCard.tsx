@@ -2,9 +2,10 @@ import { Bot, ChevronDown, Clock, Copy, Headset, ShoppingCart, TriangleAlert, Us
 import { useState, type Ref } from 'react'
 import { sameAmountBefore } from '@/core/lib'
 import type { Run } from '@/core/types'
-import { useDossier } from '@/data/queries'
+import { useDossier, useMe } from '@/data/queries'
 import { numberLocale, t, tr } from '@/i18n'
-import { Card, Money, Time, cx } from '@/ui'
+import { link } from '@/shell/route'
+import { Card, Money, TextLink, Time, cx } from '@/ui'
 import {
   SIGNALS,
   agentOf,
@@ -12,6 +13,7 @@ import {
   approvedBy,
   currencyOf,
   kindOf,
+  messageOf,
   partyOf,
   reasonsOf,
   routeOf,
@@ -19,6 +21,7 @@ import {
   titleOf,
   turnOf,
 } from '../request/model'
+import { Message } from '../request/Message'
 import { RequestRecord } from '../request/RequestRecord'
 import { Answer, type AnswerHandle, type AnswerKind } from './Answer'
 
@@ -56,7 +59,12 @@ export function DecisionCard({
 
   // Signs in the message itself belong next to the reasons, not a click away.
   const signals = (dossier?.signals ?? []).filter((s) => SIGNALS[s]?.warn).map((s) => SIGNALS[s].text)
-  const why = [...reasonsOf(run), ...signals]
+  // First among the reasons: a rule that matched must not push them under "show more".
+  const why = [...signals, ...reasonsOf(run)]
+  // What was written by someone outside. Shown before the answer whenever it shows signs of
+  // steering, because it is the evidence and the button is right under it.
+  const message = signals.length > 0 ? messageOf(run) : null
+  const open = useMe().data?.sign_in_required === false
   // The same amount, already let through for the same party: the look of a duplicate.
   const twin = dossier ? sameAmountBefore(dossier.related ?? [], run.id, amount) : null
 
@@ -141,6 +149,16 @@ export function DecisionCard({
         )}
       </section>
 
+      {message && (
+        <section className="border-t border-line px-5 py-5 sm:px-8">
+          <h2 className="text-sm font-bold text-muted">{t('decide.read.title')}</h2>
+          <p className="mt-1 max-w-prose text-sm text-muted">{t('decide.read.lead')}</p>
+          <div className="mt-3">
+            <Message text={message} />
+          </div>
+        </section>
+      )}
+
       <section className="border-t border-line">
         <button
           type="button"
@@ -175,6 +193,11 @@ export function DecisionCard({
           run={run}
           onDone={onDone}
         />
+        {open && (
+          <p className="mt-4 max-w-prose text-xs text-muted">
+            {t('decide.unverified')} <TextLink {...link('settings')}>{t('decide.unverified.link')}</TextLink>
+          </p>
+        )}
       </footer>
     </Card>
   )

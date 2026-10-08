@@ -1,9 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { bounded, suppliedByRequest, toMatch, toRows, type FieldInfo, type Row } from '@/core/conditions'
+import { bounded, outranked, suppliedByRequest, toMatch, toRows, type FieldInfo, type Row } from '@/core/conditions'
 import type { RoutingDoc, RoutingRule } from '@/core/types'
-import { tr } from '@/i18n'
-import { Button, Card, CodeBlock, Field, Filter, IconButton, Input, Note, Select, cx } from '@/ui'
+import { t, tr } from '@/i18n'
+import { link } from '@/shell/route'
+import { Button, Card, CodeBlock, Field, Filter, IconButton, Input, Note, Select, TextLink, cx } from '@/ui'
 import { ConditionRows } from './Conditions'
 import { THEN_HINT } from './model'
 import { THEN } from '../agents/model'
@@ -21,6 +22,7 @@ export function RuleEditor({
   catalog,
   saving,
   onSave,
+  below,
   onCancel,
 }: {
   rule: RoutingRule
@@ -29,6 +31,8 @@ export function RuleEditor({
   catalog: FieldInfo[]
   saving: boolean
   onSave: (rule: RoutingRule) => void
+  /** The rules that would be tried after this one. */
+  below: RoutingRule[]
   onCancel: () => void
 }) {
   const [shape] = useState(() => toRows(rule))
@@ -62,6 +66,8 @@ export function RuleEditor({
   // Lines left empty are not checked, so a rule with none filled in is about everything. That
   // is allowed, and said before it is saved.
   const everything = !deep && rows.length > 0 && toMatch(rows) === null
+  // Tried before the rules under it, it answers for those of them it also matches.
+  const stricter = outranked(asSent, below)
 
   return (
     <Card className="overflow-hidden">
@@ -199,6 +205,21 @@ export function RuleEditor({
             )}
           </section>
         </>
+      )}
+
+      {(stricter.length > 0 || draft.observe) && (
+        <div className="flex flex-col gap-3 border-t border-line px-5 py-4 sm:px-8">
+          {stricter.map((other) => (
+            <Note key={other.id ?? other.name} tone="hold" title={t('rules.outranks.title')}>
+              {t('rules.outranks', { name: tr(other.name) })}
+            </Note>
+          ))}
+          {draft.observe && draft.enabled && (
+            <p className="max-w-prose text-sm text-muted">
+              {t('rules.observe.hint')} <TextLink {...link('rules', 'try')}>{t('rules.try')}</TextLink>
+            </p>
+          )}
+        </div>
       )}
 
       <footer className="flex flex-wrap items-end gap-3 border-t border-line bg-wash px-5 py-4 sm:px-8">

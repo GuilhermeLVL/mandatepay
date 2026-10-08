@@ -132,7 +132,7 @@ export const FIELD_LABEL: Record<string, string> = {
 
 /** The kinds of action, as a person reads them. */
 export const ACTION_LABEL: Record<string, string> = {
-  money_out: 'Money going out',
+  money_out: 'A refund or a payout',
   customer_facing: 'Something a customer receives',
   money_in: 'Capturing a payment',
   ledger: 'Changing what a customer owes',
@@ -325,4 +325,51 @@ export function bounded(rows: Row[]): boolean {
   const names = tests.some((t) => t.field === 'action' && (t.op === 'is' || t.op === 'in'))
   const caps = tests.some((t) => t.field === 'amount' && (t.op === 'lte' || t.op === 'lt'))
   return names && caps
+}
+
+/** How much a rule asks before something goes ahead: nothing, a number of people, or never. */
+function asks(rule: RoutingRule): number {
+  if (rule.then === 'deny') return Infinity
+  if (rule.then === 'allow') return 0
+  return Math.max(1, rule.route.reduce((sum, step) => sum + step.approvals, 0))
+}
+
+/** The actions and the amounts a rule is about, and whether it says anything beyond those. */
+function reach(rule: Pick<RoutingRule, 'when' | 'match'>) {
+  const { rows, deep } = toRows(rule)
+  let actions: string[] | null = null
+  let from = -Infinity
+  let to = Infinity
+  let more = deep
+  for (const row of rows) {
+    if (!isTest(row) || !filled(row)) {
+      more ||= !isTest(row)
+      continue
+    }
+    const amount = Number(row.value)
+    if (row.field === 'action' && (row.op === 'is' || row.op === 'in')) actions = list(row.value)
+    else if (row.field === 'amount' && (row.op === 'gte' || row.op === 'gt')) from = Math.max(from, amount)
+    else if (row.field === 'amount' && (row.op === 'lte' || row.op === 'lt')) to = Math.min(to, amount)
+    else more = true
+  }
+  return { actions, from, to, more }
+}
+
+/**
+ * The rules further down that ask for more than `rule` does and that `rule`, tried first,
+ * would answer in their place. Only said of a rule about actions and amounts alone: with any
+ * other condition the two overlap in ways this cannot tell, and a warning that is often wrong
+ * is one nobody reads.
+ */
+export function outranked(rule: RoutingRule, below: RoutingRule[]): RoutingRule[] {
+  if (!rule.enabled || rule.observe) return []
+  const mine = reach(rule)
+  if (mine.more) return []
+  return below.filter((other) => {
+    if (!other.enabled || other.observe || asks(other) <= asks(rule)) return false
+    const theirs = reach(other)
+    const sameAction =
+      !mine.actions || !theirs.actions || mine.actions.some((action) => theirs.actions!.includes(action))
+    return sameAction && mine.from <= theirs.to && theirs.from <= mine.to
+  })
 }

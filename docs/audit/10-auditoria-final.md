@@ -193,14 +193,14 @@ Os de gravidade 3:
 
 | # | Onde | O que acontece |
 | :-- | :-- | :-- |
-| 1 | Regras, apagar | O aviso diz "Regra removida", mas nada é salvo até apertar a barra de salvar. Saindo da página a remoção se perde e a regra continua ativa. Criar e editar salvam na hora |
-| 2 | Regras, nova regra | Trocar de aba com uma regra pela metade descarta o rascunho sem avisar |
-| 3 | Regras, "no topo" | Uma regra nova e ampla passa a decidir no lugar de uma mais rígida abaixo dela (um reembolso de US$ 1.500 caiu de duas pessoas do Financeiro para uma), sem aviso |
-| 4 | Editor de regra | Não existe "Reembolso" entre os tipos de ação: é "Dinheiro saindo" ali, "devolve dinheiro" no cartão e "reembolso" nos nomes das regras |
-| 5 | Editor de regra | Não dá para testar a regra de dentro do editor, e uma regra feita à mão nasce ativa (os modelos nascem em "só observar") |
-| 6 | Cartão de decisão | A mensagem do cliente e o texto escondido, que são a melhor evidência, ficam no último bloco de uma seção fechada, enquanto "Aprovar" é o botão mais visível |
+| 1 | Regras, apagar | O aviso dizia "Regra removida", mas nada era salvo até apertar a barra de salvar. **Corrigido**: apagar salva na hora, com desfazer; se há outras mudanças pendentes, o aviso diz que a remoção ainda não foi salva |
+| 2 | Regras, nova regra | Trocar de aba com uma regra pela metade descartava o rascunho sem avisar. **Corrigido**: a regra aberta continua lá, e as outras abas avisam que há uma aberta |
+| 3 | Regras, "no topo" | Uma regra nova e ampla passa a decidir no lugar de uma mais rígida abaixo dela (um reembolso de US$ 1.500 caiu de duas pessoas do Financeiro para uma), sem aviso. **Corrigido em parte**: o editor avisa quando a regra responderia no lugar de uma mais rígida abaixo dela, para regras só de ação e valor |
+| 4 | Editor de regra | Não existe "Reembolso" entre os tipos de ação: é "Dinheiro saindo" ali, "devolve dinheiro" no cartão e "reembolso" nos nomes das regras. **Corrigido**: o tipo de ação chama-se "Um reembolso ou um pagamento" |
+| 5 | Editor de regra | Não dá para testar a regra de dentro do editor, e uma regra feita à mão nasce ativa (os modelos nascem em "só observar"). **Corrigido em parte**: toda regra nova nasce só observando, com um atalho para simular um pedido; o teste dentro do editor não foi feito |
+| 6 | Cartão de decisão | A mensagem do cliente e o texto escondido, que são a melhor evidência, ficam no último bloco de uma seção fechada, enquanto "Aprovar" é o botão mais visível. **Corrigido**: havendo sinal de manipulação, o texto aparece aberto antes dos botões, e esses sinais vêm primeiro entre os motivos |
 | 7 | Cartão de decisão | O prazo do PayPal aparecia como 14 de outubro no cartão e 15 no registro. **Corrigido**: a data era lida no fuso local |
-| 8 | Decidir e Histórico | Com o login desligado, o aprovador aparece como "operator" e qualquer um escolhe um nome; o cartão não diz que a identidade não é verificada |
+| 8 | Decidir e Histórico | Com o login desligado, o aprovador aparece como "operator" e qualquer um escolhe um nome; o cartão não diz que a identidade não é verificada. **Corrigido**: o cartão avisa, com o caminho para ligar o login |
 
 Entre os de gravidade 2: a prova baixa em silêncio como JSON cru, sem dizer o que prova;
 linguagem de sistema em alguns motivos ("mandate allowlist"); horários sem data no registro;

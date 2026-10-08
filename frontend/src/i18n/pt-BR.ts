@@ -566,6 +566,23 @@ export const ptBR: Messages = {
   'audit.name.split': 'Segundo pagamento relevante ao mesmo destinatário em 24 horas',
   'audit.name.busy_day': '{line} pagamentos ou mais a um destinatário em 24 horas',
 
+  'rules.outranks.title': 'Esta regra responderia no lugar de uma mais rígida',
+  'rules.outranks':
+    'Ela é testada primeiro. Um pedido que também case com “{name}” recebe a resposta desta regra, que exige menos. Mova esta regra para baixo daquela, ou estreite os valores.',
+  'rules.observe.hint':
+    'Só observando: ela registra o que teria feito e não decide nada. Veja num pedido e depois mude para Ativa.',
+  'rules.try': 'Simular um pedido',
+  'rules.open.note': 'Há uma regra aberta e ainda não salva. O que você digitou continua lá.',
+  'rules.open.back': 'Voltar para a regra',
+  'rules.removed.unsaved':
+    'Marcada para remoção, ainda não salva: “{name}”. Use a barra abaixo para salvar.',
+  'decide.read.title': 'O que foi escrito para o agente',
+  'decide.read.lead':
+    'Alguém de fora escreveu isto, e há sinais de tentativa de conduzir o agente. Leia antes de responder.',
+  'decide.unverified':
+    'O login está desligado: o nome numa resposta é o que for escolhido aqui, não uma pessoa conferida.',
+  'decide.unverified.link': 'Como ligar',
+
   'kit.title': 'Kit de componentes',
   'kit.lead': 'Todas as peças das telas, em todos os estados. Não faz parte do produto.',
   'kit.data': 'Dados de exemplo',

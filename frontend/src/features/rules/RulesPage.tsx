@@ -6,8 +6,8 @@ import type { RoutingDoc, RoutingRule } from '@/core/types'
 import { useEvents } from '@/data/live'
 import { keys, queryClient, useFields, useRouting, useRuns } from '@/data/queries'
 import { t, tr } from '@/i18n'
-import { navigate } from '@/shell/route'
-import { Async, Button, Card, Page, PageHeader, Section, Tabs, toast } from '@/ui'
+import { link, navigate } from '@/shell/route'
+import { Async, Button, Card, Note, Page, PageHeader, Section, Tabs, TextLink, toast } from '@/ui'
 import { Audit } from './Audit'
 import { Changes } from './Changes'
 import { FlowMap } from './FlowMap'
@@ -67,15 +67,15 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
 
   // Leaving the page with changes that were not saved asks first.
   useEffect(() => {
-    if (!dirty) return
+    if (!dirty && !editing) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  }, [dirty, editing])
 
   const change = (next: Partial<RoutingDoc>) => setDraft({ ...doc, ...next })
 
-  async function persist(next: RoutingDoc): Promise<boolean> {
+  async function persist(next: RoutingDoc, quiet = false): Promise<boolean> {
     setSaving(true)
     try {
       const saved = await api.saveRouting(next)
@@ -85,7 +85,7 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
         queryClient.invalidateQueries({ queryKey: keys.fields }),
         queryClient.invalidateQueries({ queryKey: keys.observed }),
       ])
-      toast.done(tr('Saved'))
+      if (!quiet) toast.done(tr('Saved'))
       return true
     } catch (problem) {
       toast.error(problem)
@@ -125,10 +125,18 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
     toast.done(t('audit.added'))
   }
 
-  function removeRule(index: number) {
+  async function removeRule(index: number) {
     const before = doc
-    change({ rules: doc.rules.filter((_, i) => i !== index) })
-    toast.undo(`${tr('Rule removed:')} ${tr(before.rules[index].name)}`, () => setDraft(before === stored ? null : before))
+    const without = { ...doc, rules: doc.rules.filter((_, i) => i !== index) }
+    const name = tr(before.rules[index].name)
+    if (dirty) {
+      // Other changes are waiting to be saved, and this one waits with them. It says so.
+      setDraft(without)
+      toast.undo(t('rules.removed.unsaved', { name }), () => setDraft(before))
+      return
+    }
+    // Nothing else is pending, so the rule is gone as the message says it is.
+    if (await persist(without, true)) toast.undo(`${tr('Rule removed:')} ${name}`, () => void persist(before, true))
   }
 
   const tab: TabId = view === 'templates' ? 'rules' : view
@@ -138,10 +146,8 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
       <Tabs
         label={t('rules.title')}
         value={tab}
-        onChange={(next) => {
-          setEditing(null)
-          navigate('rules', next === 'rules' ? agent : next)
-        }}
+        // A rule that is open stays open: looking at another tab does not throw it away.
+        onChange={(next) => navigate('rules', next === 'rules' ? agent : next)}
         items={[
           { id: 'rules', label: tr('Rules'), count: doc.rules.length },
           { id: 'audit', label: t('rules.tab.audit') },
@@ -151,8 +157,9 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
           { id: 'map', label: t('rules.tab.map') },
         ]}
       >
-        {view === 'rules' &&
-          (editing ? (
+        {editing && (
+          // Kept on the page while another tab is shown, so what was typed is still there.
+          <div hidden={view !== 'rules'}>
             <RuleEditor
               key={`${editing.at}:${editing.rule.name}`}
               rule={editing.rule}
@@ -160,10 +167,18 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
               doc={doc}
               catalog={catalog}
               saving={saving}
+              below={editing.at === 'new' ? doc.rules : doc.rules.slice(editing.at + 1)}
               onSave={saveRule}
               onCancel={() => setEditing(null)}
             />
-          ) : (
+          </div>
+        )}
+        {editing && view !== 'rules' && (
+          <Note tone="hold" action={<TextLink {...link('rules', agent)}>{t('rules.open.back')}</TextLink>}>
+            {t('rules.open.note')}
+          </Note>
+        )}
+        {view === 'rules' && !editing && (
             <RuleList
               doc={doc}
               catalog={catalog}
@@ -180,7 +195,7 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
               onDelete={removeRule}
               onSaveAsIs={() => persist(doc)}
             />
-          ))}
+        )}
         {view === 'templates' && (
           <Templates key={area} doc={doc} initialArea={area} onUse={fromTemplate} onNew={() => open('new', EMPTY_RULE)} />
         )}
