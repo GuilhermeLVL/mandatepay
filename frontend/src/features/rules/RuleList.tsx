@@ -1,11 +1,12 @@
-import { ArrowDown, ArrowUp, Eye, LayoutTemplate, Lock, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Eye, LayoutTemplate, Lock, Plus, Power, Trash2 } from 'lucide-react'
 import { BUILT_IN_AGENTS, agentName, registeredAgents } from '@/core/agents'
 import { agentsOf, toRows, type FieldInfo } from '@/core/conditions'
 import type { Tone } from '@/core/lib'
 import { AREAS, TEMPLATES, type Area } from '@/core/templates'
 import type { AuditEvent, RoutingDoc, RoutingRule } from '@/core/types'
+import { useEffect, useRef } from 'react'
 import { useObserved } from '@/data/queries'
-import { tr } from '@/i18n'
+import { t, tr } from '@/i18n'
 import { link } from '@/shell/route'
 import { Button, Card, Checkbox, Field, IconButton, Note, Select, Status, TextLink, cx } from '@/ui'
 import { THEN } from '../agents/model'
@@ -30,6 +31,9 @@ export function RuleList({
   onTemplates,
   onDelete,
   onSaveAsIs,
+  dirty,
+  onActivate,
+  highlight,
 }: {
   doc: RoutingDoc
   catalog: FieldInfo[]
@@ -43,7 +47,16 @@ export function RuleList({
   onTemplates: (area?: Area) => void
   onDelete: (index: number) => void
   onSaveAsIs: () => void
+  // The page holds changes that were not saved: a rule is turned on as the server has it.
+  dirty: boolean
+  onActivate: (rule: RoutingRule) => void
+  // Rules the assistant is pointing at: ringed, and the first brought into view.
+  highlight: string[]
 }) {
+  const pointed = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (highlight.length) pointed.current?.scrollIntoView({ block: 'center' })
+  }, [highlight])
   const observed = useObserved().data
   const used = timesUsed(events)
   const everyAgent = [...BUILT_IN_AGENTS, ...registeredAgents().map((a) => a.id)]
@@ -141,7 +154,12 @@ export function RuleList({
                 key={rule.id ?? `${rule.name}-${i}`}
                 // The place in the whole list stays: it is the order the rules are tried in.
                 hidden={!about(rule)}
-                className={cx('py-4', !rule.enabled && 'opacity-60')}
+                ref={rule.id === highlight[0] ? pointed : undefined}
+                className={cx(
+                  'py-4',
+                  !rule.enabled && 'opacity-60',
+                  rule.id && highlight.includes(rule.id) && 'arrive -mx-3 rounded-md bg-brand-soft px-3 ring-2 ring-brand',
+                )}
               >
                 <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                   <span translate="no" className="tabular w-5 shrink-0 pt-0.5 text-sm font-bold text-muted">
@@ -154,6 +172,11 @@ export function RuleList({
                   >
                     {tr(rule.name)}
                   </button>
+                  {rule.origin === 'assistant' && (
+                    <Status tone="neutral" mark={false}>
+                      {t('rules.drafted')}
+                    </Status>
+                  )}
                   <Status tone={state(rule).tone}>{tr(state(rule).label)}</Status>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-8 text-sm">
@@ -171,6 +194,16 @@ export function RuleList({
                     keyboard or a finger. */}
                 <div className="mt-1 flex flex-wrap items-center gap-1 pl-8">
                   <span className="mr-auto text-xs text-muted">{usedLine(rule)}</span>
+                  {rule.id && rule.enabled && rule.observe && (
+                    <Button
+                      size="sm"
+                      disabled={dirty}
+                      title={dirty ? t('audit.unsaved') : undefined}
+                      onClick={() => onActivate(rule)}
+                    >
+                      <Power className="size-4" aria-hidden /> {t('rules.turn_on')}
+                    </Button>
+                  )}
                   <IconButton label={tr('Move up')} disabled={i === 0} onClick={() => move(i, -1)}>
                     <ArrowUp className="size-4" aria-hidden />
                   </IconButton>

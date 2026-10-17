@@ -1,0 +1,15 @@
+data,fornecedor,fatura,valor_usd,aprovado_por,solicitado_por
+2026-09-02,Acme Suprimentos,FAT-1988,1250.00,bia,leo
+2026-09-05,Nuvem Host,NH-7731,480.00,bia,leo
+2026-09-09,Consultoria Delta,CD-0091,495.00,rui,rui
+2026-09-09,Consultoria Delta,CD-0092,498.00,rui,rui
+2026-09-10,Consultoria Delta,CD-0093,499.00,rui,rui
+2026-09-10,Consultoria Delta,CD-0094,497.50,rui,rui
+2026-09-12,Acme Suprimentos,FAT-2010,1310.00,bia,leo
+2026-09-15,Papelaria Central,PC-5521,86.40,bia,ana
+2026-09-18,Acme Suprimentos,FAT-2010,1310.00,leo,leo
+2026-09-22,Nuvem Host,NH-7790,480.00,bia,leo
+2026-09-27,Global Trade Partners LLC,GT-0001,9800.00,rui,rui
+2026-09-30,Papelaria Central,PC-5560,91.10,bia,ana
+
+Observação: o limite para aprovação por uma única pessoa é de 500 dólares.

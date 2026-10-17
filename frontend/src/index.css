@@ -278,3 +278,58 @@ input[type='radio'] {
   scrollbar-width: thin;
   scrollbar-color: var(--color-line) transparent;
 }
+
+/* ---- The assistant -----------------------------------------------------------------------
+   A ring of the brand's blues and gold around what a model is asked through. It stands still
+   until the model is working, then turns. Only a transform moves. */
+.aura {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 2px;
+  border-radius: var(--radius-lg);
+}
+.aura.rounded-full {
+  border-radius: 9999px;
+}
+.aura::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: 200%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(
+    var(--color-brand),
+    var(--color-gold),
+    var(--color-brand-deep),
+    var(--color-brand-soft),
+    var(--color-brand)
+  );
+}
+.aura[data-busy='true']::before {
+  animation: turn 3.5s linear infinite;
+}
+.aura > * {
+  border-radius: calc(var(--radius-lg) - 2px);
+}
+.aura.rounded-full > * {
+  border-radius: 9999px;
+}
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+/* The microphone while it listens. */
+.pulse {
+  animation: breathe 0.7s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aura[data-busy='true']::before,
+  .pulse {
+    animation: none;
+  }
+}

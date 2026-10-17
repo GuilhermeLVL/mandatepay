@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     ollama_model: str = "qwen2.5:7b"
     # "custom": any server that speaks the OpenAI chat completions API (LM Studio, vLLM,
     # llama.cpp, LiteLLM, OpenAI itself...). The address ends in /v1; the key is optional.
+    # The model the assistant asks first, through OpenRouter, when there is an OpenRouter key:
+    # a small, cheap one its prompts were measured on (docs/eval-models.md). Empty: the
+    # assistant asks the providers above, in their order.
+    assistant_model: str = "tencent/hy3"
     custom_base_url: str = ""
     custom_api_key: str = ""
     custom_model: str = ""

@@ -20,6 +20,10 @@ with four sections, one subject in front of you, one primary action per screen.
 | Rules | `#/rules[/people \| /try \| /changes \| /map \| /templates \| /<agent>]` | the rules and what they name |
 | Agents | `#/agents[/<id>[/test \| /connect]]` | each agent: what it may do alone, a test, how it connects |
 
+The assistant is not a section: it is a panel at the side of whichever one is open (Ctrl+K,
+or the button at the bottom right), so it can open a screen and still be there. On a phone
+it covers the screen.
+
 Connections (`#/settings`) and the Guide (`#/guide/<topic>`) are under the "…" menu, with the
 language and sign-out. On a phone the four sections are a bar at the bottom. An address of the
 old console (`#console/...`) is rewritten to where the screen lives now (`shell/route.ts`).
@@ -78,6 +82,11 @@ From `emil-design-eng`. Durations `--duration-fast` 150ms, `--duration-base` 200
 - `.dialog`, `.veil`: a dialog grows from its middle; on a phone it is a sheet from the bottom.
 - `.arrive`: what changes while you watch (the result of a request, the unsaved bar).
 - `.skeleton`, `.spinner`: something is on its way.
+- `.aura`: a ring of `brand`, `gold` and `brand-deep` around what a model is asked through
+  (the assistant's card, its button, its mark). It stands still, and turns only while the
+  model is working (`data-busy`). Added on 2026-10-10 because the assistant read as one
+  more form field; it is the one place a gradient is used, and it uses no new colour.
+- `.pulse`: the microphone while it listens.
 - Under `prefers-reduced-motion` fades stay and travel goes; the start page's example does
   not play by itself.
 

@@ -286,7 +286,7 @@ The list is in `backend/app/keys.py`, and a test fails when an endpoint is in no
 | `requests:write` | `POST /agent/runs`, `POST /agent/preview`, `POST /toolkit/runs`, `POST /toolkit/preview`, `POST /requests`, `POST /requests/preview`, `POST /requests/{run_id}/outcome` |
 | `requests:read` | `GET /runs`, `GET /runs/{run_id}`, `GET /runs/{run_id}/evidence`, `GET /runs/{run_id}/provider-record`, `GET /runs/{run_id}/dossier`, `GET /approvals`, `GET /approvals/insights`, `GET /export/runs.csv`, `GET /audit`, `GET /audit/verify`, `GET /audit/stream`, `POST /evidence/verify` |
 | `decisions:write` | `POST /approvals/{run_id}`, `POST /runs/{run_id}/again` |
-| `rules:read` | `GET /routing`, `GET /routing/observed`, `GET /routing/fields`, `GET /toolkit`, `GET /mandates`, `GET /catalog`, `GET /setup`, `GET /agents` |
+| `rules:read` | `GET /routing`, `GET /routing/observed`, `GET /routing/fields`, `POST /routing/check`, `POST /routing/compare`, `GET /toolkit`, `GET /mandates`, `GET /catalog`, `GET /setup`, `GET /agents` |
 | `rules:write` | `PUT /routing`, `PUT /toolkit/policy`, `POST /routing/customers/import`, `POST /mandates`, `POST /mandates/{mandate_id}/revoke`, `POST /mandates/{mandate_id}/simulate`, `POST /toolkit/selftest`, `PUT /agents/{agent_id}`, `DELETE /agents/{agent_id}` |
 
 A key without the scope of the endpoint it calls answers `403`.
@@ -297,8 +297,10 @@ A key without the scope of the endpoint it calls answers `403`.
    `decisions:write` or `rules:write`: with the second it could answer its own request, with
    the third it could raise a limit or sign a budget and then send the request that passes
    under it. Asking for such a pair answers `422`.
-2. **Keys and resets are for people.** `GET /keys`, `POST /keys`, `DELETE /keys/{key_id}`,
-   `POST /demo/reset` and `POST /setup/check` answer `403` to every key. With sign-in on they
+2. **Keys, resets and turning a rule on are for people.** `GET /keys`, `POST /keys`,
+   `DELETE /keys/{key_id}`, `POST /demo/reset`, `POST /setup/check`, `POST /routing/suggest`,
+   `POST /assistant/run` and `POST /routing/rules/{rule_id}/activate` answer `403` to every key. A key with
+   `rules:write` adds or changes a rule only as one that observes. With sign-in on they
    need an approver code. With sign-in off they are open, as the rest of the server is.
 3. **Every key expires.** After 90 days unless you ask otherwise, and never later than 365.
 4. **A key tied to an agent starts only that agent's runs.** With `agent: "buyer"` the
@@ -1066,14 +1068,20 @@ becomes empty.
 
 **Response `200`** the saved document.
 
-**Errors** `401`; `409` a request is waiting for a group the change would remove, rename or
+`origin` is kept for a rule the assistant drafted, and `confirmed` is the server's own: what
+is sent for it is ignored. See [Rules: what a save may change](rules.md#what-a-save-may-change).
+
+**Errors** `401`; `403` a key sent a rule that decides and that was not already deciding,
+unchanged, before; `409` a request is waiting for a group the change would remove, rename or
 leave with fewer members than the step still needs ([Rules: routing](rules.md#routing));
 `422` two groups share a name, a rule names a group that does not exist, a
 stage asks for more people than its group has, a rule names an action that does not exist, an
 `allow` rule does not [name its actions and cap the amount](rules.md#what-bounds-an-allow-rule),
 a rule's [condition tree](rules.md#condition-tree) names a field that does not exist, uses an
 operator the field does not have, gives a value of the wrong shape or goes over a limit, or
-validation. The message of a refused rule names the rule, and the field when there is one.
+validation, or a rule the assistant drafted is sent deciding without a person's confirmation
+of exactly that rule. The message of a refused rule names the rule, and the field when there
+is one.
 
 ```bash
 curl -X PUT $BASE/routing -H "Content-Type: application/json" -d '{
@@ -1201,6 +1209,205 @@ curl $BASE/routing/fields
   ]
 }
 ```
+
+### `POST /routing/suggest`
+
+Drafts one rule from a sentence, with the model this server is connected to. Nothing is saved:
+the draft comes back with what a person needs to judge it. For people only: it answers `403`
+to every key. Logged as `rule_suggested`, with the sentence and what came back.
+
+The model is sent the sentence, the fields a rule can test (names, types and operators, not
+the sample values) and the names of the groups. It is never sent a customer message, a
+request or the history. What it answers is checked before anything is returned: see
+[Rules: rules drafted from a sentence](rules.md#rules-drafted-from-a-sentence).
+
+**Body**
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `text` | string, 1 to 500 characters | yes | What the rule should do, in the person's own words. |
+
+**Response `200`** one of two shapes.
+
+```json
+{"questions": ["Which group is 'manager'?"], "model": "openai/gpt-oss-20b"}
+```
+
+```json
+{
+  "rule": {"id": "rule_5eb7", "name": "Refunds above 500 USD go to a manager", "then": "review",
+           "route": [{"group": "Managers", "approvals": 1}],
+           "match": {"all": [{"field": "action", "op": "is", "value": "money_out"},
+                             {"field": "currency", "op": "is", "value": "USD"},
+                             {"field": "amount", "op": "gt", "value": "500"}]},
+           "enabled": true, "observe": true, "origin": "assistant", "confirmed": null},
+  "assumed": ["'above 500' was read as more than 500, not including 500"],
+  "model": "openai/gpt-oss-20b",
+  "review": {"hash": "138fa3a5b39e232f", "...": "as returned by POST /routing/check"}
+}
+```
+
+`assumed` and `questions` are the model's own words, shown as written. `rule` is ready to be
+added to the list sent to [`PUT /routing`](#put-routing), which accepts it only observing.
+
+**Errors** `401`; `403` a key; `422` the sentence is empty or too long, or the model's answer
+was still not a rule that can be used after one correction (the message says why); `502` the
+model did not answer; `503` no model is connected to this server.
+
+### `POST /assistant/run`
+
+Asks the assistant for something, in words or with documents to read. For people only: it
+answers `403` to every key. The console's assistant (Ctrl+K, or the card at the top of Rules)
+is this route.
+
+**Body**
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `text` | string, up to 500 characters | one of the two | What the person wants, or what to look for in the documents. |
+| `files` | list of `{"name", "data"}`, up to 12 | one of the two | Documents to audit. `data` is the bytes in base64, up to 4 MB each. PDF, or text: `.txt`, `.md`, `.csv`, `.tsv`, `.json`, `.log`, `.eml`, `.html`, `.xml`. |
+| `lang` | `"en"` or `"pt-BR"` | no, default `"en"` | The language the answer and the dossier are written in. |
+
+**Response `200`** a stream (`application/x-ndjson`): one JSON object per line, as things
+happen.
+
+| `type` | Fields | Meaning |
+| :-- | :-- | :-- |
+| `say` | `text` | What the model said to the person. Its own words. |
+| `step` | `id`, `tool`, `state`, `args`, `result`, `error` | A step starting (`running`) and then ending (`done` or `failed`) under the same `id`. |
+| `error` | `message` | The model stopped answering. The stream ends. |
+| `done` | | The end. |
+
+**Without files** the model picks up to three of these tools, and the server carries them
+out. Each looks something up, shows something or drafts something:
+
+| Tool | Does | `result` |
+| :-- | :-- | :-- |
+| `draft_rule` | Drafts one rule from a sentence, through [the same gates](rules.md#what-a-draft-may-be) as `POST /routing/suggest`. | `questions`, or `rule`, `assumed` and `review` |
+| `find_requests` | Lists requests by status, amount, words and age. | `count`, `rows` (at most 8) |
+| `explain_request` | Says why one request stopped: its own recorded reasons, the rule and the route. | `request`, `reasons`, `rule`, `route` |
+| `show_rules` | The rules in sentences, all or those about a word. | `count`, `of`, `rows` |
+| `review_rule` | What one rule would do if turned on, as `POST /routing/check` says it. | `rule`, `review` |
+| `audit_history` | The findings of [`GET /findings`](#get-findings). | `rows`, `history` |
+| `open` | Names a screen of the console. | `view` |
+
+A `result` may carry `effect`: `navigate` (a screen to open), `highlight` (rule ids to point
+at), `turn_on` (a rule to open the turn-on dialog for) or `link` (a request). The console acts
+on these; none of them changes anything on the server.
+
+**There is no tool to approve or reject a request, to save, change or remove a rule, to turn
+a rule on, or to change a limit.** A tool the model names that is not in the table is dropped,
+and arguments that do not fit are refused. `backend/tests/test_commands.py` fails if a tool
+with such a name appears.
+
+**With files** the documents are audited. The steps are `read_document` (once per file),
+`find_patterns`, `draft_rules` and `write_dossier`:
+
+- Each document is read by the model for findings in fixed categories (changed payment
+  details, pressure not to verify, a new payee, amounts under a limit, duplicates, refunds
+  that do not fit the record, text addressed to an agent, mismatches, weak control). Every
+  category names its source.
+- A finding has to quote the document. The quote is looked for in the text by the server; a
+  finding whose quote is not there comes back with `confirmed: false` and is left out of
+  what follows.
+- Fixed patterns look for hidden text and text addressed to an agent in every document,
+  whatever the model says. Those findings carry `by: "pattern"`.
+- The confirmed findings, not the documents, are then given to the model to name patterns
+  across them and to draft up to four rules. Each draft passes the gates of any drafted rule
+  and comes with its `review`; a refused one is sent back once and then listed under `refused`.
+- `write_dossier` returns `markdown` and `filename`: every document with its hash, the
+  findings with their quotes and sources, the patterns, the rules, and what the audit cannot
+  say.
+
+Nothing is saved by either path. The log gets `assistant_asked` (the sentence and the tools
+used) or `documents_audited` (the names and SHA-256 hashes of the files and how many findings
+each had, never their text).
+
+The documents are sent, as text, to the model this server is connected to. They are not
+written to disk or kept.
+
+**Errors** `401`; `403` a key; `422` neither text nor files, more than 12 files, or a field
+too long; `503` no model is connected. A file that cannot be read is not an error: its
+`read_document` step ends `failed` and says why.
+
+### `POST /routing/check`
+
+What a person is shown about a rule before it decides. Worked out from the rule and the
+history; no model is asked and nothing is saved. A rule that is not in the saved list yet is
+tried where a new one goes: last.
+
+**Body** `{"rule": <rule>}`, a [rule](rules.md#rule).
+
+**Response `200`**
+
+| Field | Type | Meaning |
+| :-- | :-- | :-- |
+| `hash` | string | The [fingerprint](rules.md#turning-a-rule-on) of the rule. It changes whenever the conditions, the outcome or the route change. |
+| `sentence` | object | The rule in one sentence, as `en` and `pt-BR`. Made from the rule, not by a model. |
+| `examples[]` | list | A made-up request the rule catches, and the same request just below, on and just above each number the rule names. Each has `facts` (what the rules read of it), `matches` (the rule's conditions hold), `mine` (this rule is the one that answers), `decided_by`, `verdict` and `route`. |
+| `hidden_by` | list of names | Rules that answer first for a request this rule catches. |
+| `backtest` | object or null | The rule tried on the history, as in [`GET /findings`](#get-findings). `null` for a rule that uses the fixed conditions of `when`. |
+| `position`, `of` | integers | Where the rule sits in the list. |
+| `tried`, `count`, `weaker[]` | | As returned by [`POST /routing/compare`](#post-routingcompare): what this rule deciding would hold less than this rule observing. |
+
+**Errors** `401`; `422` the rule is not valid.
+
+### `POST /routing/compare`
+
+The requests that would be held less under the document sent than under the saved one.
+Nothing is saved. The console calls it while there are unsaved changes to the rules.
+
+A request is held less when its verdict is lighter (`DENY`, then `REVIEW`, then `ALLOW`), or
+when it still waits but for fewer people of some group. What is tried: for each rule of either
+document, a request it catches and the ones either side of each number it names, each also
+combined with what every other rule needs; then every request of the history. Each is tried
+as one the limits let through and as one they stopped, with exceptions taken to apply.
+
+This is a test, not a proof: a request that is in none of the cases can still come out
+differently.
+
+**Body** the document, as for `PUT /routing`.
+
+**Response `200`**
+
+```json
+{
+  "tried": 56,
+  "count": 1,
+  "weaker": [
+    {"facts": {"action": "money_out", "amount": "1000", "currency": "USD"}, "base": "ALLOW",
+     "before": {"verdict": "REVIEW", "route": [{"group": "Finance", "approvals": 2}],
+                "rule": "Large refunds need two people from Finance"},
+     "after": {"verdict": "REVIEW", "route": [{"group": "Managers", "approvals": 1}],
+               "rule": "Refunds above 500 USD go to a manager"}}
+  ]
+}
+```
+
+`weaker` holds at most 20 rows; `count` is of all of them.
+
+**Errors** `401`; `422` the document is not valid.
+
+### `POST /routing/rules/{rule_id}/activate`
+
+Turns a saved rule on. For people only: it answers `403` to every key, and `401` without an
+approver code when sign-in is on. Logged as `rule_activated`, with who did it, the rule's
+fingerprint and its sentence.
+
+**Body**
+
+| Field | Type | Required | Meaning |
+| :-- | :-- | :-- | :-- |
+| `hash` | string | yes | The `hash` the person was shown by `POST /routing/check` or `POST /routing/suggest`. |
+| `accept_weaker` | boolean | no, default `false` | Turn it on although some request would be held less than today. |
+
+**Response `200`** the rule, with `observe` false and `confirmed` set to
+`{"by", "at", "hash"}`.
+
+**Errors** `401`; `403` a key; `404` no such rule; `409` the rule changed since the hash was
+taken, or it would leave requests held less where it sits and `accept_weaker` was not sent
+(the message says how many); `422` the rule was drafted by the assistant and lets requests
+through.
 
 ---
 

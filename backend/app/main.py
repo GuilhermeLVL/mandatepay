@@ -2,19 +2,22 @@ import asyncio
 import csv
 import hmac
 import io
+import json
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from paypal_agent_toolkit.shared.api import PayPalAPI
 from paypal_agent_toolkit.shared.configuration import Context
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from app import agents, auditing, dossier, evidence, insights, keys, notify, routing, setup
+from app.assistant import casefile, cases, commands, documents, gates, review, translate
 from app.catalog import MERCHANTS, OFFERS, SCENARIOS
 from app.config import Settings
 from app.graph.build import Deps, assess
@@ -78,6 +81,30 @@ class SelfTest(BaseModel):
     mode: Literal["worst_case", "model"] = "worst_case"
     # Rules to try. Left out, the saved ones are used. Never saved by the test.
     policy: GuardPolicy | None = None
+
+
+class Suggest(BaseModel):
+    # What the rule should do, in the person's own words.
+    text: str = Field(min_length=1, max_length=translate.MAX_TEXT)
+
+
+class AssistantRun(BaseModel):
+    # What the person wants, or what to look for in the documents.
+    text: str = Field(default="", max_length=translate.MAX_TEXT)
+    files: list[documents.Upload] = Field(default_factory=list, max_length=documents.MAX_FILES)
+    # The language the answer is written in.
+    lang: Literal["en", "pt-BR"] = "en"
+
+
+class RuleCheck(BaseModel):
+    rule: routing.Rule
+
+
+class Activate(BaseModel):
+    # The fingerprint of the rule as the person was shown it.
+    hash: str
+    # Turn it on although some request would be held less than today.
+    accept_weaker: bool = False
 
 
 def make_gateway(settings: Settings) -> PaymentGateway:
@@ -218,6 +245,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if settings.seed_demo:
                 runtime.seed_demo()
             app.state.runtime = runtime
+            app.state.translator = translate.Translator(settings)
             # Before anything is answered: what a stop of the server left half done.
             await runtime.recover()
             sweeper = asyncio.create_task(runtime.expire_loop())
@@ -625,11 +653,128 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def put_routing(doc: routing.Routing, request: Request) -> routing.Routing:
         """Replace customers, groups and conditional rules. Applies to checks from now on."""
         name = require_approver(request)
+        runtime = rt(request)
+        by_key = request.state.key is not None
         try:
-            return rt(request).save_routing(doc, name or "console")
+            doc = gates.settle(runtime.get_routing(), doc, by_key=by_key)
+            return runtime.save_routing(doc, name or "console")
+        except gates.Refused as exc:
+            raise HTTPException(403 if by_key else 422, str(exc)) from exc
         except RunConflict as exc:
             # A group that a waiting request still needs is not renamed or emptied under it.
             raise HTTPException(409, str(exc)) from exc
+
+    def replayed(history: auditing.History) -> list[dict[str, Any]]:
+        """Each request of the history as the tests of a rule would have read it."""
+        blank = cases.blank(utcnow())
+        return [blank | facts for _, facts in auditing.replay(history)]
+
+    @app.post("/routing/suggest")
+    async def suggest_rule(data: Suggest, request: Request) -> dict:
+        """Draft one rule from a sentence. Nothing is saved: the draft comes back with what
+        a person needs to judge it, and is theirs to add, only observing."""
+        by = require_person(request) or "console"
+        runtime = rt(request)
+        ask = request.app.state.translator
+        if not ask.available():
+            raise HTTPException(
+                503,
+                "No model is connected to this server, so a rule cannot be drafted from a "
+                "sentence. Start from a template, or connect a model.",
+            )
+        text = data.text.strip()
+        doc = runtime.get_routing()
+        registered = [a.id for a in runtime.list_agents()]
+        # Names, types and operators only: the sample values were written by callers.
+        fields = [
+            {k: row[k] for k in ("name", "type", "ops", "choices")}
+            for row in routing.catalog(runtime.store.list_runs(), registered)
+        ]
+        said: dict[str, Any] = {"by": by, "text": text}
+        try:
+            found = await translate.suggest(text, doc, fields, ask)
+        except gates.Refused as exc:
+            runtime.store.emit("rule_suggested", said | {"refused": str(exc)})
+            raise HTTPException(422, f"The draft could not be used as a rule: {exc}") from exc
+        except RuntimeError as exc:
+            raise HTTPException(
+                502, "The model did not answer. Try again, or start from a template."
+            ) from exc
+        if "questions" in found:
+            runtime.store.emit("rule_suggested", said | found)
+            return found
+        rule = found["rule"]
+        seen = review.review(rule, doc, auditing.collect(runtime.store.events()), utcnow())
+        answer = found | {"rule": rule.model_dump(mode="json")}
+        runtime.store.emit("rule_suggested", said | answer | {"hash": seen["hash"]})
+        return answer | {"review": seen}
+
+    @app.post("/routing/check")
+    def check_rule(data: RuleCheck, request: Request) -> dict:
+        """What a person is shown before a rule decides: the rule in a sentence, its edges
+        tried, what it would have done to the history, and what it would loosen where it is."""
+        runtime = rt(request)
+        history = auditing.collect(runtime.store.events())
+        return review.review(data.rule, runtime.get_routing(), history, utcnow())
+
+    @app.post("/routing/compare")
+    def compare_rules(doc: routing.Routing, request: Request) -> dict:
+        """The requests that would be held less under `doc` than under the saved rules, out
+        of the edges of every rule and the history. Nothing is saved."""
+        runtime = rt(request)
+        more = replayed(auditing.collect(runtime.store.events()))
+        return cases.weaker(runtime.get_routing(), doc, utcnow(), more)
+
+    @app.post("/routing/rules/{rule_id}/activate")
+    async def activate_rule(rule_id: str, data: Activate, request: Request) -> dict:
+        """Turn a rule on. Only a person does this, and for the rule they were shown."""
+        by = require_person(request) or "console"
+        runtime = rt(request)
+        doc = runtime.get_routing()
+        rule = next((r for r in doc.rules if r.id == rule_id), None)
+        if rule is None:
+            raise HTTPException(404, "Rule not found")
+        if routing.fingerprint(rule) != data.hash:
+            raise HTTPException(
+                409, "This rule changed since you were shown it. Look at it again first."
+            )
+        if rule.origin == gates.ORIGIN and rule.then == "allow":
+            raise HTTPException(
+                422, "A rule the assistant drafted cannot let requests through alone."
+            )
+        now = utcnow()
+        seen = review.review(rule, doc, auditing.collect(runtime.store.events()), now)
+        if seen["count"] and not data.accept_weaker:
+            raise HTTPException(
+                409,
+                f"Where it sits, this rule would leave {seen['count']} of the "
+                f"{seen['tried']} requests tried held less than today. Move it down, or "
+                "turn it on knowing that.",
+            )
+        on = rule.model_copy(
+            update={
+                "enabled": True,
+                "observe": False,
+                "confirmed": routing.Confirmed(by=by, at=now, hash=data.hash),
+            }
+        )
+        rules = [on if r.id == rule_id else r for r in doc.rules]
+        try:
+            runtime.save_routing(doc.model_copy(update={"rules": rules}), by)
+        except RunConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        runtime.store.emit(
+            "rule_activated",
+            {
+                "by": by,
+                "rule": {"id": on.id, "name": on.name},
+                "hash": data.hash,
+                "origin": on.origin,
+                "sentence": seen["sentence"]["en"],
+                "weaker": seen["count"],
+            },
+        )
+        return on.model_dump(mode="json")
 
     @app.post("/routing/customers/import")
     def import_customers(data: CustomerImport, request: Request) -> dict:
@@ -864,14 +1009,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def verify_evidence(packet: dict[str, Any], request: Request) -> dict:
         return evidence.verify(packet, rt(request).deps.signer.public_key_b64)
 
-    @app.get("/findings")
-    def audit_findings(request: Request) -> dict:
-        """What the tests of the history found, each with the rule it proposes.
-
-        A proposed rule is not saved by this: it comes back to `PUT /routing` like any other,
-        from a person, and is meant to start out only observing.
-        """
-        runtime = rt(request)
+    def found_in_history(runtime: Runtime) -> dict[str, Any]:
+        """What the tests of the history found, each with the rule it proposes."""
         doc = runtime.get_routing()
         policy = runtime.toolkit.policy
         lines = [policy.auto_refund_below, policy.max_amount]
@@ -885,6 +1024,81 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "tests": auditing.TESTS,
             "history": {"requests": len(history.asked), "answers": len(history.answers)},
         }
+
+    @app.get("/findings")
+    def audit_findings(request: Request) -> dict:
+        """What the tests of the history found, each with the rule it proposes.
+
+        A proposed rule is not saved by this: it comes back to `PUT /routing` like any other,
+        from a person, and is meant to start out only observing.
+        """
+        return found_in_history(rt(request))
+
+    @app.post("/assistant/run")
+    async def assistant_run(data: AssistantRun, request: Request) -> StreamingResponse:
+        """Ask the assistant for something, in words or with documents to read.
+
+        The answer is a stream of lines, one JSON object each, as things happen: what the
+        model said, each step as it starts and as it ends, then `done`. With documents, they
+        are read for signs of fraud and a dossier comes back; without, the model picks from
+        tools that look up, show and draft. Nothing in either path approves a request, saves
+        a rule or turns one on.
+        """
+        by = require_person(request) or "console"
+        runtime = rt(request)
+        ask = request.app.state.translator
+        text = data.text.strip()
+        if not text and not data.files:
+            raise HTTPException(422, "Say what you want, or send a document to read.")
+        if not ask.available():
+            raise HTTPException(
+                503,
+                "No model is connected to this server, so the assistant cannot answer. "
+                "Connect a model first.",
+            )
+        doc = runtime.get_routing()
+        registered = [a.id for a in runtime.list_agents()]
+        # Names, types and operators only: the sample values were written by callers.
+        fields = [
+            {k: row[k] for k in ("name", "type", "ops", "choices")}
+            for row in routing.catalog(runtime.store.list_runs(), registered)
+        ]
+
+        def history() -> auditing.History:
+            return auditing.collect(runtime.store.events())
+
+        if data.files:
+            read = [documents.read(upload) for upload in data.files]
+            events = casefile.audit(
+                read, text, data.lang, by, doc, fields, history(), utcnow(), ask
+            )
+        else:
+            events = commands.run(
+                text,
+                ask,
+                doc=doc,
+                catalog=fields,
+                runs=runtime.store.list_runs,
+                history=history,
+                findings=lambda: found_in_history(runtime),
+            )
+
+        async def lines():
+            try:
+                async for event in events:
+                    if event["type"] == "summary":
+                        # For the log, not for the screen: what was asked and what came of it.
+                        said = {k: v for k, v in event.items() if k != "type"}
+                        kind = "documents_audited" if data.files else "assistant_asked"
+                        runtime.store.emit(kind, {"by": by, "text": text} | said)
+                        continue
+                    yield json.dumps(event, default=str) + "\n"
+                yield json.dumps({"type": "done"}) + "\n"
+            except RuntimeError:
+                message = "The model did not answer. Try again."
+                yield json.dumps({"type": "error", "message": message}) + "\n"
+
+        return StreamingResponse(lines(), media_type="application/x-ndjson")
 
     @app.get("/approvals/insights")
     def approval_insights(request: Request) -> dict:

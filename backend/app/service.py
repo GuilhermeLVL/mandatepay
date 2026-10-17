@@ -227,7 +227,13 @@ class Runtime:
             "groups": {g.name: g.members for g in doc.groups},
             "customers": len(doc.customers),
             "rules": [
-                {"name": r.name, "then": r.then, "enabled": r.enabled, "observe": r.observe}
+                {
+                    "name": r.name,
+                    "then": r.then,
+                    "enabled": r.enabled,
+                    "observe": r.observe,
+                    "origin": r.origin,
+                }
                 for r in doc.rules
             ],
         }

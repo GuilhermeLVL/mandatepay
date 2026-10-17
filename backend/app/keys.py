@@ -36,6 +36,10 @@ PEOPLE_ONLY: set[tuple[str, str]] = {
     ("DELETE", "/keys/{key_id}"),
     ("POST", "/demo/reset"),
     ("POST", "/setup/check"),
+    # Drafting a rule spends the owner's model; turning one on is a person's decision.
+    ("POST", "/routing/suggest"),
+    ("POST", "/assistant/run"),
+    ("POST", "/routing/rules/{rule_id}/activate"),
 }
 
 ROUTE_SCOPES: dict[tuple[str, str], str] = {
@@ -70,6 +74,9 @@ ROUTE_SCOPES: dict[tuple[str, str], str] = {
     ("GET", "/routing"): "rules:read",
     ("GET", "/routing/observed"): "rules:read",
     ("GET", "/routing/fields"): "rules:read",
+    # They show what the rules would do and save nothing.
+    ("POST", "/routing/check"): "rules:read",
+    ("POST", "/routing/compare"): "rules:read",
     ("GET", "/toolkit"): "rules:read",
     ("GET", "/mandates"): "rules:read",
     ("GET", "/catalog"): "rules:read",

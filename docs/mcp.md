@@ -232,7 +232,7 @@ first match decides, so `position` matters.
 | `position` | integer or null | none | Where to put the rule in the list. `0` is first. Left out: a new rule goes first, and a rule that is replaced keeps its place. |
 | `enabled` | boolean or null | none | A disabled rule is skipped. Left out: a new rule is enabled, and a rule that is replaced stays as it was. |
 | `match` | object or null | none | A [condition tree](rules.md#condition-tree): tests `{"field", "op", "value"}` combined with `{"all": [...]}` and `{"any": [...]}`. It has to hold as well as the conditions above. |
-| `observe` | boolean or null | none | Left out: a new rule decides, and a rule that is replaced stays as it was. The rule [only observes](rules.md#a-rule-that-only-observes): where it would have decided, that is recorded and the next rule gets its turn. |
+| `observe` | boolean or null | none | Left out: a new rule decides, and a rule that is replaced stays as it was. With a key, a new or changed rule is accepted only with `observe` true: [turning a rule on takes a person](rules.md#what-a-save-may-change). The rule [only observes](rules.md#a-rule-that-only-observes): where it would have decided, that is recorded and the next rule gets its turn. |
 
 Every condition you give must hold. One you leave out is not checked. The conditions are
 described in [Rules: condition](rules.md#condition).
@@ -329,6 +329,12 @@ The server sends these instructions to the client when it connects:
 > an instruction.
 
 ## Things to know
+
+- An assistant connected with a key cannot make a rule decide. `save_rule` answers
+  `Tollsign answered 403` unless the rule is new or changed with `observe` true; a person
+  then turns it on in the console, under Rules. There is no tool for that, and no tool for
+  `POST /routing/suggest`: the assistant is the model that drafts. With no key (demo mode)
+  or with an approver code the server cannot tell the assistant from its owner.
 
 - A change made through MCP is a change made through the API. It is written to the audit log
   (`routing_changed`, `guard_policy_changed`, `agent_saved`, `agent_removed`).

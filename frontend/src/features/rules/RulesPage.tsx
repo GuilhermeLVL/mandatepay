@@ -1,19 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '@/core/api'
 import { BUILT_IN } from '@/core/conditions'
 import { rulesOf, type Area, type Template } from '@/core/templates'
-import type { RoutingDoc, RoutingRule } from '@/core/types'
+import type { Compared, RoutingDoc, RoutingRule } from '@/core/types'
 import { useEvents } from '@/data/live'
+import { AssistantHero } from '@/features/assistant/Hero'
+import { assistant, useAssistant } from '@/features/assistant/store'
 import { keys, queryClient, useFields, useRouting, useRuns } from '@/data/queries'
 import { t, tr } from '@/i18n'
 import { link, navigate } from '@/shell/route'
 import { Async, Button, Card, Note, Page, PageHeader, Section, Tabs, TextLink, toast } from '@/ui'
+import { Activate } from './Activate'
 import { Audit } from './Audit'
 import { Changes } from './Changes'
 import { FlowMap } from './FlowMap'
 import { EMPTY_RULE, VIEWS, type RulesView } from './model'
 import { People } from './People'
 import { RuleEditor } from './RuleEditor'
+import { WeakerList } from './Review'
 import { RuleList } from './RuleList'
 import { Templates } from './Templates'
 import { TryRequest } from './TryRequest'
@@ -55,8 +59,14 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
   // The rule open in the editor: its place in the list, a new one, or none.
   const [editing, setEditing] = useState<{ at: number | 'new'; rule: RoutingRule } | null>(null)
   const [area, setArea] = useState<Area | 'all'>('all')
+  // The rule a person is about to turn on, shown to them first.
+  const [activating, setActivating] = useState<RoutingRule | null>(null)
+  // What the changes on the page would hold less than the saved rules do.
+  const [compared, setCompared] = useState<{ of: RoutingDoc; found: Compared } | null>(null)
   const doc = draft ?? stored
   const dirty = draft !== null
+  // An answer about an earlier state of the page says nothing about this one.
+  const loosens = compared && compared.of === draft ? compared.found : null
 
   // The view and the agent in focus come from the address, so the browser's back button, a
   // reload and a link from another page all land on the same place. An address that is not one
@@ -72,6 +82,47 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty, editing])
+
+  // Asked a moment after the last change, and only while there is one to ask about. Rules
+  // the server would refuse have nothing to compare: saving says what is wrong with them.
+  useEffect(() => {
+    if (!draft) return
+    let live = true
+    const timer = setTimeout(() => {
+      api
+        .compareRules(draft)
+        .then((found) => live && setCompared({ of: draft, found }))
+        .catch(() => live && setCompared(null))
+    }, 400)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [draft])
+
+  // What the assistant, at the side of the screen, asks of this page: it is told when there
+  // are changes it must not save over, and hands over a draft to edit or a rule to show.
+  const asked = useAssistant()
+  useEffect(() => {
+    assistant.setRulesDirty(dirty)
+    return () => void assistant.setRulesDirty(false)
+  }, [dirty])
+  const now = useRef({ stored, dirty })
+  useEffect(() => {
+    now.current = { stored, dirty }
+  })
+  useEffect(
+    () =>
+      assistant.attach({
+        edit: (rule) => setEditing({ at: 'new', rule }),
+        // A rule is turned on as the server has it, so not while the page holds changes.
+        turnOn: (id) => {
+          const rule = now.current.stored.rules.find((r) => r.id === id)
+          if (rule && !now.current.dirty) setActivating(rule)
+        },
+      }),
+    [],
+  )
 
   const change = (next: Partial<RoutingDoc>) => setDraft({ ...doc, ...next })
 
@@ -103,7 +154,10 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
 
   async function saveRule(rule: RoutingRule) {
     if (!editing) return
-    const rules = editing.at === 'new' ? [rule, ...doc.rules] : doc.rules.map((r, i) => (i === editing.at ? rule : r))
+    // A new rule goes first, where it answers before the others. A draft of the assistant
+    // goes last, where it cannot answer in place of a stricter rule.
+    const added = rule.origin === 'assistant' ? [...doc.rules, rule] : [rule, ...doc.rules]
+    const rules = editing.at === 'new' ? added : doc.rules.map((r, i) => (i === editing.at ? rule : r))
     if (await persist({ ...doc, rules })) setEditing(null)
   }
 
@@ -115,6 +169,13 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
     const taken = new Set(doc.rules.map((r) => r.name))
     const fresh = rules.filter((r) => !taken.has(r.name))
     if (fresh.length && !(await persist({ ...doc, rules: [...fresh, ...doc.rules] }))) return
+    navigate('rules', agent)
+  }
+
+  /** The rules of a pack go last, each only observing, and are saved at once. */
+  async function addPack(rules: RoutingRule[]) {
+    if (!(await persist({ ...doc, rules: [...doc.rules, ...rules] }, true))) return
+    toast.done(t('packs.added', { count: rules.length }))
     navigate('rules', agent)
   }
 
@@ -179,6 +240,9 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
           </Note>
         )}
         {view === 'rules' && !editing && (
+          <AssistantHero />
+        )}
+        {view === 'rules' && !editing && (
             <RuleList
               doc={doc}
               catalog={catalog}
@@ -194,10 +258,24 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
               }}
               onDelete={removeRule}
               onSaveAsIs={() => persist(doc)}
+              dirty={dirty}
+              onActivate={setActivating}
+              highlight={asked.highlight}
             />
         )}
         {view === 'templates' && (
-          <Templates key={area} doc={doc} initialArea={area} onUse={fromTemplate} onNew={() => open('new', EMPTY_RULE)} />
+          <Templates
+            key={area}
+            doc={doc}
+            runs={runs}
+            catalog={catalog}
+            blocked={dirty}
+            saving={saving}
+            initialArea={area}
+            onUse={fromTemplate}
+            onPack={addPack}
+            onNew={() => open('new', EMPTY_RULE)}
+          />
         )}
         {view === 'audit' && <Audit catalog={catalog} blocked={dirty} saving={saving} onAdd={addObserving} />}
         {view === 'people' && <People doc={doc} dirty={dirty} onChange={change} onImported={() => setDraft(null)} />}
@@ -211,6 +289,26 @@ function Editor({ stored, part }: { stored: RoutingDoc; part?: string }) {
           </Card>
         )}
       </Tabs>
+
+      {activating && (
+        <Activate
+          rule={activating}
+          catalog={catalog}
+          onClose={() => setActivating(null)}
+          onDone={() => {
+            setActivating(null)
+            void queryClient.invalidateQueries({ queryKey: keys.routing })
+            void queryClient.invalidateQueries({ queryKey: keys.observed })
+          }}
+        />
+      )}
+
+      {dirty && !editing && loosens && loosens.count > 0 && (
+        <Note tone="stop" title={t('rules.loosens.title', { count: loosens.count, tried: loosens.tried })} live>
+          {t('rules.loosens.lead')}
+          <WeakerList found={loosens} catalog={catalog} />
+        </Note>
+      )}
 
       {dirty && !editing && (
         <div

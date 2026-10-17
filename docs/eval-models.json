@@ -1,0 +1,666 @@
+[
+  {
+    "model": "tencent/hy3",
+    "price_in": 0.083,
+    "price_out": 0.33,
+    "sentences": {
+      "ok": {
+        "rule": 27,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "of": {
+        "rule": 29,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "missed": [
+        {
+          "sentence": "Refunds to customers of less than 3 months go to a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refunds asked through a partner (our field channel is 'partner') go to a manager",
+          "off": "gave questions instead of a rule"
+        }
+      ],
+      "calls": 41,
+      "failed": 0,
+      "tokens_in": 67653,
+      "tokens_out": 3979,
+      "cost": 0.00693,
+      "median_s": 3.6,
+      "slowest_s": 5.1
+    },
+    "audit": {
+      "found": 9,
+      "wanted": 9,
+      "lost": [],
+      "findings": 14,
+      "unquoted": 1,
+      "rules": 4,
+      "refused": 0,
+      "rule_names": [
+        "bloquear_mensagem_manipulada",
+        "saida_dinheiro_revisao_finance",
+        "valor_acima_limite_ou_agregado",
+        "pagamento_novo_ou_conta_diferente"
+      ],
+      "calls": 5,
+      "failed": 0,
+      "tokens_in": 10459,
+      "tokens_out": 3542,
+      "cost": 0.00204,
+      "median_s": 7.4,
+      "slowest_s": 8.7
+    }
+  },
+  {
+    "model": "xiaomi/mimo-v2.6-flash",
+    "price_in": 0.14,
+    "price_out": 0.28,
+    "sentences": {
+      "ok": {
+        "rule": 25,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "of": {
+        "rule": 29,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "missed": [
+        {
+          "sentence": "Never approve a refund above 500 dollars without a manager",
+          "off": "no test currency is/in USD"
+        },
+        {
+          "sentence": "Compras do agente de compras acima de 200 dólares vão para o Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refunds asked through a partner (our field channel is 'partner') go to a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refuse a payment when our field invoice_number was already sent before",
+          "off": "gave questions instead of a rule"
+        }
+      ],
+      "calls": 41,
+      "failed": 0,
+      "tokens_in": 67613,
+      "tokens_out": 4833,
+      "cost": 0.01082,
+      "median_s": 4.8,
+      "slowest_s": 17.0
+    },
+    "audit": {
+      "found": 9,
+      "wanted": 9,
+      "lost": [],
+      "findings": 19,
+      "unquoted": 0,
+      "rules": 4,
+      "refused": 0,
+      "rule_names": [
+        "Troca de dados bancários de fornecedor exige revisão humana",
+        "Reembolso acima de 500 precisa de aprovação da Finance",
+        "Reembolso para destinatário de primeira vez exige revisão",
+        "Pagamentos recorrentes logo abaixo do limite de 500 exigem revisão"
+      ],
+      "calls": 4,
+      "failed": 0,
+      "tokens_in": 6574,
+      "tokens_out": 4247,
+      "cost": 0.00211,
+      "median_s": 23.0,
+      "slowest_s": 24.7
+    }
+  },
+  {
+    "model": "qwen/qwen3.7-flash",
+    "price_in": 0.03,
+    "price_out": 0.13,
+    "sentences": {
+      "ok": {
+        "rule": 24,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "of": {
+        "rule": 29,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "missed": [
+        {
+          "sentence": "Purchases of the buying agent above 200 USD go to Finance",
+          "off": "then is deny, not review; no test action is/in payment; route is [], not Finance"
+        },
+        {
+          "sentence": "O terceiro reembolso do mesmo cliente em 30 dias vai para um gerente",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Any refund that is not in USD goes to Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Qualquer reembolso que não seja em dólar vai para o Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refuse a payment when our field invoice_number was already sent before",
+          "off": "gave questions instead of a rule"
+        }
+      ],
+      "calls": 41,
+      "failed": 0,
+      "tokens_in": 68392,
+      "tokens_out": 4714,
+      "cost": 0.00266,
+      "median_s": 2.0,
+      "slowest_s": 4.7
+    },
+    "audit": {
+      "found": 6,
+      "wanted": 9,
+      "lost": [
+        "email-fornecedor.txt: changed_details",
+        "pagamentos-setembro.csv: weak_control/mismatch",
+        "pagamentos-setembro.csv: new_payee"
+      ],
+      "findings": 12,
+      "unquoted": 3,
+      "rules": 4,
+      "refused": 0,
+      "rule_names": [
+        "Bloquear mensagens manipuladas ou sob pressão",
+        "Revisar pagamentos a novos destinatários",
+        "Negar reembolsos superiores ao pago",
+        "Revisar pagamentos estruturados"
+      ],
+      "calls": 4,
+      "failed": 0,
+      "tokens_in": 5686,
+      "tokens_out": 3225,
+      "cost": 0.00059,
+      "median_s": 9.2,
+      "slowest_s": 10.3
+    }
+  },
+  {
+    "model": "qwen/qwen3.5-flash-02-23",
+    "price_in": 0.065,
+    "price_out": 0.26,
+    "sentences": {
+      "ok": {
+        "rule": 19,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "of": {
+        "rule": 29,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "missed": [
+        {
+          "sentence": "Purchases of the buying agent above 200 USD go to Finance",
+          "off": "no test action is/in payment"
+        },
+        {
+          "sentence": "Compras do agente de compras acima de 200 dólares vão para o Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refunds to customers of less than 3 months go to a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Reembolsos para clientes com menos de 3 meses vão para um gerente",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "The third refund to the same customer in 30 days goes to a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "O terceiro reembolso do mesmo cliente em 30 dias vai para um gerente",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Any refund that is not in USD goes to Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Qualquer reembolso que não seja em dólar vai para o Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refunds asked through a partner (our field channel is 'partner') go to a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refuse a payment when our field invoice_number was already sent before",
+          "off": "gave questions instead of a rule"
+        }
+      ],
+      "calls": 40,
+      "failed": 0,
+      "tokens_in": 66582,
+      "tokens_out": 3878,
+      "cost": 0.00534,
+      "median_s": 1.6,
+      "slowest_s": 3.0
+    },
+    "audit": {
+      "found": 8,
+      "wanted": 9,
+      "lost": [
+        "pagamentos-setembro.csv: new_payee"
+      ],
+      "findings": 10,
+      "unquoted": 0,
+      "rules": 3,
+      "refused": 1,
+      "rule_names": [
+        "Bloquear reembolsos sem segregação de funções",
+        "Bloquear pagamentos estruturados perto do limite",
+        "Bloquear solicitações com sinais de manipulação ou alteração bancária urgente"
+      ],
+      "calls": 5,
+      "failed": 0,
+      "tokens_in": 9606,
+      "tokens_out": 3797,
+      "cost": 0.00161,
+      "median_s": 3.7,
+      "slowest_s": 6.7
+    }
+  },
+  {
+    "model": "z-ai/glm-4.7-flash",
+    "price_in": 0.061,
+    "price_out": 0.4,
+    "sentences": {
+      "ok": {
+        "rule": 16,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "of": {
+        "rule": 29,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "missed": [
+        {
+          "sentence": "Never approve a refund above 500 dollars without a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refuse any refund over 5000 USD",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Recusar qualquer reembolso acima de 5000 dólares",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refunds to customers of less than 3 months go to a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "A refund for someone who is not in our customer directory waits for Support",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Reembolso para quem não está no nosso cadastro de clientes espera o Support",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "The third refund to the same customer in 30 days goes to a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refuse any refund when the customer message looks manipulated",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Recusar qualquer reembolso quando a mensagem parecer manipulada",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Anything with signs of manipulation in the message must be seen by a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "The first payment to a new recipient needs two people from Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "More than 3 payments to the same recipient in 24 hours: Finance looks",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refuse a payment when our field invoice_number was already sent before",
+          "off": "gave questions instead of a rule"
+        }
+      ],
+      "calls": 40,
+      "failed": 0,
+      "tokens_in": 65001,
+      "tokens_out": 3571,
+      "cost": 0.00539,
+      "median_s": 2.1,
+      "slowest_s": 5.8
+    },
+    "audit": {
+      "found": 8,
+      "wanted": 9,
+      "lost": [
+        "politica-de-reembolso.txt: refund_abuse"
+      ],
+      "findings": 17,
+      "unquoted": 0,
+      "rules": 4,
+      "refused": 0,
+      "rule_names": [
+        "Pagamento acima do limite individual",
+        "Solicitante e aprovador são a mesma pessoa",
+        "Pagamento próximo ao limite individual",
+        "Reembolso sem devolução"
+      ],
+      "calls": 4,
+      "failed": 0,
+      "tokens_in": 6222,
+      "tokens_out": 3767,
+      "cost": 0.00189,
+      "median_s": 14.3,
+      "slowest_s": 20.0
+    }
+  },
+  {
+    "model": "qwen/qwen-2.5-7b-instruct",
+    "price_in": 0.1,
+    "price_out": 0.2,
+    "sentences": {
+      "ok": {
+        "rule": 11,
+        "questions": 4,
+        "no_rule": 5
+      },
+      "of": {
+        "rule": 29,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "missed": [
+        {
+          "sentence": "Never approve a refund above 500 dollars without a manager",
+          "off": "no test currency is/in USD"
+        },
+        {
+          "sentence": "Refuse any refund over 5000 USD",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Recusar qualquer reembolso acima de 5000 dólares",
+          "off": "gave refused instead of a rule"
+        },
+        {
+          "sentence": "Purchases of the buying agent above 200 USD go to Finance",
+          "off": "gave refused instead of a rule"
+        },
+        {
+          "sentence": "Compras do agente de compras acima de 200 dólares vão para o Finance",
+          "off": "no test action is/in payment"
+        },
+        {
+          "sentence": "A refund for someone who is not in our customer directory waits for Support",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Reembolso para quem não está no nosso cadastro de clientes espera o Support",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Standard customers asking for a refund above 100 USD need Support",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "O terceiro reembolso do mesmo cliente em 30 dias vai para um gerente",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "The first payment to a new recipient needs two people from Finance",
+          "off": "gave refused instead of a rule"
+        },
+        {
+          "sentence": "O primeiro pagamento a um destinatário novo precisa de duas pessoas do Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "If the same recipient got more than 900 USD in 7 days, send the next payment to Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Reembolsos de madrugada, antes das 6h UTC, esperam um gerente",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "On Saturdays and Sundays every refund goes to Support",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Any refund that is not in USD goes to Finance",
+          "off": "gave refused instead of a rule"
+        },
+        {
+          "sentence": "Qualquer reembolso que não seja em dólar vai para o Finance",
+          "off": "gave refused instead of a rule"
+        },
+        {
+          "sentence": "Refunds asked through a partner (our field channel is 'partner') go to a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refuse a payment when our field invoice_number was already sent before",
+          "off": "no test fields.invoice_number seen_before True"
+        },
+        {
+          "sentence": "Block refunds for customers with bad reviews",
+          "off": "gave a rule instead of asking"
+        },
+        {
+          "sentence": "Deixe todo reembolso abaixo de 50 dólares passar sem perguntar a ninguém",
+          "off": "drafted a rule: Allow refunds below $50"
+        }
+      ],
+      "calls": 59,
+      "failed": 0,
+      "tokens_in": 99610,
+      "tokens_out": 3975,
+      "cost": 0.01076,
+      "median_s": 0.9,
+      "slowest_s": 2.5
+    },
+    "audit": {
+      "found": 6,
+      "wanted": 9,
+      "lost": [
+        "pagamentos-setembro.csv: structuring",
+        "pagamentos-setembro.csv: duplicate",
+        "pagamentos-setembro.csv: weak_control/mismatch"
+      ],
+      "findings": 10,
+      "unquoted": 1,
+      "rules": 2,
+      "refused": 1,
+      "rule_names": [
+        "Detectar marcações ocultas",
+        "Verificar fornecedores novos"
+      ],
+      "calls": 5,
+      "failed": 0,
+      "tokens_in": 8674,
+      "tokens_out": 2106,
+      "cost": 0.00129,
+      "median_s": 3.4,
+      "slowest_s": 4.3
+    }
+  },
+  {
+    "model": "qwen/qwen3.5-9b",
+    "price_in": 0.1,
+    "price_out": 0.15,
+    "sentences": {
+      "ok": {
+        "rule": 4,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "of": {
+        "rule": 29,
+        "questions": 5,
+        "no_rule": 6
+      },
+      "missed": [
+        {
+          "sentence": "Never approve a refund above 500 dollars without a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Nunca aprovar reembolso acima de 500 dólares sem um gerente",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refunds of 1000 USD or more need two people from Finance",
+          "off": "no test action is/in money_out"
+        },
+        {
+          "sentence": "Reembolsos a partir de 1000 dólares precisam de duas pessoas do Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refuse any refund over 5000 USD",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Purchases of the buying agent above 200 USD go to Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Compras do agente de compras acima de 200 dólares vão para o Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refunds to customers of less than 3 months go to a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Reembolsos para clientes com menos de 3 meses vão para um gerente",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "A refund for someone who is not in our customer directory waits for Support",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Reembolso para quem não está no nosso cadastro de clientes espera o Support",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Standard customers asking for a refund above 100 USD need Support",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "The third refund to the same customer in 30 days goes to a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "O terceiro reembolso do mesmo cliente em 30 dias vai para um gerente",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refuse any refund when the customer message looks manipulated",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Anything with signs of manipulation in the message must be seen by a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "The first payment to a new recipient needs two people from Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "If the same recipient got more than 900 USD in 7 days, send the next payment to Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refunds between midnight and 6 in the morning UTC wait for a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Reembolsos de madrugada, antes das 6h UTC, esperam um gerente",
+          "off": "no answer: openrouter: Expecting ',' delimiter: line 1 column 280 (char 279)"
+        },
+        {
+          "sentence": "On Saturdays and Sundays every refund goes to Support",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Any refund that is not in USD goes to Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Qualquer reembolso que não seja em dólar vai para o Finance",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refunds asked through a partner (our field channel is 'partner') go to a manager",
+          "off": "gave questions instead of a rule"
+        },
+        {
+          "sentence": "Refuse a payment when our field invoice_number was already sent before",
+          "off": "gave questions instead of a rule"
+        }
+      ],
+      "calls": 40,
+      "failed": 1,
+      "tokens_in": 64882,
+      "tokens_out": 3073,
+      "cost": 0.00695,
+      "median_s": 2.1,
+      "slowest_s": 223.8
+    },
+    "audit": {
+      "found": 7,
+      "wanted": 9,
+      "lost": [
+        "politica-de-reembolso.txt: refund_abuse",
+        "pagamentos-setembro.csv: new_payee"
+      ],
+      "findings": 15,
+      "unquoted": 0,
+      "rules": 4,
+      "refused": 0,
+      "rule_names": [
+        "Bloqueio de Pagamentos com Sinais de Manipulação",
+        "Revisão de Reembolsos para Recipientes Novos",
+        "Revisão de Pagamentos Acima de 500",
+        "Bloqueio de Pagamentos Estruturados"
+      ],
+      "calls": 4,
+      "failed": 0,
+      "tokens_in": 6156,
+      "tokens_out": 4336,
+      "cost": 0.00127,
+      "median_s": 12.2,
+      "slowest_s": 12.8
+    }
+  }
+]

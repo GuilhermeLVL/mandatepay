@@ -2,6 +2,8 @@ import { BookOpen, Bot, Ellipsis, History, Inbox, LogOut, Plug, Scale } from 'lu
 import { useEffect, type ReactNode } from 'react'
 import { signIn, useRuns, useSession, useWorld, waitingOf, type World } from '@/data/queries'
 import { useLiveStatus } from '@/data/live'
+import { AssistantDock } from '@/features/assistant/AssistantDock'
+import { useAssistant } from '@/features/assistant/store'
 import { useMine } from '@/features/request/turn'
 import { LANGUAGES, getLang, setLang, t, tn, type Key, type Lang } from '@/i18n'
 import { Brand, Menu, MenuChoice, MenuItem, MenuSeparator, Note, cx, toast } from '@/ui'
@@ -110,6 +112,8 @@ export function AppShell({ section, children }: { section: Section; children: Re
   // What is counted is what is yours to answer, not what waits for another group.
   const mine = useMine()
   const waiting = runs.data ? waitingOf(runs.data).filter(mine).length : 0
+  const { ready } = useSession()
+  const assistantOpen = useAssistant().open
 
   // The tab says where you are, and how much is waiting, without being opened.
   useEffect(() => {
@@ -174,9 +178,16 @@ export function AppShell({ section, children }: { section: Section; children: Re
       )}
 
       {/* Room at the bottom for the bar a phone shows instead of the links at the top. */}
-      <main id="content" tabIndex={-1} className="flex-1 pb-20 outline-none md:pb-0">
+      {/* With the assistant open at the side, a wide screen keeps the page clear of it. */}
+      <main
+        id="content"
+        tabIndex={-1}
+        className={cx('flex-1 pb-20 outline-none md:pb-0', assistantOpen && 'xl:pr-112')}
+      >
         {children}
       </main>
+
+      {ready && <AssistantDock />}
 
       <nav
         aria-label={t('shell.sections')}

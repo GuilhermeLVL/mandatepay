@@ -66,6 +66,10 @@ export function RuleEditor({
   // Lines left empty are not checked, so a rule with none filled in is about everything. That
   // is allowed, and said before it is saved.
   const everything = !deep && rows.length > 0 && toMatch(rows) === null
+  // A draft of the assistant is turned on from the list, where it is shown first. One a
+  // person already turned on can stay on only as the rule it was then.
+  const drafted = rule.origin === 'assistant'
+  const mayDecide = !drafted || Boolean(rule.confirmed)
   // Tried before the rules under it, it answers for those of them it also matches.
   const stricter = outranked(asSent, below)
 
@@ -207,13 +211,14 @@ export function RuleEditor({
         </>
       )}
 
-      {(stricter.length > 0 || draft.observe) && (
+      {(stricter.length > 0 || draft.observe || drafted) && (
         <div className="flex flex-col gap-3 border-t border-line px-5 py-4 sm:px-8">
           {stricter.map((other) => (
             <Note key={other.id ?? other.name} tone="hold" title={t('rules.outranks.title')}>
               {t('rules.outranks', { name: tr(other.name) })}
             </Note>
           ))}
+          {drafted && <p className="max-w-prose text-sm text-muted">{t('rules.drafted.state')}</p>}
           {draft.observe && draft.enabled && (
             <p className="max-w-prose text-sm text-muted">
               {t('rules.observe.hint')} <TextLink {...link('rules', 'try')}>{t('rules.try')}</TextLink>
@@ -230,7 +235,7 @@ export function RuleEditor({
               setDraft({ ...draft, enabled: e.target.value !== 'off', observe: e.target.value === 'observe' })
             }
           >
-            <option value="on">{tr('Active')}</option>
+            {mayDecide && <option value="on">{tr('Active')}</option>}
             <option value="observe">{tr('Only observing')}</option>
             <option value="off">{tr('Off')}</option>
           </Select>
@@ -243,7 +248,7 @@ export function RuleEditor({
             disabled={!draft.name.trim() || unbounded || selfGranted}
             onClick={() => onSave(asSent)}
           >
-            {tr(isNew ? 'Add at the top' : 'Save rule')}
+            {isNew && drafted ? t('rules.add_last') : tr(isNew ? 'Add at the top' : 'Save rule')}
           </Button>
         </span>
       </footer>

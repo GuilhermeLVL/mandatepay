@@ -456,6 +456,7 @@ export function rulesOf(
       name: say(rule.name ?? template.title),
       enabled: true,
       observe: true,
+      origin: 'template',
       then: rule.then,
       when: {},
       match: agent ? all(t('agent', 'is', agent), ...own) : rule.match,

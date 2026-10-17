@@ -1,5 +1,7 @@
 // What the rules screens share, apart from how they are drawn.
-import type { AuditEvent, RoutingRule } from '@/core/types'
+import { money } from '@/core/lib'
+import type { AuditEvent, Finding, RoutingRule } from '@/core/types'
+import { t, type Key } from '@/i18n'
 
 // The sentences here are looked up with `tr` where they are shown.
 
@@ -30,4 +32,22 @@ export function timesUsed(events: AuditEvent[]): Record<string, number> {
     count[id] = (count[id] ?? 0) + 1
   }
   return count
+}
+
+/** What the server counted, as a sentence. The numbers are its own; none is worked out here. */
+export function sentence(finding: Pick<Finding, 'id' | 'count'> & Partial<Finding>): string {
+  const kind = finding.id.split(':')[0]
+  const limit = finding.limit ? money(finding.limit) : ''
+  return t(`audit.f.${kind}` as Key, {
+    count: finding.count,
+    of: finding.of ?? 0,
+    over: finding.over ?? 0,
+    recipients: finding.recipients ?? 0,
+    hours: finding.hours ?? 0,
+    line: (finding.line ?? 0) + 1,
+    seconds: finding.seconds ?? 0,
+    person: finding.person ?? '',
+    usual: finding.usual ? money(finding.usual) : '',
+    limit,
+  })
 }

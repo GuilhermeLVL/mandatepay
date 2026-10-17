@@ -14,6 +14,7 @@ before, and whether a custom field carried the same value in another run. They a
 from the audit log and the run table, and only when an enabled rule tests them.
 """
 
+import hashlib
 import json
 import logging
 import re
@@ -325,6 +326,14 @@ class Condition(BaseModel):
     has_signals: bool | None = None
 
 
+class Confirmed(BaseModel):
+    """Who turned a rule on, when, and which rule it was then (see `fingerprint`)."""
+
+    by: str
+    at: datetime
+    hash: str
+
+
 class Rule(BaseModel):
     id: str = Field(default_factory=lambda: new_id("rule"))
     name: str = Field(min_length=1, max_length=120)
@@ -338,6 +347,10 @@ class Rule(BaseModel):
     route: list[Stage] = Field(default_factory=list)
     # Never decides: where it would have, that is recorded and the next rule gets its turn.
     observe: bool = False
+    # Who wrote it. A rule the assistant drafted decides only once a person turned it on.
+    origin: Literal["person", "assistant", "template"] = "person"
+    # Set by the server when a person turns the rule on, never taken from what is sent.
+    confirmed: Confirmed | None = None
 
     @model_validator(mode="after")
     def _real_and_bounded(self) -> "Rule":
@@ -374,6 +387,16 @@ class Rule(BaseModel):
                 f"depend on a field the request itself supplies: {', '.join(supplied)}."
             )
         return self
+
+
+def fingerprint(rule: Rule) -> str:
+    """Changes whenever what a rule does changes: its conditions, its outcome, who it asks.
+
+    Its name and whether it is on are not part of it. What a person was shown before turning
+    a rule on is bound to this, the way an approval is bound to the facts of a call.
+    """
+    said = rule.model_dump(mode="json", include={"when", "match", "then", "route"})
+    return hashlib.sha256(json.dumps(said, sort_keys=True).encode()).hexdigest()[:16]
 
 
 class Routing(BaseModel):

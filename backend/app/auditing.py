@@ -12,6 +12,7 @@ finds something is a page nobody reads.
 """
 
 from bisect import bisect_left, bisect_right
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -627,14 +628,9 @@ def _approvals(history: History) -> list[dict[str, Any]]:
 # -- what a proposed rule would have done -----------------------------------------------------
 
 
-def backtest(rule: dict[str, Any], history: History) -> dict[str, Any]:
-    """Try a rule on every request of the history, each with only what came before it.
-
-    `alone` is what it would have sent to a person and nobody saw: the work it adds.
-    `rejected` is what a person refused anyway: where it agrees with them. Neither is proof
-    the rule is right. A person's answer is a judgement, not a label.
-    """
-    judged = routing.Rule(**rule)
+def replay(history: History) -> Iterator[tuple[Asked, dict[str, Any]]]:
+    """Every request of the history as the tests of a rule would have read it then: with
+    only what came before it."""
     # What a recipient was paid, in order of time: what came before a request is a slice of it.
     paid: dict[str, list[dict[str, Any]]] = {}
     for a in history.asked:
@@ -642,7 +638,6 @@ def backtest(rule: dict[str, Any], history: History) -> dict[str, Any]:
             row = {"run": a.run, "money": True, "recipient": a.recipient, "amount": a.amount}
             paid.setdefault(routing._same(a.recipient), []).append(row | {"at": a.at})
     times = {party: [p["at"] for p in rows] for party, rows in paid.items()}
-    hit: list[Asked] = []
     for row in history.asked:
         party = routing._same(row.recipient) if row.recipient else ""
         when = times.get(party, [])
@@ -656,9 +651,19 @@ def backtest(rule: dict[str, Any], history: History) -> dict[str, Any]:
             facts |= routing._recipient_history(earlier, row.recipient, row.at)
             # Whether they were ever paid is about the whole history, not the last month of it.
             facts["recipient.first_time"] = upto == 0
-        # A proposed rule is a tree of tests and nothing else, so the tree is what is tried.
-        if routing._tree_holds(judged.match, facts):
-            hit.append(row)
+        yield row, facts
+
+
+def backtest(rule: dict[str, Any], history: History) -> dict[str, Any]:
+    """Try a rule on every request of the history, each with only what came before it.
+
+    `alone` is what it would have sent to a person and nobody saw: the work it adds.
+    `rejected` is what a person refused anyway: where it agrees with them. Neither is proof
+    the rule is right. A person's answer is a judgement, not a label.
+    """
+    judged = routing.Rule(**rule)
+    # A proposed rule is a tree of tests and nothing else, so the tree is what is tried.
+    hit = [row for row, facts in replay(history) if routing._tree_holds(judged.match, facts)]
     days = (history.asked[-1].at - history.asked[0].at).days if history.asked else 0
     weeks = max(1.0, days / 7)
     alone = [r for r in hit if r.outcome == "alone"]

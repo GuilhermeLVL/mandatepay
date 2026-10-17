@@ -145,6 +145,8 @@ the first recipient in alphabetical order, which can be an address the call itse
 | `then` | `"allow"`, `"review"` or `"deny"` | required | What the rule does. |
 | `route` | list of [Stage](#stage) | empty | For `review`: who has to approve, in order. Empty means anyone, once. |
 | `observe` | boolean | `false` | The rule [only observes](#a-rule-that-only-observes): it is recorded where it would have decided, and never decides. |
+| `origin` | `"person"`, `"assistant"` or `"template"` | `"person"` | Who wrote it. A rule the assistant drafted [decides only once a person turned it on](#rules-drafted-from-a-sentence). |
+| `confirmed` | `{"by", "at", "hash"}` or null | `null` | Who [turned the rule on](#turning-a-rule-on), when, and the fingerprint of the rule it was then. Set by the server; what is sent is ignored. |
 
 A rule applies when both `when` and `match` hold. A `when` with nothing set holds, and so does
 a `match` that is left out or `null`: a rule with neither matches everything.
@@ -568,6 +570,112 @@ mean the rule did not match; `state` says that. For `known_customer` on a paymen
 - A request with an empty route is answered once, by anyone who may approve.
 - A request that expires is refused by the system with approver `timeout`.
 
+## Rules drafted from a sentence
+
+A person can say a rule in their own words and have a model draft it
+([`POST /routing/suggest`](api.md#post-routingsuggest), or the box at the top of Rules in the
+console). The model drafts and does nothing else: it is asked once, its answer is untrusted,
+and no model takes part in anything described below.
+
+### What a draft may be
+
+The answer of the model is turned into a rule by code that takes from it only a name, the
+conditions, the outcome and the route. It is refused, with the reason, when:
+
+- `then` is not `review` or `deny`. A draft can stop a request or refuse it. It can never let
+  one through: an exception is for a person to write, in the editor.
+- it has no condition, or writes one in `when` instead of `match`;
+- it is not a valid [rule](#rule): a field that does not exist, an operator the field does not
+  have, a group that does not exist or is too small.
+
+A refused draft goes back to the model once, with the reason. A second refusal is shown to the
+person. Whatever the model sent for them, the server sets `observe` to `true`, `origin` to
+`"assistant"` and `confirmed` to `null`, and gives the rule an id of its own.
+
+### What a person is shown
+
+[`POST /routing/check`](api.md#post-routingcheck) works these out from the rule itself:
+
+- the rule in one sentence, built from the saved conditions. It is what the person confirms.
+  What the model said about its own draft is shown only as what it assumed;
+- a made-up request the rule catches, and the same one just below, on and just above each
+  number the rule names: `499.99`, `500` and `500.01` for "above 500";
+- what the rule would have done to the history;
+- the rules that answer first for a request this one catches;
+- the requests that would be held less with the rule deciding where it sits.
+
+### Why a draft goes last
+
+Rules are tried in order and the first that matches decides, so a rule that stops requests can
+still loosen things: placed above a stricter rule, it answers in its place. "Refunds above 500
+wait for one manager", placed first, would answer for the refund of 1,500 that needed two
+people of Finance.
+
+A rule that stops or refuses, placed last, cannot do that:
+
+1. A request that a rule above decided is still decided by that rule.
+2. A request that reached the end with no rule had the base answer: ALLOW, or REVIEW with an
+   empty route.
+3. A `review` or `deny` rule turns that into REVIEW with a route, or DENY. Neither is lighter,
+   and the reasons of a base REVIEW are kept.
+4. A base DENY and a `read` call consult no rule.
+
+`tests/test_assistant.py` states this as a property and looks for a counterexample over
+generated rules and requests. So the console adds a draft last, and so do the packs of
+templates. Moving a rule up is a person's decision, and
+[`POST /routing/compare`](api.md#post-routingcompare) shows what it would loosen before it is
+saved. That comparison tries cases; it is a test, not a proof.
+
+Last in the list, a rule answers only for what no rule above answers. A draft can therefore do
+nothing for a request another rule already stops, and the review says so under `hidden_by`.
+
+### What a save may change
+
+`PUT /routing` checks the document against the saved one:
+
+- `confirmed` is carried over for a rule that is still the one a person turned on, and dropped
+  from anything else. What is sent for it is ignored.
+- A rule with `origin: "assistant"` keeps that origin. It is refused when it lets requests
+  through, and when it is sent deciding without a confirmation of exactly that rule. Changed
+  after it was turned on, it has to be saved observing and turned on again.
+- A key may add or change a rule only as one that observes or is disabled. A rule that decides
+  must already have been deciding, unchanged. The answer is `403`.
+
+### Turning a rule on
+
+[`POST /routing/rules/{rule_id}/activate`](api.md#post-routingrulesrule_idactivate) is the
+only way a drafted rule comes to decide, and it takes a person: every key is refused. The
+person sends the fingerprint of the rule they were shown. The fingerprint covers `when`,
+`match`, `then` and `route`; the name and whether the rule is on are not part of it. If the
+rule changed in the meantime the answer is `409`. If the rule would leave any tried request
+held less where it sits, the answer is `409` unless `accept_weaker` is sent.
+
+The log then holds `rule_suggested` (the sentence and the draft), `routing_changed` (the save)
+and `rule_activated` (who, which fingerprint, the rule's sentence).
+
+### Rules drafted from documents, and the assistant
+
+The console's assistant ([`POST /assistant/run`](api.md#post-assistantrun)) drafts rules in
+two more ways: from a sentence said or typed to it, and from the findings of an audit of
+documents a person hands over. Both go through `gates.draft`, so everything above holds for
+them: such a rule can only stop or refuse, is made to observe, goes in last and is turned on
+by a person. The assistant has no tool that saves or turns on a rule; adding a draft is a
+button the person presses.
+
+A document is text from outside. A model reads it as data, and what the model then reports
+stands only when the words it quotes are in the document. The rules are drafted from the
+findings that stand, not from the document, so text in a document that tries to steer the
+model can at most lead to one more draft for a person to read.
+
+### Known limits
+
+- With sign-in off there is no telling a person from a program: anyone who can reach the
+  server can turn a rule on. The lock on keys holds either way.
+- A draft that passes every check can still be the wrong rule. The sentence, the examples and
+  the time it spends observing are there for a person to catch that. A wrong draft can only
+  hold more requests, never fewer.
+- [`docs/eval-rules.md`](eval-rules.md) measures how often a draft is the rule that was meant.
+
 ## Mandate limits
 
 A mandate is the buying agent's signed budget. You create one with `POST /mandates`. It cannot
@@ -652,6 +760,8 @@ Every rule is evaluated on every request. The answer is the most severe outcome.
   changed, the call does not run and has to be reviewed again.
 - Each step of a route is answered by a member of its group, once per person.
 - A person cannot approve a DENY. No endpoint does that.
+- A rule drafted by a model can only stop or refuse, and decides only after a person turned
+  on exactly that rule. A key cannot turn any rule on.
 
 ## Proposed
 

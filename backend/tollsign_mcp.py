@@ -328,6 +328,9 @@ def save_rule(
 
     With `observe` the rule never decides: where it would have, that is recorded (see
     `observed_report`) and the next rule gets its turn. Use it to try a rule on real requests.
+    With a key, a new or changed rule is accepted only with `observe` true: a person turns
+    it on in the console. Put a new rule last (`position` = how many rules there are) unless
+    asked otherwise: last, a rule that stops or refuses cannot answer in place of a stricter one.
     """
     when = {
         "actions": actions,

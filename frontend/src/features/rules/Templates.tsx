@@ -1,22 +1,34 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { AREAS, TEMPLATES, find, lacks, needs, type Area, type Template } from '@/core/templates'
-import type { RoutingDoc } from '@/core/types'
+import type { FieldInfo } from '@/core/conditions'
+import type { RoutingDoc, RoutingRule, Run } from '@/core/types'
 import { tr } from '@/i18n'
 import { link } from '@/shell/route'
 import { Button, Field, Filter, Input, Status, TextLink } from '@/ui'
 import { THEN } from '../agents/model'
+import { Packs } from './Packs'
 
 // The copy here is looked up with `tr` (checked by i18n/phrases.test.ts).
 
 /** Rules for problems seen before, to start a rule from. One only fills in the editor. */
 export function Templates({
   doc,
+  runs,
+  catalog,
+  blocked,
+  saving,
   initialArea,
   onUse,
+  onPack,
   onNew,
 }: {
   doc: RoutingDoc
+  runs: Run[]
+  catalog: FieldInfo[]
+  blocked: boolean
+  saving: boolean
+  onPack: (rules: RoutingRule[]) => void
   initialArea: Area | 'all'
   onUse: (template: Template) => void
   onNew: () => void
@@ -27,6 +39,7 @@ export function Templates({
 
   return (
     <div className="flex flex-col gap-4">
+      <Packs doc={doc} runs={runs} catalog={catalog} blocked={blocked} saving={saving} onAdd={onPack} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="max-w-prose text-sm text-muted">
           {tr('Rules for problems seen before, in the words of who has them. A template only fills in the editor, and its rule starts by observing: nothing decides until you say so.')}

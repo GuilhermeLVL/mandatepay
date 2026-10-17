@@ -57,7 +57,7 @@ def wait_for(client: TestClient, run_id: str, *statuses: str, headers=None) -> d
 
 
 def url_of(path: str) -> str:
-    for name in ("run_id", "mandate_id", "key_id"):
+    for name in ("run_id", "mandate_id", "key_id", "rule_id"):
         path = path.replace("{" + name + "}", "nope")
     return path
 
@@ -260,6 +260,9 @@ def test_every_route_is_open_people_only_or_has_a_scope(client):
         ("DELETE", "/keys/{key_id}"),
         ("POST", "/demo/reset"),
         ("POST", "/setup/check"),
+        ("POST", "/routing/suggest"),
+        ("POST", "/assistant/run"),
+        ("POST", "/routing/rules/{rule_id}/activate"),
     }
 
 

@@ -3,6 +3,7 @@ import type {
   AgentInfo,
   Catalog,
   ChainStatus,
+  Compared,
   CustomCase,
   DossierData,
   GuardPolicyData,
@@ -10,9 +11,12 @@ import type {
   Mandate,
   Preview,
   RoutingDoc,
+  RoutingRule,
+  RuleReview,
   Run,
   SelfTestReport,
   SetupStatus,
+  Suggestion,
   ToolkitInfo,
   Verdict,
 } from './types'
@@ -171,6 +175,52 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return resp.json() as Promise<T>
 }
 
+/** One line of the assistant's answer: what the model said, a step starting or ending, the end. */
+export type AssistantEvent =
+  | { type: 'say'; text: string }
+  | {
+      type: 'step'
+      id: string
+      tool: string
+      state: 'running' | 'done' | 'failed'
+      args?: Record<string, unknown>
+      result?: Record<string, unknown>
+      error?: string
+    }
+  | { type: 'done' }
+  | { type: 'error'; message: string }
+
+/**
+ * Asks the assistant for something and hands over each line of its answer as it arrives, so
+ * the screen can show what is happening while it happens. `files` carry their bytes in base64.
+ */
+export async function assistantRun(
+  body: { text: string; files: { name: string; data: string }[]; lang: string },
+  onEvent: (event: AssistantEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const resp = await reach('/api/assistant/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(body),
+    signal,
+  })
+  if (!resp.ok || !resp.body) throw new Error(problem(resp.status, await resp.json().catch(() => null)))
+  const reader = resp.body.getReader()
+  const decoder = new TextDecoder()
+  let rest = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    rest += decoder.decode(value, { stream: true })
+    for (let cut = rest.indexOf('\n'); cut >= 0; cut = rest.indexOf('\n')) {
+      const line = rest.slice(0, cut).trim()
+      rest = rest.slice(cut + 1)
+      if (line) onEvent(JSON.parse(line) as AssistantEvent)
+    }
+  }
+}
+
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 
@@ -224,6 +274,14 @@ export const api = {
   routing: () => request<RoutingDoc>('/routing'),
   saveRouting: (doc: RoutingDoc) =>
     request<RoutingDoc>('/routing', { method: 'PUT', body: JSON.stringify(doc) }),
+  // A sentence in, the draft of one rule out. Nothing is saved by it.
+  suggestRule: (text: string) => post<Suggestion>('/routing/suggest', { text }),
+  checkRule: (rule: RoutingRule) => post<RuleReview>('/routing/check', { rule }),
+  // What the rules on the page would hold less than the saved ones do.
+  compareRules: (doc: RoutingDoc) => post<Compared>('/routing/compare', doc),
+  // `hash` is the rule as the person was shown it; the server refuses any other.
+  activateRule: (id: string, hash: string, accept_weaker = false) =>
+    post<RoutingRule>(`/routing/rules/${encodeURIComponent(id)}/activate`, { hash, accept_weaker }),
   importCustomers: (csv: string) =>
     post<{ imported: number; errors: { line: number; error: string }[] }>(
       '/routing/customers/import',

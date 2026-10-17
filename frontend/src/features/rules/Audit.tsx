@@ -7,24 +7,7 @@ import { t, type Key } from '@/i18n'
 import { link } from '@/shell/route'
 import { Async, Button, Card, EmptyState, Mono, Note, Section, Status, TextLink } from '@/ui'
 import { ConditionTags } from './Conditions'
-
-/** What the server counted, as a sentence. The numbers are its own; none is worked out here. */
-function sentence(finding: Finding): string {
-  const kind = finding.id.split(':')[0]
-  const limit = finding.limit ? money(finding.limit) : ''
-  return t(`audit.f.${kind}` as Key, {
-    count: finding.count,
-    of: finding.of ?? 0,
-    over: finding.over ?? 0,
-    recipients: finding.recipients ?? 0,
-    hours: finding.hours ?? 0,
-    line: (finding.line ?? 0) + 1,
-    seconds: finding.seconds ?? 0,
-    person: finding.person ?? '',
-    usual: finding.usual ? money(finding.usual) : '',
-    limit,
-  })
-}
+import { sentence } from './model'
 
 /**
  * A rule as the server proposed it, made into one the page can save: on, only observing, and

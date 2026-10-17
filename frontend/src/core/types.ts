@@ -333,6 +333,10 @@ export interface RoutingRule {
   match?: import('./conditions').Node | null
   then: 'allow' | 'review' | 'deny'
   route: RoutingStage[]
+  // Who wrote it. A rule the assistant drafted decides only once a person turned it on.
+  origin?: 'person' | 'assistant' | 'template'
+  // Set by the server when a person turns the rule on.
+  confirmed?: { by: string; at: string; hash: string } | null
   when: {
     actions?: string[] | null
     amount_min?: string | null
@@ -361,6 +365,51 @@ export interface RoutingDoc {
   // Rules are worked out and recorded, but only the base limits apply.
   observe_only?: boolean
 }
+
+/** What the rules make of one made-up request. */
+export interface CaseOutcome {
+  verdict: Verdict
+  route: RoutingStage[]
+  // The rule that answered, or null when the limits did.
+  rule: string | null
+}
+
+type CaseFacts = Record<string, string | number | boolean>
+
+/** A request that would be held less under changed rules than under the saved ones. */
+export interface WeakerCase {
+  facts: CaseFacts
+  // What the limits are taken to have answered.
+  base: Verdict
+  before: CaseOutcome
+  after: CaseOutcome
+}
+
+export interface Compared {
+  // How many made-up and past requests were tried.
+  tried: number
+  count: number
+  weaker: WeakerCase[]
+}
+
+/** What a person is shown about a rule before it decides. The server works it out. */
+export interface RuleReview extends Compared {
+  // Changes whenever what the rule does changes; turning it on is bound to it.
+  hash: string
+  sentence: { en: string; 'pt-BR': string }
+  // The request the rule catches and the ones just either side of each number it names.
+  examples: (CaseOutcome & { facts: CaseFacts; matches: boolean; mine: boolean; decided_by: string | null })[]
+  // Rules that answer first for a request this one's conditions hold for.
+  hidden_by: string[]
+  backtest: NonNullable<Finding['backtest']> | null
+  position: number
+  of: number
+}
+
+/** The answer to a sentence: questions back, or the draft of a rule with its review. */
+export type Suggestion =
+  | { questions: string[]; model: string | null }
+  | { rule: RoutingRule; assumed: string[]; model: string | null; review: RuleReview }
 
 export interface Preview {
   verdict: Verdict

@@ -1877,11 +1877,46 @@ export const exact: Record<string, string> = {
   'Key': 'Chave',
   'Revoke this key?': 'Revogar esta chave?',
   'Whatever uses this key stops being answered at once. A revoked key cannot be brought back.': 'O que usa esta chave deixa de ser atendido na hora. Uma chave revogada não volta.',
+
+  // The assistant
+  "The model did not answer. Try again.": "O modelo não respondeu. Tente de novo.",
+  "No model is connected to this server, so the assistant cannot answer. Connect a model first.": "Não há modelo conectado a este servidor, então o assistente não consegue responder. Conecte um modelo antes.",
+  "Say what you want, or send a document to read.": "Diga o que você quer, ou envie um documento para ler.",
+  "The file did not arrive whole.": "O arquivo não chegou inteiro.",
+  "It is larger than 4 MB.": "Ele tem mais de 4 MB.",
+  "This kind of file cannot be read: send a PDF or a text file.": "Este tipo de arquivo não pode ser lido: envie um PDF ou um arquivo de texto.",
+  "No text could be read out of it. A scanned page is a picture.": "Não foi possível ler texto nele. Uma página escaneada é uma imagem.",
+  // Packs, and what the server says about a drafted rule
+  "A shop that ships products": "Uma loja que envia produtos",
+  "Refunds by size, repeat refunds, claims against tracking, returns, and orders refunded twice.": "Reembolsos por tamanho, reembolsos repetidos, reclamações contra o rastreio, devoluções e pedidos reembolsados duas vezes.",
+  "Subscriptions and software": "Assinaturas e software",
+  "Refunds by size, charges after a cancellation, cancelled invoices and discounts.": "Reembolsos por tamanho, cobranças depois de um cancelamento, faturas canceladas e descontos.",
+  "A marketplace that pays partners": "Um marketplace que paga parceiros",
+  "Payouts by size, first payments, changed bank details and invoices paid twice.": "Pagamentos por tamanho, primeiros pagamentos, dados bancários alterados e faturas pagas duas vezes.",
+  "Services and agencies": "Serviços e agências",
+  "Payments by size, purchases with no order, invoices off contract and long payment terms.": "Pagamentos por tamanho, compras sem pedido, faturas fora do contrato e prazos longos de pagamento.",
+  "Brazil, on top of another pack": "Brasil, junto com outro pacote",
+  "Changed Pix keys, Pix refunds to another account, tampered boletos, payments with no nota fiscal.": "Chaves Pix alteradas, reembolsos por Pix para outra conta, boletos adulterados, pagamentos sem nota fiscal.",
+  "No model is connected to this server, so a rule cannot be drafted from a sentence. Start from a template, or connect a model.": "Não há modelo conectado a este servidor, então não dá para rascunhar uma regra a partir de uma frase. Comece por um modelo pronto, ou conecte um modelo.",
+  "The model did not answer. Try again, or start from a template.": "O modelo não respondeu. Tente de novo, ou comece por um modelo pronto.",
+  "This rule changed since you were shown it. Look at it again first.": "Esta regra mudou desde que foi mostrada a você. Veja de novo antes.",
+  "A rule the assistant drafted cannot let requests through alone.": "Uma regra rascunhada pelo assistente não pode deixar pedidos passarem sozinhos.",
+  "A drafted rule can only stop a request for a person ('review') or refuse it ('deny'). Letting requests through alone is for a person to write.": "Uma regra rascunhada só pode parar um pedido para uma pessoa ('review') ou recusá-lo ('deny'). Deixar pedidos passarem sozinhos é regra para uma pessoa escrever.",
+  "A drafted rule needs at least one condition: one about every request is for a person to write.": "Uma regra rascunhada precisa de pelo menos uma condição: uma regra sobre todo pedido é para uma pessoa escrever.",
+  "The model gave no rule.": "O modelo não devolveu uma regra.",
 }
 
 const plural = (n: string, one: string, many: string) => (n === '1' ? one : many)
 
 export const patterns: Pattern[] = [
+  // A drafted rule, a rule turned on
+  [/^It could not be opened: (.+)$/, 'Não foi possível abrir: $1'],
+  [/^The model did not read it: (.+)$/, 'O modelo não leu este documento: $1'],
+  [/^The draft could not be used as a rule: (.+)$/, (m, tr) => `O rascunho não pôde ser usado como regra: ${tr(m[1])}`],
+  [/^Where it sits, this rule would leave (\d+) of the (\d+) requests tried held less than today\. Move it down, or turn it on knowing that\.$/, 'Onde está, esta regra deixaria $1 dos $2 pedidos testados menos seguros do que hoje. Desça a regra, ou ligue sabendo disso.'],
+  [/^Rule '(.+)' was drafted by the assistant or changed since a person turned it on\. Save it only observing, then turn it on\.$/, "A regra '$1' foi rascunhada pelo assistente ou alterada depois que uma pessoa a ligou. Salve só observando e depois ligue."],
+  [/^Rule '(.+)' was drafted by the assistant, so it cannot let requests through alone\. Write that rule yourself\.$/, "A regra '$1' foi rascunhada pelo assistente, então não pode deixar pedidos passarem sozinhos. Escreva essa regra você mesmo."],
+  [/^Rule '(.+)': a key adds or changes a rule only as one that observes \(observe: true\)\. Turning it on takes a person\.$/, "Regra '$1': uma chave só adiciona ou altera uma regra como uma que observa (observe: true). Ligar exige uma pessoa."],
   // Refusals of the server that name a count or a request
   [/^1 request is waiting for the (.+) group, which would no longer exist\. Answer or forward what waits first\.$/, 'Há 1 pedido esperando o grupo $1, que deixaria de existir. Responda ou encaminhe o que espera antes.'],
   [/^(\d+) requests are waiting for the (.+) group, which would no longer exist\. Answer or forward what waits first\.$/, 'Há $1 pedidos esperando o grupo $2, que deixaria de existir. Responda ou encaminhe o que espera antes.'],

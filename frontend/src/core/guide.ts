@@ -315,6 +315,144 @@ export const TOPICS: Topic[] = [
       },
     ],
     action: { label: t('Open the rules', 'Abrir as regras', 'Abrir las reglas'), view: 'rules' },
+    next: 'assistant',
+  },
+  {
+    id: 'assistant',
+    title: t('The assistant: ask, speak, audit documents', 'O assistente: peça, fale, audite documentos'),
+    lead: t(
+      'Say what you want in your own words. The assistant looks things up, opens the screen, drafts rules and reads documents for signs of fraud. It never decides: every approval and every rule that is turned on is your click.',
+      'Diga o que você quer com as suas palavras. O assistente procura, abre a tela, rascunha regras e lê documentos em busca de sinais de fraude. Ele nunca decide: toda aprovação e toda regra ligada é um clique seu.',
+    ),
+    time: t('5 minutes', '5 minutos'),
+    parts: [
+      {
+        heading: t('Open it and ask', 'Abra e peça'),
+        steps: [
+          {
+            text: t(
+              'Press Ctrl+K on any screen, or click "Assistant" at the bottom right. A panel opens at the side and stays there while the screen behind it changes.',
+              'Aperte Ctrl+K em qualquer tela, ou clique em "Assistente" no canto inferior direito. Um painel abre ao lado e continua ali enquanto a tela atrás dele muda.',
+            ),
+          },
+          {
+            text: t(
+              'Type what you want and press Enter. Each step shows as it starts and as it ends. Things to try:',
+              'Digite o que você quer e aperte Enter. Cada passo aparece quando começa e quando termina. Para experimentar:',
+            ),
+            code: [
+              'o que tem pra eu aprovar?',
+              'por que o último pedido parou?',
+              'me mostra as regras de reembolso',
+              'tem alguma coisa estranha acontecendo?',
+              'onde eu cadastro um cliente?',
+            ].join('\n'),
+          },
+          {
+            text: t(
+              'To speak instead of typing, click the microphone, allow it in the browser, and talk. When you stop, what was heard is sent. The microphone only shows in browsers that can listen (Chrome, Edge, Safari).',
+              'Para falar em vez de digitar, clique no microfone, permita no navegador e fale. Quando você para, o que foi ouvido é enviado. O microfone só aparece nos navegadores que sabem ouvir (Chrome, Edge, Safari).',
+            ),
+          },
+        ],
+      },
+      {
+        heading: t('Ask for a rule', 'Peça uma regra'),
+        steps: [
+          {
+            text: t(
+              'Say the rule as you would to a colleague. Say what kind of request, from what amount, and who has to look.',
+              'Diga a regra como diria a um colega. Diga que tipo de pedido, a partir de que valor e quem precisa olhar.',
+            ),
+            code: [
+              'não deixa reembolsar mais de 300 dólares sem o financeiro olhar',
+              'recusa qualquer reembolso quando a mensagem parecer manipulada',
+              'o primeiro pagamento a um fornecedor novo precisa de duas pessoas do Finance',
+            ].join('\n'),
+          },
+          {
+            text: t(
+              'Read the answer before anything else: the rule in one sentence, what was assumed that you did not say, and three made-up requests on each side of the amount (299.99, 300, 300.01) with what would happen to each. If the sentence left something open, the assistant asks instead of guessing.',
+              'Leia a resposta antes de tudo: a regra em uma frase, o que foi suposto e você não disse, e três pedidos inventados de cada lado do valor (299,99, 300, 300,01) com o que aconteceria com cada um. Se a frase deixou algo em aberto, o assistente pergunta em vez de chutar.',
+            ),
+          },
+          {
+            text: t(
+              'Click "Add it last, only observing". The rule goes to the end of the list and decides nothing yet: it records what it would have done. To change it first, click "Change it in the editor".',
+              'Clique em "Adicionar por último, só observando". A regra vai para o fim da lista e ainda não decide nada: ela registra o que teria feito. Para alterar antes, clique em "Alterar no editor".',
+            ),
+          },
+          {
+            text: t(
+              'When you are satisfied, click "Turn on" on the rule in the list. You are shown once more what it does, and your yes goes to the log with your name.',
+              'Quando estiver satisfeito, clique em "Ligar" na regra, na lista. Você vê mais uma vez o que ela faz, e o seu sim vai para o registro com o seu nome.',
+            ),
+          },
+        ],
+      },
+      {
+        heading: t('Have documents audited', 'Mande auditar documentos'),
+        steps: [
+          {
+            text: t(
+              'In the panel, click the paper clip or drag files onto the box: PDF or text (invoices, contracts, emails, policies, spreadsheets saved as CSV). One or up to twelve at a time, 4 MB each. Before sending, the panel says which model the documents go to.',
+              'No painel, clique no clipe ou arraste arquivos para a caixa: PDF ou texto (faturas, contratos, e-mails, políticas, planilhas salvas como CSV). Um ou até doze por vez, 4 MB cada. Antes de enviar, o painel diz para qual modelo os documentos vão.',
+            ),
+          },
+          {
+            text: t(
+              'Say what to look for, or leave it empty, and send. Each document is read in turn. You get what stood out with the words quoted from the document and where the idea comes from, the patterns across the documents, rules that would have caught them, and a dossier to save.',
+              'Diga o que procurar, ou deixe vazio, e envie. Cada documento é lido por vez. Você recebe o que chamou atenção com as palavras citadas do documento e de onde vem a ideia, os padrões entre os documentos, regras que teriam pegado aquilo e um dossiê para salvar.',
+            ),
+          },
+          {
+            text: t(
+              'To try it, the project has three sample documents in docs/samples: a supplier email with changed bank details, a loose refund policy and a month of payments.',
+              'Para experimentar, o projeto tem três documentos de exemplo em docs/samples: um e-mail de fornecedor com dados bancários trocados, uma política de reembolso frouxa e um mês de pagamentos.',
+            ),
+          },
+        ],
+        note: t(
+          'A finding is a question to look into, not proof of fraud. One marked "Not confirmed" quoted words that are not in the document and is left out of everything after it. A scanned PDF is a picture and cannot be read.',
+          'Um achado é uma pergunta a investigar, não prova de fraude. Um marcado como "Não confirmado" citou palavras que não estão no documento e fica fora de tudo que vem depois. Um PDF escaneado é uma imagem e não pode ser lido.',
+        ),
+      },
+      {
+        heading: t('What it will not do', 'O que ele não faz'),
+        points: [
+          t(
+            'Approve or reject a request. Ask and it opens the screen where you do it.',
+            'Aprovar ou rejeitar um pedido. Peça e ele abre a tela onde você faz isso.',
+          ),
+          t(
+            'Save, change or remove a rule, or turn one on. It drafts; you add and turn on.',
+            'Salvar, alterar ou remover uma regra, ou ligar uma. Ele rascunha; você adiciona e liga.',
+          ),
+          t(
+            'Write a rule that lets requests through without a person. A drafted rule can only stop a request or refuse it; an exception is written by hand in the editor.',
+            'Escrever uma regra que deixe pedidos passarem sem uma pessoa. Uma regra rascunhada só pode parar um pedido ou recusá-lo; uma exceção é escrita à mão no editor.',
+          ),
+          t(
+            'Remember what was asked before. Each request starts from nothing, so say all of it in one sentence.',
+            'Lembrar do que foi pedido antes. Cada pedido começa do zero, então diga tudo numa frase só.',
+          ),
+        ],
+      },
+      {
+        heading: t('If it does not answer', 'Se ele não responder'),
+        points: [
+          t(
+            '"No model is connected": the server has no model to ask. See "Connect a language model" in this guide. The cheapest that was measured to work is the default once an OpenRouter key is set.',
+            '"Não há modelo conectado": o servidor não tem modelo para consultar. Veja "Conecte um modelo de linguagem" neste guia. O mais barato que foi medido e funciona já é o padrão quando há uma chave do OpenRouter.',
+          ),
+          t(
+            '"The model did not answer": try again in a moment. Free models have limits per minute.',
+            '"O modelo não respondeu": tente de novo em instantes. Modelos gratuitos têm limite por minuto.',
+          ),
+        ],
+      },
+    ],
+    action: { label: t('Open the rules', 'Abrir as regras', 'Abrir las reglas'), view: 'rules' },
     next: 'agents',
   },
   {

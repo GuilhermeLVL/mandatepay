@@ -79,6 +79,7 @@ one.
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | Model to ask Groq for. |
 | `OPENROUTER_API_KEY` | empty | Key for OpenRouter. |
 | `OPENROUTER_MODEL` | `apodex/apodex-1.1-mini:free` | Model to ask OpenRouter for. |
+| `ASSISTANT_MODEL` | `tencent/hy3` | The model the console's assistant asks first, through OpenRouter, when `OPENROUTER_API_KEY` is set: for drafting rules, for its commands and for auditing documents. A small, cheap model its prompts were measured on ([eval-models.md](eval-models.md)); the providers of `LLM_PROVIDER` follow if it fails. Empty: the assistant asks only those providers. It is asked with thinking switched off and at most 2,000 tokens of answer. |
 | `GEMINI_API_KEY` | empty | Key for Google Gemini. |
 | `GEMINI_MODEL` | `gemini-flash-lite-latest` | Model to ask Gemini for. |
 | `CUSTOM_BASE_URL` | empty | Address of any server that speaks the OpenAI chat completions API (LM Studio, vLLM, llama.cpp, LiteLLM, OpenAI). It ends in `/v1`. |
