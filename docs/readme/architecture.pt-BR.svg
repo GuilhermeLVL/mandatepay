@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-labelledby="t d" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"><title id="t">Arquitetura do Tollsign</title><desc id="d">O agente propõe, regras fixas decidem, uma pessoa responde ao que foge delas, e cada passo entra num registro assinado.</desc><rect width="1200" height="800" rx="28" fill="#f0f5ff"/><rect x="40" y="70" width="250" height="112" rx="20" fill="#d5e1ff" stroke="#d5e1ff" stroke-width="2.5"/>
+<text x="62" y="119" font-size="22" font-weight="700" fill="#14181f">Texto de fora</text>
+<text x="62" y="146" font-size="18" fill="#454c59">mensagem, página</text>
+<rect x="40" y="258" width="250" height="138" rx="20" fill="#2f6bff" stroke="#2f6bff" stroke-width="2.5"/>
+<text x="62" y="320" font-size="22" font-weight="700" fill="#ffffff">Agente</text>
+<text x="62" y="347" font-size="18" fill="#eef3ff">propõe, nunca executa</text>
+<path d="M165 182 L165.0 249.0" fill="none" stroke="#264eb1" stroke-width="3" stroke-linecap="round"/>
+<path d="M165.0 258.0 L157.0 244.0 L173.0 244.0Z" fill="#264eb1" stroke="#264eb1" stroke-width="2" stroke-linejoin="round"/>
+<rect x="350" y="44" width="380" height="520" rx="30" fill="#e0e9ff" stroke="none" stroke-width="2"/>
+<text x="380" y="94" font-size="28" font-weight="700" fill="#14181f">Tollsign</text>
+<rect x="376" y="118" width="328" height="122" rx="20" fill="#ffffff" stroke="#2c62e8" stroke-width="2.5"/>
+<text x="398" y="172" font-size="22" font-weight="700" fill="#14181f">Fatos confiáveis</text>
+<text x="398" y="199" font-size="18" fill="#454c59">relidos no PayPal ou no cadastro</text>
+<rect x="376" y="268" width="328" height="122" rx="20" fill="#ffffff" stroke="#2c62e8" stroke-width="2.5"/>
+<text x="398" y="322" font-size="22" font-weight="700" fill="#14181f">Limites de base</text>
+<text x="398" y="349" font-size="18" fill="#454c59">13 checagens, política da guarda</text>
+<rect x="376" y="418" width="328" height="122" rx="20" fill="#ffffff" stroke="#2c62e8" stroke-width="2.5"/>
+<text x="398" y="472" font-size="22" font-weight="700" fill="#14181f">Suas regras</text>
+<text x="398" y="499" font-size="18" fill="#454c59">cliente, grupo, valor, sinais</text>
+<path d="M540 240 L540.0 259.0" fill="none" stroke="#264eb1" stroke-width="3" stroke-linecap="round"/>
+<path d="M540.0 268.0 L532.0 254.0 L548.0 254.0Z" fill="#264eb1" stroke="#264eb1" stroke-width="2" stroke-linejoin="round"/>
+<path d="M540 390 L540.0 409.0" fill="none" stroke="#264eb1" stroke-width="3" stroke-linecap="round"/>
+<path d="M540.0 418.0 L532.0 404.0 L548.0 404.0Z" fill="#264eb1" stroke="#264eb1" stroke-width="2" stroke-linejoin="round"/>
+<path d="M290 327 L305.0 327.0 Q320 327 320.0 311.0 L320.0 195.0 Q320 179 336.0 179.0 L367.0 179.0" fill="none" stroke="#264eb1" stroke-width="3" stroke-linecap="round"/>
+<path d="M376.0 179.0 L362.0 187.0 L362.0 171.0Z" fill="#264eb1" stroke="#264eb1" stroke-width="2" stroke-linejoin="round"/>
+<rect x="880" y="70" width="280" height="112" rx="20" fill="#d5e1ff" stroke="#d5e1ff" stroke-width="2.5"/>
+<text x="902" y="107" font-size="22" font-weight="700" fill="#14181f">PayPal</text>
+<text x="902" y="134" font-size="18" fill="#454c59">pagamento, reembolso,</text>
+<text x="902" y="158" font-size="18" fill="#454c59">pedido</text>
+<rect x="880" y="264" width="280" height="126" rx="20" fill="#ffc94d" stroke="#ffc94d" stroke-width="2.5"/>
+<g transform="translate(902 311.0) scale(1.3333333333333333)" fill="none" stroke="#2b1e00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="4.2"/><path d="M4 21c.6-4.6 3.8-7 8-7s7.4 2.4 8 7"/></g>
+<text x="948" y="295" font-size="22" font-weight="700" fill="#2b1e00">Uma pessoa</text>
+<text x="948" y="321" font-size="22" font-weight="700" fill="#2b1e00">decide</text>
+<text x="948" y="348" font-size="18" fill="#2b1e00">a execução fica</text>
+<text x="948" y="372" font-size="18" fill="#2b1e00">pausada</text>
+<rect x="880" y="452" width="280" height="100" rx="20" fill="#ffd9d3" stroke="#ffd9d3" stroke-width="2.5"/>
+<g transform="translate(902 486.0) scale(1.3333333333333333)" fill="none" stroke="#7c1408" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></g>
+<text x="948" y="509" font-size="22" font-weight="700" fill="#7c1408">Não executado</text>
+<path d="M730 126 L871.0 126.0" fill="none" stroke="#264eb1" stroke-width="3" stroke-linecap="round"/>
+<path d="M880.0 126.0 L866.0 134.0 L866.0 118.0Z" fill="#264eb1" stroke="#264eb1" stroke-width="2" stroke-linejoin="round"/>
+<rect x="761.0" y="107" width="84" height="38" rx="19.0" fill="#ffffff" stroke="none" stroke-width="2"/>
+<text x="803.0" y="131.95" font-size="17" font-weight="700" fill="#14181f" text-anchor="middle">Libera</text>
+<path d="M730 327 L871.0 327.0" fill="none" stroke="#264eb1" stroke-width="3" stroke-linecap="round"/>
+<path d="M880.0 327.0 L866.0 335.0 L866.0 319.0Z" fill="#264eb1" stroke="#264eb1" stroke-width="2" stroke-linejoin="round"/>
+<rect x="759.0" y="308" width="88" height="38" rx="19.0" fill="#ffffff" stroke="none" stroke-width="2"/>
+<text x="803.0" y="332.95" font-size="17" font-weight="700" fill="#14181f" text-anchor="middle">Revisa</text>
+<path d="M730 502 L871.0 502.0" fill="none" stroke="#264eb1" stroke-width="3" stroke-linecap="round"/>
+<path d="M880.0 502.0 L866.0 510.0 L866.0 494.0Z" fill="#264eb1" stroke="#264eb1" stroke-width="2" stroke-linejoin="round"/>
+<rect x="766.0" y="483" width="74" height="38" rx="19.0" fill="#ffffff" stroke="none" stroke-width="2"/>
+<text x="803.0" y="507.95" font-size="17" font-weight="700" fill="#14181f" text-anchor="middle">Nega</text>
+<path d="M1020 264 L1020.0 191.0" fill="none" stroke="#264eb1" stroke-width="3" stroke-linecap="round"/>
+<path d="M1020.0 182.0 L1028.0 196.0 L1012.0 196.0Z" fill="#264eb1" stroke="#264eb1" stroke-width="2" stroke-linejoin="round"/>
+<text x="1034" y="230" font-size="17" fill="#454c59">fatos conferidos</text>
+<path d="M1020 390 L1020.0 443.0" fill="none" stroke="#264eb1" stroke-width="3" stroke-linecap="round"/>
+<path d="M1020.0 452.0 L1012.0 438.0 L1028.0 438.0Z" fill="#264eb1" stroke="#264eb1" stroke-width="2" stroke-linejoin="round"/>
+<rect x="40" y="616" width="1120" height="100" rx="26" fill="#e0e9ff" stroke="none" stroke-width="2"/>
+<rect x="70" y="648" width="50" height="36" rx="18" fill="none" stroke="#2f6bff" stroke-width="5"/>
+<path d="M112 666h28" stroke="#264eb1" stroke-width="5" stroke-linecap="round"/>
+<rect x="132" y="648" width="50" height="36" rx="18" fill="none" stroke="#2f6bff" stroke-width="5"/>
+<path d="M174 666h28" stroke="#264eb1" stroke-width="5" stroke-linecap="round"/>
+<rect x="194" y="648" width="50" height="36" rx="18" fill="none" stroke="#2f6bff" stroke-width="5"/>
+<path d="M236 666h28" stroke="#264eb1" stroke-width="5" stroke-linecap="round"/>
+<rect x="256" y="648" width="50" height="36" rx="18" fill="none" stroke="#2f6bff" stroke-width="5"/>
+<path d="M298 666h28" stroke="#264eb1" stroke-width="5" stroke-linecap="round"/>
+<rect x="318" y="648" width="50" height="36" rx="18" fill="none" stroke="#2f6bff" stroke-width="5"/>
+<g transform="translate(388 646) scale(1.6666666666666667)" fill="none" stroke="#2f6bff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></g>
+<text x="446" y="662" font-size="22" font-weight="700" fill="#14181f">Registro encadeado por hash, com topo assinado</text>
+<text x="446" y="690" font-size="18" fill="#454c59">cada proposta, decisão, aprovação e execução</text>
+<path d="M540 564 L540.0 607.0" fill="none" stroke="#264eb1" stroke-width="3" stroke-linecap="round"/>
+<path d="M540.0 616.0 L532.0 602.0 L548.0 602.0Z" fill="#264eb1" stroke="#264eb1" stroke-width="2" stroke-linejoin="round"/>
+<rect x="44" y="750" width="24" height="18" rx="7" fill="#2f6bff" stroke="#2f6bff" stroke-width="2"/>
+<text x="77" y="765" font-size="17" fill="#454c59">Modelo de linguagem</text>
+<rect x="277.6578125" y="750" width="24" height="18" rx="7" fill="#ffffff" stroke="#2c62e8" stroke-width="2"/>
+<text x="310.6578125" y="765" font-size="17" fill="#454c59">Código fixo</text>
+<rect x="429.95703125" y="750" width="24" height="18" rx="7" fill="#ffc94d" stroke="#ffc94d" stroke-width="2"/>
+<text x="462.95703125" y="765" font-size="17" fill="#454c59">Pessoa</text>
+<rect x="552.4953125" y="750" width="24" height="18" rx="7" fill="#d5e1ff" stroke="#d5e1ff" stroke-width="2"/>
+<text x="585.4953125" y="765" font-size="17" fill="#454c59">Dado ou serviço</text></svg>
